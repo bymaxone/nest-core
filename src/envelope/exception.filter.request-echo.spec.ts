@@ -74,7 +74,7 @@ describe('BymaxExceptionFilter, request data in a client error message', () => {
   /**
    * An absolute-form target loses its authority and credentials too.
    *
-   * A proxy sends `GET http://user:pass@host/p?q`; the raw URL then carries the credentials, and
+   * A proxy sends `GET http://<userinfo>@host/p?q`; the raw URL then carries the credentials, and
    * the message must read only the path, as `path` does.
    */
   it('drops the authority and the credentials of an absolute-form target', () => {
