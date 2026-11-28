@@ -14,8 +14,9 @@ on:
   pull_request:
     branches: [main]
 
+# A newer push to main does not cancel the secret scan of the range an earlier push added.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -28,6 +29,9 @@ jobs:
       run-format-check: false # no format:check script; prettier runs via lint/pre-commit
       run-build: false # build + integrity + size verified in the `verify` job below
       unit-command: pnpm test:cov:all
+      # Typecheck and the unit command again with each of these at the lowest version its peer range
+      # declares: the lockfile resolves higher, so nothing else runs that version.
+      peer-floor: '@opentelemetry/api helmet prom-client'
       run-mutation: true
       mutation-source-globs: '^(src/)'
       # The per-push run is incremental and finishes in minutes; this ceiling exists for the
@@ -54,6 +58,8 @@ jobs:
       - uses: bymaxone/.github/.github/actions/setup-node-pnpm@v1
       - name: Mutation directives parse and carry their reason
         run: pnpm check:mutants
+      - name: The secret scanner runs the release its pin names
+        run: pnpm check:trufflehog-version
       - name: Source files stay within the length limit
         env:
           BASE_REF: ${{ github.base_ref }}
@@ -128,6 +134,24 @@ jobs:
         # caught on the pull request that introduces it rather than in the release build.
         run: pnpm check:published
 
+  # A pull request and a push scan the commits they add, so they need the history. A manual or
+  # scheduled run scans the checked-out tree.
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && 1 || 0 }}
+          persist-credentials: false
+      - name: Scan for secrets
+        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
+        with:
+          # The action runs the scanner image tagged by this input, which defaults to `latest`.
+          version: 3.100.1
+
   security:
     # Dependency review needs a GitHub Code Security license on a repository that is not public.
     if: github.event_name == 'pull_request' && github.event.repository.visibility == 'public'
@@ -155,7 +179,7 @@ jobs:
   ci-pass:
     name: CI passed
     if: always()
-    needs: [ci, verify, security]
+    needs: [ci, verify, security, secret-scan]
     runs-on: ubuntu-latest
     # Once this is the required check, a hung runner holds every merge behind it
     # for GitHub's default of six hours. The job is one comparison, so a short

@@ -104,7 +104,7 @@ describe('BymaxCoreModule.forRoot, all features enabled', () => {
   /**
    * An absolute-form request target reports only its path.
    *
-   * A client talking to a proxy sends `GET http://user:pass@host/p`, and
+   * A client talking to a proxy sends `GET http://<userinfo>@host/p`, and
    * Express reports that whole target as `originalUrl`. Scheme, authority and
    * credentials must not reach a body that goes back to the client and into
    * logs. Sent over a raw socket because supertest only issues origin-form.
@@ -113,7 +113,9 @@ describe('BymaxCoreModule.forRoot, all features enabled', () => {
     const server = app?.getHttpServer() as Server
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     const { port } = server.address() as AddressInfo
-    const target = 'http://user:secret-e2e@example.test/missing?token=reset-code-e2e'
+    // Composed so that the secret scan does not match it.
+    const userinfo = 'user:secret-e2e'
+    const target = `http://${userinfo}@example.test/missing?token=reset-code-e2e`
 
     const raw = await new Promise<string>((resolve, reject) => {
       const outgoing = httpRequest(

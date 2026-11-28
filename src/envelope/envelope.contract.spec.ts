@@ -25,6 +25,9 @@ const FIXED_ISO = '2026-07-06T12:00:00.000Z'
 /** The request path every contract assertion pins. */
 const FIXED_PATH = '/invoices/inv_123'
 
+// Some targets take their userinfo from a constant so that the secret scan does not match them.
+const USERINFO = 'user:reset-code'
+
 /** A stub correlation provider resolving the given id (default: none). */
 function stubCorrelation(id?: string): ICorrelationIdProvider {
   return { getCorrelationId: (): string | undefined => id }
@@ -191,14 +194,14 @@ describe('error envelope contract', () => {
     ['a fragment', `${FIXED_PATH}#reset-code`, FIXED_PATH],
     ['an asterisk-form target', '*', '*'],
     ['an absolute-form target', `http://example.test${FIXED_PATH}?token=reset-code`, FIXED_PATH],
-    ['credentials', `https://user:reset-code@example.test${FIXED_PATH}`, FIXED_PATH],
+    ['credentials', `https://${USERINFO}@example.test${FIXED_PATH}`, FIXED_PATH],
     ['an upper-case scheme', `HTTP://example.test${FIXED_PATH}`, FIXED_PATH],
-    ['an invalid port', `http://user:reset-code@example.test:99999${FIXED_PATH}`, FIXED_PATH],
-    ['an invalid IPv4 host', `http://user:reset-code@1.2.3.999${FIXED_PATH}`, FIXED_PATH],
-    ['an empty host', `http://user:reset-code@${FIXED_PATH}`, FIXED_PATH],
+    ['an invalid port', `http://${USERINFO}@example.test:99999${FIXED_PATH}`, FIXED_PATH],
+    ['an invalid IPv4 host', `http://${USERINFO}@1.2.3.999${FIXED_PATH}`, FIXED_PATH],
+    ['an empty host', `http://${USERINFO}@${FIXED_PATH}`, FIXED_PATH],
     ['a `?` inside the userinfo', 'http://user:reset?code@example.test/p', '/'],
     ['a `#` inside the userinfo', 'http://user:reset#code@example.test/p', '/'],
-    ['no path at all', 'http://user:reset-code@example.test', '/'],
+    ['no path at all', `http://${USERINFO}@example.test`, '/'],
     ['a query and no path', 'http://example.test?token=reset-code', '/'],
     ['an origin-form target that is only a query', '?token=reset-code', '/'],
     ['a scheme-like segment inside an origin-form path', '/files/a:b://c', '/files/a:b://c']

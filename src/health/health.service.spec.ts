@@ -97,6 +97,10 @@ function optionsExposingErrors(): ResolvedCoreOptions {
   return normalizeCoreOptions({ health: { exposeIndicatorErrors: true } })
 }
 
+// The connection strings take their userinfo from a constant so that the secret scan does not match them.
+const DSN_USERINFO = 'user:hunter2'
+const SHORT_DSN_USERINFO = 'u:p'
+
 describe('HealthService', () => {
   /**
    * Liveness isolation.
@@ -178,7 +182,10 @@ describe('HealthService', () => {
    */
   it('serves only the name and status of an indicator by default, up or down', async () => {
     const up = stubIndicator('redis', { status: 'up', details: { host: 'redis.internal:6379' } })
-    const down = stubIndicator('db', { status: 'down', details: { dsn: 'postgres://u:p@h/db' } })
+    const down = stubIndicator('db', {
+      status: 'down',
+      details: { dsn: `postgres://${SHORT_DSN_USERINFO}@h/db` }
+    })
     const service = new HealthService([up, down], normalizeCoreOptions())
 
     const result = await service.checkReadiness()
@@ -244,7 +251,7 @@ describe('HealthService', () => {
    * is down; the reason goes to the log.
    */
   it('omits the failure reason from the response by default', async () => {
-    const secret = 'postgres://user:hunter2@db:5432'
+    const secret = `postgres://${DSN_USERINFO}@db:5432`
     const failing = rejectingIndicator('database', new Error(`connection refused: ${secret}`))
     const healthy = stubIndicator('redis', { status: 'up' })
     const service = new HealthService([failing, healthy], normalizeCoreOptions())
