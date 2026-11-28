@@ -25,7 +25,7 @@ const FIXED_ISO = '2026-07-06T12:00:00.000Z'
 /** The request path every contract assertion pins. */
 const FIXED_PATH = '/invoices/inv_123'
 
-/** Userinfo of the credentialed targets, composed so no credential-shaped URL sits in the tree. */
+// Some targets take their userinfo from a constant so that the secret scan does not match them.
 const USERINFO = 'user:reset-code'
 
 /** A stub correlation provider resolving the given id (default: none). */

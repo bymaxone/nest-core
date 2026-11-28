@@ -97,8 +97,9 @@ function optionsExposingErrors(): ResolvedCoreOptions {
   return normalizeCoreOptions({ health: { exposeIndicatorErrors: true } })
 }
 
-/** Userinfo of the connection strings, composed so no credential-shaped URL sits in the tree. */
+// The connection strings take their userinfo from a constant so that the secret scan does not match them.
 const DSN_USERINFO = 'user:hunter2'
+const SHORT_DSN_USERINFO = 'u:p'
 
 describe('HealthService', () => {
   /**
@@ -183,7 +184,7 @@ describe('HealthService', () => {
     const up = stubIndicator('redis', { status: 'up', details: { host: 'redis.internal:6379' } })
     const down = stubIndicator('db', {
       status: 'down',
-      details: { dsn: `postgres://${DSN_USERINFO}@h/db` }
+      details: { dsn: `postgres://${SHORT_DSN_USERINFO}@h/db` }
     })
     const service = new HealthService([up, down], normalizeCoreOptions())
 

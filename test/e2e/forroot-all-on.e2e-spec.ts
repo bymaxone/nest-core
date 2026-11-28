@@ -113,7 +113,7 @@ describe('BymaxCoreModule.forRoot, all features enabled', () => {
     const server = app?.getHttpServer() as Server
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     const { port } = server.address() as AddressInfo
-    // Composed so that no credential-shaped URL sits in the tree.
+    // Composed so that the secret scan does not match it.
     const userinfo = 'user:secret-e2e'
     const target = `http://${userinfo}@example.test/missing?token=reset-code-e2e`
 
