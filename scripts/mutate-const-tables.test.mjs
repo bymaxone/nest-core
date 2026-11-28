@@ -6,11 +6,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 
 // Long enough for a slow runner to start a fixture; only the rows that hang wait for it.
 const LIMIT_MS = 5000
@@ -275,6 +275,26 @@ test('a file edited before its turn is left as edited, and the run is refused', 
     )
     assert.equal(run.status, 2, run.stdout + run.stderr)
     assert.match(run.stderr, /src\/u\.ts changed during the run/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('the script runs when started through a symlinked path', () => {
+  // Node resolves the module's own URL to the real file and leaves argv[1] as it was spelled,
+  // so a guard comparing the two spellings would skip the run and still exit 0.
+  const root = mkdtempSync(join(tmpdir(), 'const-tables-link-'))
+  try {
+    const path = process.env.CONST_TABLES_SCRIPT
+      ? resolve(process.env.CONST_TABLES_SCRIPT)
+      : fileURLToPath(new URL('./mutate-const-tables.mjs', import.meta.url))
+    // A junction needs no privilege on Windows; other systems ignore the type.
+    symlinkSync(dirname(path), join(root, 'linked'), 'junction')
+    const run = spawnSync(process.execPath, [join(root, 'linked', basename(path))], {
+      encoding: 'utf8'
+    })
+    assert.equal(run.status, 2, run.stdout + run.stderr)
+    assert.match(run.stderr, /^Usage: /)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
