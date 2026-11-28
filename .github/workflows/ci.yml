@@ -29,6 +29,9 @@ jobs:
       run-format-check: false # no format:check script; prettier runs via lint/pre-commit
       run-build: false # build + integrity + size verified in the `verify` job below
       unit-command: pnpm test:cov:all
+      # Typecheck and the unit command again with each of these at the lowest version its peer range
+      # declares: the lockfile resolves higher, so nothing else runs that version.
+      peer-floor: '@opentelemetry/api helmet prom-client'
       run-mutation: true
       mutation-source-globs: '^(src/)'
       # The per-push run is incremental and finishes in minutes; this ceiling exists for the
