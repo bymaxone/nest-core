@@ -89,7 +89,7 @@ const ABSOLUTE_FORM_PREFIX = /^[A-Za-z][A-Za-z0-9+.-]*:\/\//
  *
  * Both adapters return the request target as received. An origin-form target
  * carries the query, where reset codes and tokens travel; an absolute-form one
- * (`GET http://user:pass@host/p`, as a proxy sends it) also carries the
+ * (`GET http://<userinfo>@host/p`, as a proxy sends it) also carries the
  * authority, valid or not. The envelope reaches the client and any log that
  * stores it, so it carries the path its contract names and no more.
  *

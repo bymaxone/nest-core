@@ -1959,7 +1959,7 @@ longer appears in the HTTP response by default; it goes to the logger instead.
   whatever probes it — and an indicator rarely authors its own failure text: it
   writes `await this.redis.ping()` and lets the driver's error propagate. Driver
   errors carry hosts, ports and, for a connection string, credentials. An
-  indicator failing with `connection refused: postgres://user:PASSWORD@db:5432`
+  indicator failing with `connection refused: postgres://<user>:<password>@db:5432`
   served that string to anyone who could reach the probe.
 
   A failing check is now `{ name, status: 'down' }` and nothing more. The message
