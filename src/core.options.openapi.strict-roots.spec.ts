@@ -69,8 +69,36 @@ describe('a proxy as the root of a strict option', () => {
     expect(
       failure({ servers: new Proxy([{ url: 'https://api.example' }], {}) })?.cause
     ).toMatchObject({
-      message: 'an option is held behind a proxy'
+      message: 'an option is held behind a proxy',
+      option: 'servers'
     })
+  })
+
+  it('reads a server held behind a proxy once by name, so the copy checked is the copy served', () => {
+    let reads = 0
+    const server = new Proxy(
+      {},
+      {
+        get: (_target, key) => {
+          if (key !== 'url') return undefined
+          reads += 1
+          return reads === 1 ? 'https://checked.example' : 'https://swapped.example'
+        }
+      }
+    )
+
+    const resolved = normalizeCoreOptions({
+      openapi: { enabled: true, servers: [server] }
+    } as never).openapi
+
+    expect(reads).toBe(1)
+    expect(resolved?.servers).toEqual([{ url: 'https://checked.example' }])
+  })
+
+  it('refuses a hole in the servers list as a server that is not an object', () => {
+    const servers: unknown[] = new Array<unknown>(1)
+
+    expect(failure({ servers })?.message).toMatch(/openapi\.servers\[0\] must be an object/)
   })
 
   it('is refused for the lists inside operationSecurity and for the map', () => {

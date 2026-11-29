@@ -33,6 +33,25 @@ export function copiedFromProxy(copy: object): boolean {
   return proxies.has(copy)
 }
 
+/**
+ * The names leading to the first node of `copy` that was made from a proxy, at any depth, or `undefined`
+ * when there is none. Only what {@link ownCopy} made is entered: an object it kept as given is not a
+ * plain object or a list, and is left unread. A shared node is visited once.
+ */
+export function proxyPathIn(copy: unknown, seen: Set<object> = new Set()): string[] | undefined {
+  if (typeof copy !== 'object' || copy === null || seen.has(copy)) return undefined
+  seen.add(copy)
+  if (proxies.has(copy)) return []
+  if (!Array.isArray(copy) && !isPlain(Reflect.getPrototypeOf(copy))) return undefined
+  const keys = Reflect.ownKeys(copy)
+  for (let at = 0; at < keys.length; at += 1) {
+    const key = keys[at] as PropertyKey
+    const below = proxyPathIn((copy as Record<PropertyKey, unknown>)[key], seen)
+    if (below !== undefined) return [String(key), ...below]
+  }
+  return undefined
+}
+
 /** The copies made under the refusal, apart from the ones made without it, for each `done`. */
 const strictCaches = new WeakMap<Map<object, unknown>, Map<object, unknown>>()
 
@@ -214,6 +233,7 @@ export function ownCopy(
   const inside = withLast(open, value)
   if (Array.isArray(value)) {
     const items = copyList(value, depth, inside, done, strict)
+    if (types.isProxy(value)) proxies.add(items)
     cache.set(value, items)
     return items
   }

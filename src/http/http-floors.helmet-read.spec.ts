@@ -142,6 +142,27 @@ describe('the helmet options read by name', () => {
     })
   })
 
+  it('refuses a hole in a directive, naming the directive, with the copy refusal below it', async () => {
+    const scriptSrc: string[] = ["'self'"]
+    scriptSrc[2] = 'x'
+    const policy = { useDefaults: false, directives: { scriptSrc } }
+    let thrown: Error | undefined
+    try {
+      await headersOf({ contentSecurityPolicy: policy })
+    } catch (error) {
+      thrown = error as Error
+    }
+
+    expect(thrown?.message).toBe('the options could not be read')
+    expect(thrown?.cause).toMatchObject({
+      option: 'scriptSrc',
+      message: 'an option holds what cannot be copied as plain data'
+    })
+    const below = (thrown?.cause as Error).cause
+    expect(below).toBeInstanceOf(RangeError)
+    expect((below as Error).message).toBe('A list has a hole')
+  })
+
   it('keeps a method a class holds on its prototype out of the directives', async () => {
     class Directives {
       get defaultSrc(): string[] {

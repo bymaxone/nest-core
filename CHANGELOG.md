@@ -12,6 +12,11 @@ heading here.
 
 ## [Unreleased]
 
+### Changed
+
+- **A proxy anywhere in an OpenAPI contributor fragment now fails the document build.** A proxy that lists its keys was served as what it listed, and one that lists none was served as an empty list or map; both are now refused naming the contributor, with the names leading to the proxy as the `path` of the `cause` and none of its values. The README states the rule: a contributor fragment must be plain data at every depth.
+- **What stops an option from being copied names the innermost option.** A hole in a list a map option holds, a hole in a `helmet` directive, or a getter that throws is still refused with `the options could not be read`; its `cause` is now `an option holds what cannot be copied as plain data` with the option (for `directives`, the directive) in `option`, and what was thrown or refused is `cause.cause`. A proxy in place of the `servers` list now carries `option: 'servers'`.
+
 ### Documentation
 
 - The README names the Redis store for `./idempotency`: `RedisIdempotencyStore` from `@bymax-one/nest-cache/idempotency`, 1.2.42 or later.

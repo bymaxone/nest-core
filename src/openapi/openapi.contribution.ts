@@ -21,7 +21,7 @@ import { bootError } from '../boot-error'
 import { findMarkedProviders } from '../discovery'
 import type { ProviderScanner } from '../discovery'
 import { asHostError, describeUnreadable } from '../host-error'
-import { copiedFromProxy, ownCopy } from '../own-copy'
+import { copiedFromProxy, ownCopy, proxyPathIn } from '../own-copy'
 import {
   BYMAX_OPENAPI_CONTRACT_VERSION,
   BYMAX_OPENAPI_CONTRIBUTOR_METADATA
@@ -159,6 +159,19 @@ function plainRecord<T>(value: T): T {
 }
 
 /**
+ * A throw when `copy` holds a copy of a proxy anywhere, naming where under `at`: a proxy can list fewer
+ * names than it holds, so its copy is not the fragment the contributor meant.
+ */
+function refuseProxies(copy: unknown, at: readonly string[]): void {
+  const path = proxyPathIn(copy)
+  if (path !== undefined) {
+    throw Object.assign(new RangeError('An OpenAPI fragment must be plain data at every depth'), {
+      path: [...at, ...path]
+    })
+  }
+}
+
+/**
  * Ask one contributor for its fragments, failing with its name if it cannot.
  *
  * A contributor that throws fails the document build rather than being skipped:
@@ -185,15 +198,21 @@ function callContributor(contributor: IOpenApiContributor, label: string): ReadF
     // no operation or no security, so they are refused, not served.
     const operations = plainRecord(copied.operations)
     Object.values(operations).forEach(plainRecord)
-    const { components } = copied
+    refuseProxies(copied, [])
+    // A section kept as given is copied only here, so what it holds is judged here.
+    const components = Object.fromEntries(
+      Object.entries(copied.components).map(([member, entries]) => {
+        const section = copySection(entries)
+        refuseProxies(section, ['components', member])
+        return [member, section]
+      })
+    ) as ReadFragment['components']
     return {
       // Left as given: the version is described and never copied, so the error that names a
       // version this package does not speak keeps the declared value as its cause.
       contractVersion: given.contractVersion,
       operations: Object.entries(operations),
-      components: Object.fromEntries(
-        Object.entries(components).map(([member, entries]) => [member, copySection(entries)])
-      ) as ReadFragment['components']
+      components
     }
   } catch (cause) {
     throw bootError(

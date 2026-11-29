@@ -4,13 +4,14 @@
  * Layer: unit.
  * Goal: plain objects and lists are copied at every depth, including a null-prototype object; a
  * cycle and a nesting past the limit are refused with a message; anything else is kept as it is; a
- * proxy that throws is refused by the copy and never reached afterwards.
+ * proxy that throws is refused by the copy and never reached afterwards; the copy of a proxy, an object
+ * or a list, is found at any depth of the copy, and nothing kept as given is entered.
  * Mocks: none.
  */
 import { types } from 'node:util'
 import { runInNewContext } from 'node:vm'
 
-import { ownCopy } from './own-copy'
+import { ownCopy, proxyPathIn } from './own-copy'
 
 /** `count` wrappers nested one inside the other, the innermost holding `leaf`. */
 function nested(count: number, leaf: unknown, wrap: (inner: unknown) => unknown): unknown {
@@ -548,5 +549,30 @@ describe('ownCopy', () => {
     )
 
     expect(() => ownCopy({ inner: hostile })).toThrow('host')
+  })
+})
+
+describe('proxyPathIn', () => {
+  it('names the path to the copy of a proxy object or a proxy list, at any depth', () => {
+    const copy = ownCopy({ a: [{ b: new Proxy({}, {}) }], c: { d: new Proxy(['x'], {}) } })
+
+    expect(proxyPathIn(copy)).toEqual(['a', '0', 'b'])
+    expect(proxyPathIn((copy as { c: object }).c)).toEqual(['d'])
+    expect(proxyPathIn(ownCopy({ a: [{ b: {} }], c: { d: ['x'] } }))).toBeUndefined()
+  })
+
+  it('does not enter an object the copy kept as given', () => {
+    class Held {
+      inner = new Proxy({}, {})
+    }
+
+    expect(proxyPathIn(ownCopy({ held: new Held(), when: new Date(0) }))).toBeUndefined()
+  })
+
+  it('visits a node shared at every level once, so a wide sharing costs one visit per node', () => {
+    let node: object = { leaf: 1 }
+    for (let level = 0; level < 60; level += 1) node = { left: node, right: node }
+
+    expect(proxyPathIn(ownCopy(node))).toBeUndefined()
   })
 })

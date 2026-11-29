@@ -226,11 +226,16 @@ refused, never cut short, past `1000` items, and so is a map an option holds (`m
 `openapi.operationSecurity`, `openapi.securitySchemes`) past `1000` keys; a list inside what is copied (an OpenAPI contributor's operation,
 a nested value) is refused past `100000` items, and when its length is not an integer or it has a hole. One
 copy does at most `1000000` units of work (list items and keys), and a map read by name (the `directives` of
-`helmet`'s policy) answers to at most `1000` names. The OpenAPI options `servers`, `securitySchemes`,
-`security` and `operationSecurity` must hold plain data: a class instance, a `Map`, an object with a method, a
-proxy, whatever it lists or answers, are refused at boot: `servers` with
-`openapi.servers must hold only plain data`, the others with `the options could not be read` and the option in the
-`option` property of the `cause`.
+`helmet`'s policy) answers to at most `1000` names. What stops an option from being copied (a hole, a getter
+that throws) is refused with `the options could not be read`; its `cause` names the innermost option in `option`
+(a directive's own name, for `directives`) and holds what stopped the copy as its own `cause`. The OpenAPI options
+`securitySchemes`, `security` and `operationSecurity` must hold plain data: a class instance, a `Map`, an object
+with a method or a proxy, whatever it lists or answers, is refused at boot the same way, with the option in
+`option`. `servers` is a list of blocks read by name. A proxy in place of the list is refused the same way, with
+`option: 'servers'`. Each server, a class instance or a proxy included, is read once by name, so the copy checked
+is the copy served. A server that holds a name it does not document is refused with
+`openapi.servers[0] has an unknown option`, a hole with `openapi.servers[0] must be an object`, and a `Map` in
+place of the list or of a server with `openapi.servers must hold only plain data`.
 
 ### `environment`
 
@@ -1353,15 +1358,16 @@ export class AuthOpenApi implements IOpenApiContributor {
 Nothing is wired by the application: enabling the document runs the scan, and a library that is
 never imported contributes nothing.
 
-| Rule                  | Behavior                                                                                                                                                                       |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Marked, not shaped    | Only providers carrying the marker are called. A class that merely exposes `contributeOpenApi` is never touched.                                                               |
-| Called once           | While the document is built, after options resolve — so a contributor may derive its contribution from its own configuration.                                                  |
-| Stable order          | Contributors run sorted by class name, so two libraries describing the same operation resolve the same way on every boot.                                                      |
-| Data, not mutation    | A contributor returns fragments; this package decides what to write. That is what makes precedence enforceable.                                                                |
-| Named failures        | A marked class that cannot contribute, one that throws, or a fragment addressing a handler the application does not have all fail the document build naming the contributor.   |
-| Versioned contract    | A fragment declares `contractVersion` as `BYMAX_OPENAPI_CONTRACT_VERSION`, currently `1`. A fragment declaring another version fails the document build, naming both versions. |
-| Off with the document | With `openapi.enabled` false, no contributor runs.                                                                                                                             |
+| Rule                  | Behavior                                                                                                                                                                                                                                                       |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Marked, not shaped    | Only providers carrying the marker are called. A class that merely exposes `contributeOpenApi` is never touched.                                                                                                                                               |
+| Called once           | While the document is built, after options resolve — so a contributor may derive its contribution from its own configuration.                                                                                                                                  |
+| Stable order          | Contributors run sorted by class name, so two libraries describing the same operation resolve the same way on every boot.                                                                                                                                      |
+| Data, not mutation    | A contributor returns fragments; this package decides what to write. That is what makes precedence enforceable.                                                                                                                                                |
+| Plain data            | A contributor fragment must be plain data at every depth. A proxy anywhere in it fails the document build naming the contributor, and the `path` of the `cause` names where it was, never what it held. A class instance is kept as given and not looked into. |
+| Named failures        | A marked class that cannot contribute, one that throws, or a fragment addressing a handler the application does not have all fail the document build naming the contributor.                                                                                   |
+| Versioned contract    | A fragment declares `contractVersion` as `BYMAX_OPENAPI_CONTRACT_VERSION`, currently `1`. A fragment declaring another version fails the document build, naming both versions.                                                                                 |
+| Off with the document | With `openapi.enabled` false, no contributor runs.                                                                                                                                                                                                             |
 
 **Precedence, weakest first:** what this package infers about its own routes, then what a library
 contributed, then what the consumer configured, and above all of them whatever the operation
