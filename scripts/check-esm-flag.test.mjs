@@ -4,8 +4,8 @@
  *
  * Layer: repository tooling, run by `lint`.
  *
- * The cold mutation runs measured under the flag had out-of-memory runner restarts and Timeouts
- * several times those without it; `jest.config.ts` carries the numbers. The configs' transform is
+ * The cold mutation runs measured under the flag had more out-of-memory runner restarts and
+ * Timeouts than those without it; `jest.config.ts` carries the numbers. The configs' transform is
  * what lets the suites load `path-to-regexp` and `cookie` without it.
  *
  * The scripts are compared as whole strings and never parsed: reading shell text for flagged runs
