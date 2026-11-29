@@ -34,7 +34,7 @@ jobs:
       peer-floor: '@opentelemetry/api helmet prom-client'
       run-mutation: true
       mutation-inventory: enforce
-      # The unit suite imports ES modules, which Jest loads only with this flag (.github v1.15.1).
+      # The unit suite imports ES modules, which Jest loads only with this flag.
       mutation-inventory-node-options: --experimental-vm-modules
       mutation-dispatch: true
       mutation-source-globs: '^(src/)'
