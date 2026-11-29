@@ -78,7 +78,7 @@ environment, the file system and every object the process holds. The in-process 
 defences against accidents and pollution by a dependency, not a security boundary against code that
 chooses to subvert the process. A report whose attacker must first run code in the host process, to
 replace a built-in or plant a name on a prototype, is therefore not a vulnerability in this package.
-Known limit: the guards watch the built-ins and prototypes listed in `src/object-prototype.ts`; code that runs after your own code still calls live array and collection built-ins, so code that replaced one of them can change what those steps produce.
+Known limit: the guards watch the built-ins and prototypes listed in `src/object-prototype.ts`. Of `Object`, `Reflect`, `Array` and `JSON` they compare the bindings, not their static methods. Only the CORS, request deadline and metrics scrape decisions consult them; the `bodyDepth` guard, the key of `./idempotency`, the cursor decode of `./pagination` and every step that runs after your own code call live built-ins, so code that replaced one of them can change what those steps produce.
 
 ## Out of scope
 
