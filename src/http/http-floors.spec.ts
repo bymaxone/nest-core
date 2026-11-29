@@ -269,6 +269,13 @@ describe('applyHttpFloors, options', () => {
     await expect(applyHttpFloors(app)).rejects.toThrow(/Express/)
     await app.close()
   })
+
+  it('rejects an adapter that has no getType with the same message, not a TypeError', async () => {
+    const app = { getHttpAdapter: () => ({}) } as INestApplication
+    await expect(applyHttpFloors(app)).rejects.toThrow(
+      'applyHttpFloors supports the Express adapter only'
+    )
+  })
 })
 
 describe('applyHttpFloors, order', () => {
