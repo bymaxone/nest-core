@@ -58,7 +58,7 @@ Every script that runs Jest, and the Stryker test runner, start Node with `--exp
 Mutation testing (`pnpm mutation`) is a **release gate**, run manually before
 tagging a version, never on every PR.
 
-Stryker neither removes a single entry of an `as const` value table nor changes a number in it. `scripts/mutate-const-tables.mjs` does, one entry at a time, against a test command you give it. It counts a mutant as killed only when the command prints a test summary with a failed test, as Jest does; a crash, a timeout or a suite that fails to load is listed apart. It is a development tool, not a CI step; its header has the usage.
+Stryker neither removes a single entry of an `as const` value table nor changes a number in it. `scripts/mutate-const-tables.mjs` does, one entry at a time, against a test command you give it. It is a development tool, not a CI step; its header has the usage.
 
 ### Before a major
 
