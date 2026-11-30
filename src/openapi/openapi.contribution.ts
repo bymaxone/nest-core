@@ -195,26 +195,26 @@ function callContributor(contributor: IOpenApiContributor, label: string): ReadF
     // getter that throws and a proxy that throws or is revoked, anywhere in it, are a contributor's
     // failure like a throw from the method.
     const given = contributor.contributeOpenApi()
-    const copied = ownCopy({
-      operations: given.operations ?? {},
-      components: given.components ?? {}
-    }) as { operations: Record<string, OpenApiFragmentObject>; components: Record<string, unknown> }
+    const fragment = { operations: given.operations ?? {}, components: given.components ?? {} }
+    const copied = ownCopy(fragment) as {
+      operations: Record<string, OpenApiFragmentObject>
+      components: Record<string, unknown>
+    }
     // A map that is not plain, one a proxy gave out as empty, and an operation like either, would read as
     // no operation or no security, so they are refused, not served.
     const operations = plainRecord(copied.operations)
     Object.values(operations).forEach(plainRecord)
     refuseProxies(copied, [])
     // A section kept as given is copied only here, so what it holds is judged here.
-    const components = Object.fromEntries(
-      Object.entries(copied.components).map(([member, entries]) => {
-        // A components map kept as given was not entered by the copy, so a section that is a proxy is
-        // judged here, before its entries are read.
-        if (types.isProxy(entries)) throw proxyRefusal(['components', member])
-        const section = copySection(entries)
-        refuseProxies(section, ['components', member])
-        return [member, section]
-      })
-    ) as ReadFragment['components']
+    const sections = Object.entries(copied.components).map(([member, entries]) => {
+      // A components map kept as given was not entered by the copy, so a section that is a proxy is
+      // judged here, before its entries are read.
+      if (types.isProxy(entries)) throw proxyRefusal(['components', member])
+      const section = copySection(entries)
+      refuseProxies(section, ['components', member])
+      return [member, section]
+    })
+    const components = Object.fromEntries(sections) as ReadFragment['components']
     return {
       // Left as given: the version is described and never copied, so the error that names a
       // version this package does not speak keeps the declared value as its cause.

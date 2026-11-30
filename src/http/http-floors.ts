@@ -395,11 +395,8 @@ interface ResolvedFloors {
 
 /** Applies the defaults and checks every value, so nothing is applied on a bad one. */
 function resolveFloors(given: unknown): ResolvedFloors {
-  const options = checkedBlock<HttpFloorsOptions>(
-    'options',
-    readOptions(given, FLOORS_SHAPE) ?? {},
-    FLOORS_KEYS
-  ) as HttpFloorsOptions
+  const read = readOptions(given, FLOORS_SHAPE) ?? {}
+  const options = checkedBlock<HttpFloorsOptions>('options', read, FLOORS_KEYS) as HttpFloorsOptions
   const headersTimeoutMs = options.headersTimeoutMs ?? DEFAULT_HEADERS_TIMEOUT_MS
   const requestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS
   positiveSafeInteger('headersTimeoutMs', headersTimeoutMs)

@@ -24,7 +24,8 @@ const RESPONSES: ReadonlyArray<readonly [number, string]> = [
 
 /** Record the header and the refusals on the handler, leaving what the route already documents. */
 function document(handler: object, options: ResolvedIdempotentOptions): void {
-  const parameters = (Reflect.getMetadata(API_PARAMETERS, handler) ?? []) as unknown[]
+  const declared: unknown = Reflect.getMetadata(API_PARAMETERS, handler) ?? []
+  const parameters = declared as unknown[]
   Reflect.defineMetadata(
     API_PARAMETERS,
     [
@@ -38,7 +39,8 @@ function document(handler: object, options: ResolvedIdempotentOptions): void {
     ],
     handler
   )
-  const known = (Reflect.getMetadata(API_RESPONSE, handler) ?? {}) as Record<number, unknown>
+  const documented: unknown = Reflect.getMetadata(API_RESPONSE, handler) ?? {}
+  const known = documented as Record<number, unknown>
   const added = Object.fromEntries(
     RESPONSES.filter(([status]) => !Object.hasOwn(known, status)).map(([status, description]) => [
       status,

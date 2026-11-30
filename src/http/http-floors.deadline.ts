@@ -148,9 +148,10 @@ const BODY_HEADERS = [
  */
 function silence(response: DeadlineResponse): void {
   for (const name of WRITERS) {
+    const value = (): DeadlineResponse => response
     Object.defineProperty(response, name, {
       __proto__: null,
-      value: () => response,
+      value,
       configurable: true,
       writable: true
     } as PropertyDescriptor)
@@ -161,12 +162,13 @@ function silence(response: DeadlineResponse): void {
 /** Replace `name` on the answered response with a version that is a no-op once its head is out. */
 function guardHeadWriter(response: DeadlineResponse, name: string): void {
   const original = Reflect.get(response, name) as (...args: unknown[]) => unknown
+  const value = (...args: unknown[]): unknown => {
+    if (response.headersSent) return response
+    return original.apply(response, name === 'writeHead' ? [response.statusCode] : args)
+  }
   Object.defineProperty(response, name, {
     __proto__: null,
-    value: (...args: unknown[]) => {
-      if (response.headersSent) return response
-      return original.apply(response, name === 'writeHead' ? [response.statusCode] : args)
-    },
+    value,
     configurable: true,
     writable: true
   } as PropertyDescriptor)
@@ -202,7 +204,8 @@ const isoOf = Date.prototype.toISOString
 
 /** The `504` envelope from a template: `JSON.stringify` would call a planted `toJSON` on every value. */
 function timeoutBody(request: DeadlineRequest): string {
-  const path = (request.originalUrl ?? request.url ?? '').split('?', 1)[0] as string
+  const target = request.originalUrl ?? request.url ?? ''
+  const path = target.split('?', 1)[0] as string
   const quoted = path.replace(
     /["\\]|[^ -\uffff]/g,
     (c) => `\\u${(c.charCodeAt(0) + 0x10000).toString(16).slice(1)}`

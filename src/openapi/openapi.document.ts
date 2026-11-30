@@ -154,7 +154,8 @@ function withoutDisabledRoutes(
     const remaining = Object.fromEntries(
       Object.entries(asRecord(item)).filter(([key]) => key !== 'get')
     )
-    return [path, operationsOf(remaining).length === 0 ? undefined : remaining] as const
+    const left = operationsOf(remaining).length === 0 ? undefined : remaining
+    return [path, left] as const
   })
 
   return Object.fromEntries(kept.filter(([, item]) => item !== undefined))

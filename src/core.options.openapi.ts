@@ -217,6 +217,9 @@ export function resolveOpenApi(
   assertDeclarations(copies, factory)
   const requested = booleanOption('openapi.enabled', raw?.enabled, false)
   const production = isProductionRuntime(runtimeEnvironmentName(declaredEnvironment))
+  const securitySchemes = copies.securitySchemes ?? {}
+  const security = copies.security ?? []
+  const operationSecurity = copies.operationSecurity ?? {}
   return {
     enabled: requested && !production,
     suppressedInProduction: requested && production,
@@ -226,10 +229,9 @@ export function resolveOpenApi(
     description: stringOption('openapi.description', raw?.description, ''),
     version: stringOption('openapi.version', raw?.version, '1.0.0'),
     servers: cloneServers(copies.servers as readonly OpenApiServerDescriptor[] | null | undefined),
-    securitySchemes: (copies.securitySchemes ?? {}) as ResolvedOpenApiOptions['securitySchemes'],
-    security: (copies.security ?? []) as readonly OpenApiSecurityRequirement[],
-    operationSecurity: (copies.operationSecurity ??
-      {}) as ResolvedOpenApiOptions['operationSecurity'],
+    securitySchemes: securitySchemes as ResolvedOpenApiOptions['securitySchemes'],
+    security: security as readonly OpenApiSecurityRequirement[],
+    operationSecurity: operationSecurity as ResolvedOpenApiOptions['operationSecurity'],
     // Carried by reference: it is a function the consumer owns, which `structuredClone` cannot copy.
     ...(factory === undefined || factory === null ? {} : { operationIdFactory: factory }),
     includeCoreSchemas: booleanOption('openapi.includeCoreSchemas', raw?.includeCoreSchemas, true)

@@ -153,9 +153,8 @@ function originsOf(value: unknown): readonly unknown[] {
  */
 export function resolveCors(given: unknown): CorsOptionsDelegate<CorsRequest> {
   const cors = checkedBlock<HttpFloorsCorsOptions>('cors', given, CORS_KEYS)
-  if (cors === undefined) {
+  if (cors === undefined)
     throw new Error('cors must be an object such as { origins: ["https://app.example.com"] }')
-  }
   const origins = originsOf(cors.origins)
   const credentials = booleanOption('cors.credentials', cors.credentials, false)
   const methods = namesOf('methods', cors.methods)
@@ -181,9 +180,10 @@ export function resolveCors(given: unknown): CorsOptionsDelegate<CorsRequest> {
   if (!wildcard) assertOrigins(origins)
   // Every name `cors` reads is an own property, `undefined` when the host gave none, so a name planted on
   // `Object.prototype` afterwards answers none of them. `headers` is the alias `cors` falls back to.
+  const offered = methods ?? CORS_DEFAULT_METHODS
   const offers = {
     credentials,
-    methods: methods ?? CORS_DEFAULT_METHODS,
+    methods: offered,
     allowedHeaders,
     headers: undefined,
     exposedHeaders,

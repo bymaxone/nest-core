@@ -730,7 +730,7 @@ function resolveDefaultLabels(given: unknown): Record<string, string> {
   if (given === undefined || given === null) return {}
   if (!isPlainRecord(given)) throw refusal('metrics.defaultLabels', 'an object', given)
   return Object.fromEntries(
-    Object.entries(given).map(([name, value]) => {
+    Object.entries(given).map(([name, value]): [string, string] => {
       if (name.startsWith('__') || RESERVED_LABELS.includes(name)) {
         throw new Error('metrics.defaultLabels has a reserved label name')
       }
@@ -745,7 +745,7 @@ function resolveDefaultLabels(given: unknown): Record<string, string> {
       }
       return [name, value]
     })
-  ) as Record<string, string>
+  )
 }
 
 /**

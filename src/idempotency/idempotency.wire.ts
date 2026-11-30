@@ -30,7 +30,8 @@ export interface Wire {
 
 /** The raw response of an Express response or a Fastify reply. */
 export function rawOf(reply: object): WireResponse {
-  return ((reply as { raw?: WireResponse }).raw ?? reply) as WireResponse
+  const raw: object = (reply as { raw?: WireResponse }).raw ?? reply
+  return raw as WireResponse
 }
 
 /** The headers a `writeHead` call passes, as an object: an object, a flat list or a list of pairs. */
@@ -58,8 +59,8 @@ function headOf(rest: unknown[]): { reason?: string; headers: Record<string, unk
 /** The bytes and the completion callback of `write(chunk, encoding?, callback?)` or `end(...)`. */
 function partsOf(args: unknown[]): { bytes: Buffer; done: (() => void) | undefined } {
   const [first, second, third] = args
-  const done = [first, second, third].find((arg) => typeof arg === 'function') as
-    (() => void) | undefined
+  const callback = [first, second, third].find((arg) => typeof arg === 'function')
+  const done = callback as (() => void) | undefined
   return { bytes: bytesOf(first, second), done }
 }
 

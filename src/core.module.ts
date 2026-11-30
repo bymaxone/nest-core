@@ -319,7 +319,8 @@ export class BymaxCoreModule extends BymaxCoreModuleBase implements NestModule {
    * @param consumer - Nest's middleware consumer.
    */
   configure(consumer: MiddlewareConsumer): void {
-    const adapter = this.adapterHost?.httpAdapter as HttpAdapterShape | undefined
+    const httpAdapter = this.adapterHost?.httpAdapter
+    const adapter = httpAdapter as HttpAdapterShape | undefined
     if (this.resolved.timing.enabled) {
       const onFastify = bridgeFastifyRouteMetadata(adapter)
       consumer.apply(BymaxTimingMiddleware).forRoutes(onFastify ? '{*splat}' : '/')

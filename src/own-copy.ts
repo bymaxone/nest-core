@@ -102,7 +102,8 @@ function copyProperties(
   strict: boolean
 ): Record<PropertyKey, unknown> {
   // A strict copy has no prototype, so a name planted on `Object.prototype` is not one of its names.
-  const copy = (strict ? Object.create(null) : {}) as Record<PropertyKey, unknown>
+  const blank: unknown = strict ? Object.create(null) : {}
+  const copy = blank as Record<PropertyKey, unknown>
   const keys = Reflect.ownKeys(value)
   spend(done, keys.length)
   for (let at = 0; at < keys.length; at += 1) {
@@ -112,15 +113,16 @@ function copyProperties(
       throw new RangeError('A proxy lists a name it holds no property under')
     }
     const held: unknown = Reflect.get(value, key)
+    const inner = ownCopy(
+      held,
+      depth + 1,
+      inside,
+      done,
+      strict || (key === 'security' && Array.isArray(held))
+    )
     Object.defineProperty(copy, key, {
       __proto__: null,
-      value: ownCopy(
-        held,
-        depth + 1,
-        inside,
-        done,
-        strict || (key === 'security' && Array.isArray(held))
-      ),
+      value: inner,
       enumerable: true,
       writable: true,
       configurable: true
