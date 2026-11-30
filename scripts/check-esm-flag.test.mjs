@@ -51,7 +51,7 @@ test('every Jest config compiles the ES-only dependencies', async () => {
     'jest.stryker.config.ts'
   ]) {
     const { default: config } = await import(new URL(`../${file}`, import.meta.url).href)
-    const transforms = Object.keys(config.transform ?? {})
+    const transforms = Object.entries(config.transform ?? {})
     const ignored = (path) =>
       (config.transformIgnorePatterns ?? []).some((p) => new RegExp(p).test(path))
     for (const name of [
@@ -59,10 +59,17 @@ test('every Jest config compiles the ES-only dependencies', async () => {
       'cookie@2.0.2/node_modules/cookie'
     ]) {
       const path = `/repo/node_modules/.pnpm/${name}/dist/index.js`
-      assert.ok(
-        transforms.some((t) => new RegExp(t).test(path)),
-        `${file} does not transform ${name}`
+      // Jest applies the first pattern that matches, in key order.
+      const selected = transforms.find(([pattern]) => new RegExp(pattern).test(path))
+      assert.ok(selected, `${file} does not transform ${name}`)
+      const [transformer, options] = [].concat(selected[1])
+      assert.equal(transformer, 'ts-jest', `${file} transforms ${name} with ${transformer}`)
+      assert.equal(
+        options?.tsconfig?.module,
+        'CommonJS',
+        `${file} does not compile ${name} to CommonJS`
       )
+      assert.equal(options?.tsconfig?.allowJs, true, `${file} does not let ts-jest read ${name}`)
       assert.ok(!ignored(path), `${file} ignores ${name}`)
     }
     assert.ok(
