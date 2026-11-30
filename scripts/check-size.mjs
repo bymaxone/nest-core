@@ -375,14 +375,19 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // (`proxyPathIn`, `refuseProxies`), and what stops an option from being copied names the innermost option (`refusal`, `raised`,
 // `namesOf`). Code only, as the bundler drops these comments; no module added to either bundle. Root measured 30062 B, from
 // 29975 B, under its unchanged budget.
+// 2026-11-30, `./openapi` 11434 B (measured 11404 B, plus 30 B of headroom), from 11364 B; `./http` 9048 B (measured 9018 B,
+// plus 30 B), from 9011 B; `./idempotency` 7338 B (measured 7308 B, plus 30 B), from 7304 B. Expressions that sat inside a
+// type assertion are computed into a `const` first, and only that `const` is asserted, because Stryker places no mutant
+// inside an assertion. The growth is those declarations: 48, 37 and 27 B over a build of `main`, with the same modules in
+// each bundle. Root measured 30116 B, from 30059 B, under its unchanged budget.
 const BUDGETS = [
   { name: '. (root)', path: 'dist/index.mjs', brotli: 29.49 * 1024 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
   { name: './health', path: 'dist/health/index.mjs', brotli: 0.5 * 1024 },
-  { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11364 },
+  { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11434 },
   { name: './metrics', path: 'dist/metrics/index.mjs', brotli: 0.5 * 1024 },
-  { name: './http', path: 'dist/http/index.mjs', brotli: 9011 },
-  { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7304 }
+  { name: './http', path: 'dist/http/index.mjs', brotli: 9048 },
+  { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7338 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

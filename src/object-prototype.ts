@@ -23,11 +23,10 @@ const JsonBinding = JSON
 const ErrorConstructor = Error
 const FunctionPrototype = Function.prototype
 /** The prototype an `async` function's promise inherits from, whatever the global `Promise` was bound to at load. */
-const PromisePrototype = Object.getPrototypeOf(
-  (async (): Promise<void> => {
-    // Empty: only the promise's prototype is read.
-  })()
-) as Promise<void>
+const settled = (async (): Promise<void> => {
+  // Empty: only the promise's prototype is read.
+})()
+const PromisePrototype = Object.getPrototypeOf(settled) as Promise<void>
 /** The intrinsic `Promise` constructor, read from that prototype at load, never from the global. */
 export const IntrinsicPromise = ((): PromiseConstructor => {
   const candidate = PromisePrototype.constructor as PromiseConstructor
@@ -105,6 +104,9 @@ const WATCHED: Watched = ((): Watched => {
 })()
 
 let pristine: Pristine | undefined
+const PRISTINE_SOURCE =
+  '({ descriptors: Object.getOwnPropertyDescriptors(Object.prototype), ' +
+  'sourceOf: (value) => Function.prototype.toString.call(value) })'
 
 /**
  * A fresh realm's `Object.prototype`, read once, or `undefined` when it cannot be built: `vm` reads its
@@ -112,10 +114,7 @@ let pristine: Pristine | undefined
  */
 function standard(): Pristine | undefined {
   try {
-    pristine ??= buildRealm(
-      '({ descriptors: Object.getOwnPropertyDescriptors(Object.prototype), ' +
-        'sourceOf: (value) => Function.prototype.toString.call(value) })'
-    ) as Pristine
+    pristine ??= buildRealm(PRISTINE_SOURCE) as Pristine
   } catch {
     // Left unset: the guard refuses.
   }

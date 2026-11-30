@@ -384,7 +384,8 @@ function buildInternalDetails(exception: unknown): ErrorDetails {
 /** Whether the response was answered already, on Express (the response itself) or on Fastify (its `raw`). */
 function isAnswered(response: unknown): boolean {
   const held = response as { headersSent?: boolean; writableEnded?: boolean; raw?: object }
-  const raw = (held.raw ?? held) as { headersSent?: boolean; writableEnded?: boolean }
+  const answering = held.raw ?? held
+  const raw = answering as { headersSent?: boolean; writableEnded?: boolean }
   return (
     held.headersSent === true ||
     held.writableEnded === true ||
