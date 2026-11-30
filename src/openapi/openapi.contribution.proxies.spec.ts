@@ -127,6 +127,22 @@ describe('collectContributions, a proxy below the top of a fragment', () => {
         components: { schemas: new Section({ S: silent({ type: 'object', description: secret }) }) }
       },
       ['components', 'schemas', 'S']
+    ],
+    [
+      'a section of a components map kept as given, listing no keys',
+      {
+        components: new Section({ schemas: silent({ S: { type: 'object', description: secret } }) })
+      },
+      ['components', 'schemas']
+    ],
+    [
+      'a section of a components map kept as given, listing its keys',
+      {
+        components: new Section({
+          schemas: new Proxy({ S: { type: 'object', description: secret } }, {})
+        })
+      },
+      ['components', 'schemas']
     ]
   ])('refuses a proxy as %s, naming where it was', (_where, fragment, path) => {
     const { thrown } = collectOne(fragment)

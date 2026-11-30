@@ -15,6 +15,8 @@
  * what it is told.
  * @layer Service
  */
+import { types } from 'node:util'
+
 import type { Reflector } from '@nestjs/core'
 
 import { bootError } from '../boot-error'
@@ -164,11 +166,14 @@ function plainRecord<T>(value: T): T {
  */
 function refuseProxies(copy: unknown, at: readonly string[]): void {
   const path = proxyPathIn(copy)
-  if (path !== undefined) {
-    throw Object.assign(new RangeError('An OpenAPI fragment must be plain data at every depth'), {
-      path: [...at, ...path]
-    })
-  }
+  if (path !== undefined) throw proxyRefusal([...at, ...path])
+}
+
+/** The refusal of a proxy found at `path`, naming where it was and none of what it held. */
+function proxyRefusal(path: string[]): RangeError {
+  return Object.assign(new RangeError('An OpenAPI fragment must be plain data at every depth'), {
+    path
+  })
 }
 
 /**
@@ -202,6 +207,9 @@ function callContributor(contributor: IOpenApiContributor, label: string): ReadF
     // A section kept as given is copied only here, so what it holds is judged here.
     const components = Object.fromEntries(
       Object.entries(copied.components).map(([member, entries]) => {
+        // A components map kept as given was not entered by the copy, so a section that is a proxy is
+        // judged here, before its entries are read.
+        if (types.isProxy(entries)) throw proxyRefusal(['components', member])
         const section = copySection(entries)
         refuseProxies(section, ['components', member])
         return [member, section]
