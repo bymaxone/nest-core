@@ -66,7 +66,8 @@ const config: Config = {
   // Binds every port-only `listen` to the IPv4 loopback address, so a request is never answered by
   // another process's server on the same port (macOS). The reasoning is in
   // test/support/loopback-listen.ts.
-  setupFiles: ['<rootDir>/test/jest.loopback-listen.ts'],
+  // `process.exit` throws instead of ending the worker; the reasoning is in test/jest.process-exit.ts.
+  setupFiles: ['<rootDir>/test/jest.loopback-listen.ts', '<rootDir>/test/jest.process-exit.ts'],
   testTimeout: 30_000,
   maxWorkers: '50%',
   clearMocks: true,
