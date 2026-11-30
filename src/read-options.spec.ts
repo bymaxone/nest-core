@@ -103,25 +103,53 @@ describe('readOptions', () => {
     expect(readOptions({ inner: 'x', items: 'y' }, SHAPE)).toEqual({ inner: 'x', items: 'y' })
   })
 
+  it('refuses a hole deep in a map, naming the option, with the copy refusal below it', () => {
+    const deep: unknown[] = [1]
+    deep[2] = 2
+    const given = { map: { deep } }
+    let caught: Error | undefined
+    try {
+      readOptions(given, SHAPE)
+    } catch (error) {
+      caught = error as Error
+    }
+
+    expect(caught?.message).toBe('the options could not be read')
+    expect(caught?.cause).toMatchObject({
+      message: 'an option holds what cannot be copied as plain data',
+      option: 'map'
+    })
+    const below = (caught?.cause as Error).cause
+    expect(below).toBeInstanceOf(RangeError)
+    expect((below as Error).message).toBe('A list has a hole')
+  })
+
   it.each([
     ['an Error', new Error('host')],
     ['a string', 'host text'],
     ['an object', { code: 7 }]
-  ])('refuses a getter that throws %s, with it as the cause', (_name, thrown) => {
-    const given = {
-      get name(): never {
-        throw thrown
+  ])(
+    'refuses a getter that throws %s, naming the option, with what it threw below it',
+    (_name, thrown) => {
+      const given = {
+        get name(): never {
+          throw thrown
+        }
       }
-    }
-    let caught: unknown
-    try {
-      readOptions(given, SHAPE)
-    } catch (error) {
-      caught = error
-    }
+      let caught: unknown
+      try {
+        readOptions(given, SHAPE)
+      } catch (error) {
+        caught = error
+      }
 
-    expect(caught).toBeInstanceOf(Error)
-    expect((caught as Error).message).toBe('the options could not be read')
-    expect((caught as Error).cause).toBe(thrown)
-  })
+      expect(caught).toBeInstanceOf(Error)
+      expect((caught as Error).message).toBe('the options could not be read')
+      expect((caught as Error).cause).toMatchObject({
+        message: 'an option holds what cannot be copied as plain data',
+        option: 'name'
+      })
+      expect(((caught as Error).cause as Error).cause).toBe(thrown)
+    }
+  )
 })

@@ -83,6 +83,14 @@ describe('a map option read by every name it answers to', () => {
     expect(read(['self'])).toEqual(['self'])
   })
 
+  it('refuses a function a map holds itself as a directive holding a function, naming it', () => {
+    const error = refusal({ map: { defaultSrc: () => ["'none'"] } }, NAMED)
+    expect(error.cause).toMatchObject({
+      message: 'a directive holds a function',
+      option: 'defaultSrc'
+    })
+  })
+
   it('does not take a method a class holds as a name', () => {
     class Holder {
       defaultSrc = ['x']
@@ -93,7 +101,7 @@ describe('a map option read by every name it answers to', () => {
     expect(Object.keys(read(new Holder()))).toEqual(['defaultSrc'])
   })
 
-  it('turns a getter that throws into a boot error with what it threw as the cause', () => {
+  it('turns a getter that throws into a boot error naming the option, with what it threw below it', () => {
     const held = {
       get defaultSrc(): string[] {
         throw new Error('SECRET')
@@ -101,7 +109,11 @@ describe('a map option read by every name it answers to', () => {
     }
     const error = refusal({ map: held }, NAMED)
     expect(error.message).toBe('the options could not be read')
-    expect((error.cause as Error).message).toBe('SECRET')
+    expect(error.cause).toMatchObject({
+      message: 'an option holds what cannot be copied as plain data',
+      option: 'defaultSrc'
+    })
+    expect(((error.cause as Error).cause as Error).message).toBe('SECRET')
   })
 
   it('refuses a proxy that answers itself as its prototype, instead of walking for ever', () => {

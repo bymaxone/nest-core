@@ -26,6 +26,20 @@ function isBlock(value: unknown): value is object {
 
 const MAX_NAMES = 1000
 
+/** The errors this reader raised itself, which already say what went wrong and are not wrapped again. */
+const raised = new WeakSet<object>()
+
+/** A boot error this reader raises, remembered as its own. */
+function refusal(
+  message: string,
+  fields: Readonly<Record<string, unknown>>,
+  options?: ErrorOptions
+): Error {
+  const error = bootError(message, fields, options)
+  raised.add(error)
+  return error
+}
+
 /** The options that hold security requirements, whose proxies that list no keys are refused. */
 const SECURITY = new Set(['security', 'operationSecurity', 'securitySchemes'])
 
@@ -38,7 +52,7 @@ function ownProperty(value: unknown): PropertyDescriptor {
 function snapshot(list: readonly unknown[]): unknown[] {
   const length = Reflect.get(list, 'length') as number
   if (!(Number.isInteger(length) && length >= 0 && length <= MAX_NAMES)) {
-    throw bootError('an option is too large', {})
+    throw refusal('an option is too large', {})
   }
   const items: unknown[] = []
   for (let index = 0; index < length; index += 1) {
@@ -51,14 +65,12 @@ function snapshot(list: readonly unknown[]): unknown[] {
 /** Throws when a map holds more than `MAX_NAMES` keys. Judged on the copy, so what a proxy listed is bounded too. */
 function assertMapBounded(copy: unknown): void {
   if (isBlock(copy) && Reflect.ownKeys(copy).length > MAX_NAMES) {
-    throw bootError('an option is too large', {})
+    throw refusal('an option is too large', {})
   }
 }
 
-/** A map read by every name it answers to, once. Lists and sets are walked by index, with no live iterator. */
-function namedCopy(value: unknown, done: Map<object, unknown>): unknown {
-  if (!isBlock(value)) return ownCopy(value, 0, [], done)
-  const copy: Record<string, unknown> = {}
+/** Every string name `value` answers to, its own first and then up its prototypes, once each, with the ones it holds itself. */
+function namesOf(value: object): { names: string[]; owns: Record<string, true> } {
   const names: string[] = []
   const seen = Object.create(null) as Record<string, true>
   const owns = Object.create(null) as Record<string, true>
@@ -82,20 +94,39 @@ function namedCopy(value: unknown, done: Map<object, unknown>): unknown {
     up = Reflect.getPrototypeOf(up)
   ) {
     // A proxy can answer its own prototype for ever.
-    if (++links > MAX_NAMES) throw bootError('an option is too large', {})
+    if (++links > MAX_NAMES) throw refusal('an option is too large', {})
     add(Reflect.ownKeys(up), false)
   }
-  if (names.length > MAX_NAMES) throw bootError('an option is too large', {})
+  if (names.length > MAX_NAMES) throw refusal('an option is too large', {})
+  return { names, owns }
+}
+
+/**
+ * A map read by every name it answers to, once. Lists and sets are walked by index, with no live iterator.
+ * What stops one name from being copied is refused naming it.
+ */
+function namedCopy(value: unknown, done: Map<object, unknown>): unknown {
+  if (!isBlock(value)) return ownCopy(value, 0, [], done)
+  const copy: Record<string, unknown> = {}
+  const { names, owns } = namesOf(value)
   for (let at = 0; at < names.length; at += 1) {
     const name = names[at] as string
-    const held: unknown = Reflect.get(value, name)
+    let held: unknown
+    try {
+      held = ownCopy(Reflect.get(value, name), 0, [], done)
+    } catch (cause) {
+      throw refusal(
+        'an option holds what cannot be copied as plain data',
+        { option: name },
+        { cause }
+      )
+    }
     // A method on a prototype is not a setting; one a directive holds itself is refused, not dropped.
     if (typeof held === 'function') {
-      if (owns[name] !== undefined)
-        throw bootError('a directive holds a function', { option: name })
+      if (owns[name] !== undefined) throw refusal('a directive holds a function', { option: name })
       continue
     }
-    Object.defineProperty(copy, name, ownProperty(ownCopy(held, 0, [], done)))
+    Object.defineProperty(copy, name, ownProperty(held))
   }
   return copy
 }
@@ -119,6 +150,7 @@ function readItems(items: readonly unknown[], shape: Shape, done: Map<object, un
 
 /** One value of a block, read as its entry in the shape says. */
 function readEntry(
+  key: string,
   value: unknown,
   entry: Shape | readonly [Shape] | 0 | 1,
   strict: boolean,
@@ -128,7 +160,7 @@ function readEntry(
   if (entry === 0) return ownCopy(value, 0, [], done, strict)
   if (Array.isArray(entry)) {
     const shape = entry[0] as Shape
-    if (types.isProxy(value)) throw bootError('an option is held behind a proxy', {})
+    if (types.isProxy(value)) throw refusal('an option is held behind a proxy', { option: key })
     return Array.isArray(value)
       ? readItems(snapshot(value), shape, done)
       : ownCopy(value, 0, [], done)
@@ -146,7 +178,7 @@ function heldBy(given: object, key: string): unknown {
   let holder: object | null = given
   for (let links = 0; holder !== null && !Object.hasOwn(holder, key); links += 1) {
     // A proxy can answer its own prototype for ever.
-    if (links > MAX_NAMES) throw bootError('an option is too large', {})
+    if (links > MAX_NAMES) throw refusal('an option is too large', {})
     holder = Reflect.getPrototypeOf(holder)
   }
   const root = holder !== null && holder !== given && Reflect.getPrototypeOf(holder) === null
@@ -180,19 +212,20 @@ function readBlock(given: unknown, shape: Shape, done: Map<object, unknown>): un
       if (isMap && Array.isArray(value)) {
         if (!strict) value = snapshot(value)
         else if (!types.isProxy(value) && value.length > MAX_NAMES) {
-          throw bootError('an option is too large', {})
+          throw refusal('an option is too large', {})
         }
       } else if (entry === 0 && isBlock(value) && !types.isProxy(value)) {
         // A map is bounded like a list, before any of it is copied; a proxy is refused or bounded by its copy.
-        if (Reflect.ownKeys(value).length > MAX_NAMES) throw bootError('an option is too large', {})
+        if (Reflect.ownKeys(value).length > MAX_NAMES) throw refusal('an option is too large', {})
       }
-      made = readEntry(value, entry, strict, done)
+      made = readEntry(key, value, entry, strict, done)
       if (entry === 0) assertMapBounded(made)
     } catch (cause) {
       // Whatever stops a security option from being copied (a getter of its own that throws, a refusal, a
-      // list too long, a revoked proxy) names the option it came from.
-      if (!strict) throw cause
-      throw bootError(
+      // list too long, a revoked proxy) names the option it came from. Elsewhere, what this reader did not
+      // raise itself (a hole in a list, a getter that throws) names the innermost option it came from.
+      if (!strict && raised.has(cause as object)) throw cause
+      throw refusal(
         'an option holds what cannot be copied as plain data',
         { option: key },
         { cause }
@@ -201,7 +234,7 @@ function readBlock(given: unknown, shape: Shape, done: Map<object, unknown>): un
     // The copy is judged, not the original: a proxy that lists no keys reads as an empty map, and an
     // empty requirement is anonymous access.
     if (isMap && types.isProxy(value) && isEmptyMap(made)) {
-      throw bootError('an option is held behind a proxy that lists no keys', { option: key })
+      throw refusal('an option is held behind a proxy that lists no keys', { option: key })
     }
     copy[key] = made
   }

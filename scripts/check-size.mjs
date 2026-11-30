@@ -370,13 +370,18 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // 2026-11-26, `./idempotency` 7304 B (measured 7281 B, plus 23 B of headroom), from 7190 B: the over-bound mark on the wire,
 // its log line, and the interceptor's log calls naming their event as a literal the README catalog test reads.
 // Code and a comment; no module added to the bundle; stripped of comments the bundle went from 6533 B to 6614 B.
+// 2026-11-29, `./openapi` 11364 B (measured 11334 B, plus 30 B of headroom), from 11.02 KiB, and `./http` 9011 B (measured
+// 8987 B, plus 24 B of headroom), from 8.74 KiB: a proxy anywhere in a contributor fragment is refused naming where it was
+// (`proxyPathIn`, `refuseProxies`), and what stops an option from being copied names the innermost option (`refusal`, `raised`,
+// `namesOf`). Code only, as the bundler drops these comments; no module added to either bundle. Root measured 30062 B, from
+// 29975 B, under its unchanged budget.
 const BUDGETS = [
   { name: '. (root)', path: 'dist/index.mjs', brotli: 29.49 * 1024 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
   { name: './health', path: 'dist/health/index.mjs', brotli: 0.5 * 1024 },
-  { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11.02 * 1024 },
+  { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11364 },
   { name: './metrics', path: 'dist/metrics/index.mjs', brotli: 0.5 * 1024 },
-  { name: './http', path: 'dist/http/index.mjs', brotli: 8.74 * 1024 },
+  { name: './http', path: 'dist/http/index.mjs', brotli: 9011 },
   { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7304 }
 ]
 

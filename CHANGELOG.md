@@ -12,11 +12,16 @@ heading here.
 
 ## [Unreleased]
 
+### Changed
+
+- **A proxy in an OpenAPI contributor fragment now fails the document build.** A proxy that lists its keys was served as what it listed, and one that lists none was served as an empty list or map; both are now refused naming the contributor and none of the proxy's values. The README states the rule: a contributor fragment must be plain data at every depth.
+- **What stops an option from being copied names the innermost option.** A hole in a list a map option holds, a hole in a `helmet` directive, or a getter that throws is still refused with `the options could not be read`; its `cause` is now `an option holds what cannot be copied as plain data` with the option (for `directives`, the directive) in `option`, and what was thrown or refused is `cause.cause`. A proxy in place of the `servers` list now carries `option: 'servers'`.
+
 ### Documentation
 
 - The README names the Redis store for `./idempotency`: `RedisIdempotencyStore` from `@bymax-one/nest-cache/idempotency`, 1.2.42 or later.
 - The doc comments say `@NoHandlerTimeout` does not lift the request deadline of `./http`.
-- The README and `SECURITY.md` state what the built-in guard covers. Of `Object`, `Reflect`, `Array` and `JSON` it compares the bindings, not their static methods, and only the CORS, request deadline and metrics scrape decisions consult it. Every other decision calls built-ins as it runs and does not consult it, so the 1.6.22 line "a built-in that a decision calls" holds for those decisions only.
+- The README and `SECURITY.md` state what the built-in guard covers. Of `Object`, `Reflect`, `Array` and `JSON` it compares the bindings, not their static methods. The CORS, request deadline and metrics scrape decisions consult the whole table, and readiness consults only its rows for what a promise's settling reads. Every other decision calls built-ins as it runs, so the 1.6.22 line "a built-in that a decision calls" holds in full for those three decisions only.
 
 ## [1.6.26] - 2026-11-27
 
