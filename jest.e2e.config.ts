@@ -1,5 +1,7 @@
 import type { Config } from 'jest'
 
+import { esmDependencyTransform, esmDependencyTransformIgnorePatterns } from './jest.config.ts'
+
 /**
  * Jest configuration for end-to-end tests.
  *
@@ -30,8 +32,10 @@ const config: Config = {
       {
         tsconfig: '<rootDir>/../../tsconfig.e2e.json'
       }
-    ]
+    ],
+    ...esmDependencyTransform
   },
+  transformIgnorePatterns: esmDependencyTransformIgnorePatterns,
   // Binds every port-only `listen` to the IPv4 loopback address, so a request is never answered by
   // another process's server on the same port (macOS). The reasoning is in
   // test/support/loopback-listen.ts.

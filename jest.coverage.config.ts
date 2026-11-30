@@ -1,5 +1,7 @@
 import type { Config } from 'jest'
 
+import { esmDependencyTransform, esmDependencyTransformIgnorePatterns } from './jest.config.ts'
+
 /**
  * Aggregated Jest configuration for unit + e2e coverage.
  *
@@ -40,8 +42,10 @@ const config: Config = {
       {
         tsconfig: '<rootDir>/tsconfig.e2e.json'
       }
-    ]
+    ],
+    ...esmDependencyTransform
   },
+  transformIgnorePatterns: esmDependencyTransformIgnorePatterns,
   // Specs, shared test scaffolding and declaration files are not production code.
   collectCoverageFrom: [
     'src/**/*.ts',
