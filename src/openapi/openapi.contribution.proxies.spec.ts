@@ -159,7 +159,7 @@ describe('collectContributions, a proxy below the top of a fragment', () => {
     )
   })
 
-  /** A security requirement behind a proxy stays refused by the copy itself, as before. */
+  /** A security requirement or requirement list behind a proxy is refused by the copy itself. */
   it.each([
     ['a requirement', { operations: { 'Ctl.a': { security: [silent({ b: [] })] } } }],
     ['a requirement list', { operations: { 'Ctl.a': { security: silent([{ b: [] }]) } } }]
@@ -200,8 +200,8 @@ describe('collectContributions, a proxy below the top of a fragment', () => {
     })
   })
 
-  /** A section a class holds is still read for its entries, and a plain entry in it is served. */
-  it('keeps serving a section held by a class instance', () => {
+  /** A section a class holds is read for its entries, and a plain entry in it is served. */
+  it('serves a section held by a class instance', () => {
     const { thrown, contribution } = collectOne({
       components: { schemas: new Section({ S: { type: 'object' } }) }
     })
