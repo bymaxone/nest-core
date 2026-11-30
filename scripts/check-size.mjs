@@ -376,10 +376,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // `namesOf`). Code only, as the bundler drops these comments; no module added to either bundle. Root measured 30062 B, from
 // 29975 B, under its unchanged budget.
 // 2026-11-30, `./openapi` 11434 B (measured 11404 B, plus 30 B of headroom), from 11364 B; `./http` 9048 B (measured 9018 B,
-// plus 30 B), from 9011 B; `./idempotency` 7338 B (measured 7308 B, plus 30 B), from 7304 B. Expressions that sat inside a
-// type assertion are computed into a `const` first, and only that `const` is asserted, because Stryker places no mutant
-// inside an assertion. The growth is those declarations: 48, 37 and 27 B over a build of `main`, with the same modules in
-// each bundle. Root measured 30116 B, from 30059 B, under its unchanged budget.
+// plus 30 B), from 9011 B; `./idempotency` 7338 B (measured 7308 B, plus 30 B), from 7304 B. Stryker places no mutant
+// inside a type assertion, so an expression that needs one is computed into a `const` and only that `const` is asserted.
+// The growth is those declarations: 48, 37 and 27 B over a build of `main`, with the same modules in each bundle. Root
+// measured 30116 B, from 30059 B, under its unchanged budget.
 const BUDGETS = [
   { name: '. (root)', path: 'dist/index.mjs', brotli: 29.49 * 1024 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
