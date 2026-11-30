@@ -34,20 +34,22 @@ jobs:
     uses: bymaxone/.github/.github/workflows/mutation-full.yml@v1
     with:
       # The ceiling is per shard job, under the 360 minutes GitHub allows. A run the ceiling cancels
-      # leaves no score and no baseline for the week. The suite has 1,728 tests of about 32 s, and each
-      # static mutant reruns all of them, so a shard's time follows how many static mutants it holds, not
-      # how many files. Measured on four shards at two workers each (run 45386671311): shards 1, 3 and 4
-      # took 80, 78 and 72 minutes, and shard 2 was cancelled at the 120-minute ceiling with its mutants
-      # unfinished. The ceiling is 1.5 times those 120 minutes, and the shard count is doubled so that
-      # each shard holds fewer mutants.
-      timeout-minutes: 180
+      # leaves no score and no baseline for the week. Each static mutant reruns the whole suite, and
+      # static mutants take 81 to 98 percent of a shard's time, so a shard's time follows how many it
+      # holds, not how many files. The planner cannot split a file: src/object-prototype.ts is a shard
+      # of its own. Hosted runners differ in speed: the same shard's initial test run took 45 to 80 s
+      # net on three runs, and the same plan cancelled a different shard on each of two runs.
+      # Measured at 180 minutes: the slowest completed shard took 177 (run 46252055290), 178 (run
+      # 46267655895, shard 1 cancelled) and 171 (run 46284578595, shard 5 cancelled). The ceiling is
+      # 1.5 times the slowest, 267, rounded up to 300 because the two cancelled shards needed more
+      # than 180 by an amount no run measured.
+      timeout-minutes: 300
       # A unit test the cold run did not run fails the job: it would never be held to killing a
       # mutant, and the score cannot notice. The tooling specs that reach no source are listed in
       # scripts/mutation-inventory.exempt.json.
       inventory: enforce
-      # The unit suite imports ES modules, which Jest loads only with this flag.
-      inventory-node-options: --experimental-vm-modules
-      # Eight shards of two workers each. The count and the concurrency are passed here, not written
-      # into stryker.config.json, which the per-push incremental job and local runs share.
+      # Eight shards at a concurrency of two, which Stryker splits into one type-checker process and
+      # one test runner. The count and the concurrency are passed here, not written into
+      # stryker.config.json, which the per-push incremental job and local runs share.
       shards: 8
       concurrency: 2
