@@ -83,6 +83,14 @@ describe('a map option read by every name it answers to', () => {
     expect(read(['self'])).toEqual(['self'])
   })
 
+  it('refuses a function a map holds itself as a directive holding a function, naming it', () => {
+    const error = refusal({ map: { defaultSrc: () => ["'none'"] } }, NAMED)
+    expect(error.cause).toMatchObject({
+      message: 'a directive holds a function',
+      option: 'defaultSrc'
+    })
+  })
+
   it('does not take a method a class holds as a name', () => {
     class Holder {
       defaultSrc = ['x']

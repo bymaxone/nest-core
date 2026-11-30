@@ -569,6 +569,14 @@ describe('proxyPathIn', () => {
     expect(proxyPathIn(ownCopy({ held: new Held(), when: new Date(0) }))).toBeUndefined()
   })
 
+  it('does not enter an object the copy kept as given, even one holding the copy of a proxy', () => {
+    class Held {
+      inner = ownCopy(new Proxy({}, {}))
+    }
+
+    expect(proxyPathIn({ held: new Held() })).toBeUndefined()
+  })
+
   it('visits a node shared at every level once, so a wide sharing costs one visit per node', () => {
     let node: object = { leaf: 1 }
     for (let level = 0; level < 60; level += 1) node = { left: node, right: node }

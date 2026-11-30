@@ -113,8 +113,7 @@ function namedCopy(value: unknown, done: Map<object, unknown>): unknown {
     const name = names[at] as string
     let held: unknown
     try {
-      held = Reflect.get(value, name)
-      if (typeof held !== 'function') held = ownCopy(held, 0, [], done)
+      held = ownCopy(Reflect.get(value, name), 0, [], done)
     } catch (cause) {
       throw refusal(
         'an option holds what cannot be copied as plain data',

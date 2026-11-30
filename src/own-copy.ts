@@ -44,7 +44,7 @@ export function proxyPathIn(copy: unknown, seen: Set<object> = new Set()): strin
   if (proxies.has(copy)) return []
   if (!Array.isArray(copy) && !isPlain(Reflect.getPrototypeOf(copy))) return undefined
   const keys = Reflect.ownKeys(copy)
-  for (let at = 0; at < keys.length; at += 1) {
+  for (let at = 0; at !== keys.length; at += 1) {
     const key = keys[at] as PropertyKey
     const below = proxyPathIn((copy as Record<PropertyKey, unknown>)[key], seen)
     if (below !== undefined) return [String(key), ...below]
