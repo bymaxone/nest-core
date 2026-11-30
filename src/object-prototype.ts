@@ -182,7 +182,7 @@ function replacedBindings(): number {
 }
 
 /**
- * Whether a built-in a decision path of this package calls was replaced since load,. Cheap enough for every request; a caller that answers `true` must refuse.
+ * Whether a built-in a decision path of this package calls was replaced since load. Cheap enough for every request; a caller that answers `true` must refuse.
  */
 export function builtinsAltered(): boolean {
   return replacedBindings() > 0
