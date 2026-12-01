@@ -27,6 +27,7 @@ A minor release. An OpenAPI contributor fragment that holds a proxy, which was s
 
 - The README names the Redis store for `./idempotency`: `RedisIdempotencyStore` from `@bymax-one/nest-cache/idempotency`, 1.2.42 or later.
 - The doc comments say `@NoHandlerTimeout` does not lift the request deadline of `./http`.
+- The README rows for `headersTimeoutMs` and `requestTimeoutMs` say a connection past either timeout is cut within `connectionsCheckingIntervalMs` (1 s by default) of it expiring.
 - The README and `SECURITY.md` state what the built-in guard covers. Of `Object`, `Reflect`, `Array` and `JSON` it compares the bindings, not their static methods. The CORS, request deadline and metrics scrape decisions consult the whole table, and readiness consults only its rows for what a promise's settling reads. Every other decision calls built-ins as it runs, so the 1.6.22 line "a built-in that a decision calls" holds in full for those three decisions only.
 
 ## [1.6.26] - 2026-11-27
