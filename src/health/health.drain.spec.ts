@@ -60,6 +60,8 @@ describe('HealthService during shutdown', () => {
       normalizeCoreOptions({ health: { readinessCacheMs: 60_000 } })
     )
     const running = service.checkReadiness()
+    // Heard at creation: an expect that fails before the await below must not leave a rejection unhandled.
+    void Promise.allSettled([running])
     await Promise.resolve()
     service.beforeApplicationShutdown()
     await expect(service.checkReadiness()).resolves.toEqual(NOT_READY)

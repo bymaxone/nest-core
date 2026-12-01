@@ -88,6 +88,8 @@ describe('ScrapeRun', () => {
     const { collect } = controlled()
     const first = scrapes.run(collect)
     const second = scrapes.run(collect)
+    // Heard at creation: an expect that fails before the await below must not leave a rejection unhandled.
+    void Promise.allSettled([first, second])
 
     jest.advanceTimersByTime(DEADLINE_MS - 1)
     expect(onExpired).not.toHaveBeenCalled()
@@ -129,6 +131,8 @@ describe('ScrapeRun', () => {
     const scrapes = new ScrapeRun(DEADLINE_MS, jest.fn())
     const { collect } = controlled()
     const first = scrapes.run(collect)
+    // Heard at creation: an expect that fails before the await below must not leave a rejection unhandled.
+    void Promise.allSettled([first])
     jest.advanceTimersByTime(3_000)
     const joined = scrapes.run(collect)
     const outcome = jest.fn()
