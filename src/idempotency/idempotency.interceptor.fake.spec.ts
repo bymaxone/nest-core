@@ -9,7 +9,7 @@
 import { Logger } from '@nestjs/common'
 import type { CallHandler, ExecutionContext } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
-import { of, Subject, throwError } from 'rxjs'
+import { lastValueFrom, of, Subject, throwError } from 'rxjs'
 import type { Observable } from 'rxjs'
 
 import { BYMAX_IDEMPOTENCY_IN_PROGRESS } from './idempotency.codes'
@@ -62,22 +62,20 @@ const handler = (source: Observable<unknown> = of({ ok: true })): CallHandler =>
 })
 
 describe('IdempotencyInterceptor, outside the route it was made for', () => {
-  it('passes a call without the route metadata straight through', (done) => {
+  it('passes a call without the route metadata straight through', async () => {
     const { interceptor } = build({})
 
-    interceptor.intercept(context({}), handler()).subscribe((value) => {
-      expect(value).toEqual({ ok: true })
-      done()
+    await expect(lastValueFrom(interceptor.intercept(context({}), handler()))).resolves.toEqual({
+      ok: true
     })
   })
 
-  it('passes a non-HTTP call straight through', (done) => {
+  it('passes a non-HTTP call straight through', async () => {
     const { interceptor } = build({ [IDEMPOTENT_OPTIONS]: options })
 
-    interceptor.intercept(context({}, 'rpc'), handler()).subscribe((value) => {
-      expect(value).toEqual({ ok: true })
-      done()
-    })
+    await expect(
+      lastValueFrom(interceptor.intercept(context({}, 'rpc'), handler()))
+    ).resolves.toEqual({ ok: true })
   })
 })
 

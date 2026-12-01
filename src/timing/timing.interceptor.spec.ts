@@ -13,7 +13,7 @@
  */
 import { HttpException, NotFoundException } from '@nestjs/common'
 import type { CallHandler, ExecutionContext } from '@nestjs/common'
-import { of, throwError } from 'rxjs'
+import { lastValueFrom, of, throwError, toArray } from 'rxjs'
 
 import { normalizeCoreOptions } from '../core.options'
 import type { ResolvedCoreOptions } from '../core.options'
@@ -94,7 +94,7 @@ describe('TimingInterceptor, success path', () => {
    * A completed response must record exactly one sample carrying the method,
    * route template, final status, and the clock-derived duration.
    */
-  it('records exactly one sample with the route template and status on success', (done) => {
+  it('records exactly one sample with the route template and status on success', async () => {
     const sink = recordingSink()
     const interceptor = buildInterceptor({ ticks: [100, 140], sink })
     const context = contextFor({
@@ -103,19 +103,17 @@ describe('TimingInterceptor, success path', () => {
     })
     const handler = handlerReturning(() => of({ ok: true }))
 
-    interceptor.intercept(context, handler).subscribe({
-      next: (value) => expect(value).toEqual({ ok: true }),
-      complete: () => {
-        expect(sink.samples).toHaveLength(1)
-        expect(sink.samples[0]).toEqual({
-          method: 'GET',
-          route: '/invoices/:id',
-          statusCode: 201,
-          durationMs: 40,
-          slow: false
-        })
-        done()
-      }
+    await expect(lastValueFrom(interceptor.intercept(context, handler))).resolves.toEqual({
+      ok: true
+    })
+
+    expect(sink.samples).toHaveLength(1)
+    expect(sink.samples[0]).toEqual({
+      method: 'GET',
+      route: '/invoices/:id',
+      statusCode: 201,
+      durationMs: 40,
+      slow: false
     })
   })
 
@@ -125,7 +123,7 @@ describe('TimingInterceptor, success path', () => {
    * Recording on stream completion (not per emission) keeps the one-sample
    * contract for handlers that return an observable emitting many values.
    */
-  it('records a single sample for a handler that emits multiple values', (done) => {
+  it('records a single sample for a handler that emits multiple values', async () => {
     const sink = recordingSink()
     const interceptor = buildInterceptor({ sink })
     const context = contextFor({
@@ -134,13 +132,12 @@ describe('TimingInterceptor, success path', () => {
     })
     const handler = handlerReturning(() => of(1, 2, 3))
 
-    interceptor.intercept(context, handler).subscribe({
-      complete: () => {
-        expect(sink.samples).toHaveLength(1)
-        expect(sink.samples[0]?.route).toBe('/stream')
-        done()
-      }
-    })
+    await expect(
+      lastValueFrom(interceptor.intercept(context, handler).pipe(toArray()))
+    ).resolves.toEqual([1, 2, 3])
+
+    expect(sink.samples).toHaveLength(1)
+    expect(sink.samples[0]?.route).toBe('/stream')
   })
 
   /**
@@ -149,18 +146,15 @@ describe('TimingInterceptor, success path', () => {
    * A response object that never received an explicit status still yields a
    * usable sample instead of an undefined statusCode.
    */
-  it('defaults the success status to 200 when the response carries none', (done) => {
+  it('defaults the success status to 200 when the response carries none', async () => {
     const sink = recordingSink()
     const interceptor = buildInterceptor({ sink })
     const context = contextFor({ response: {} })
     const handler = handlerReturning(() => of('done'))
 
-    interceptor.intercept(context, handler).subscribe({
-      complete: () => {
-        expect(sink.samples[0]?.statusCode).toBe(200)
-        done()
-      }
-    })
+    await lastValueFrom(interceptor.intercept(context, handler))
+
+    expect(sink.samples[0]?.statusCode).toBe(200)
   })
 })
 
@@ -172,21 +166,17 @@ describe('TimingInterceptor, error path', () => {
    * exception's status rather than a generic fallback, and the original error
    * must still propagate to the caller unchanged.
    */
-  it('records the HttpException status and rethrows the same error', (done) => {
+  it('records the HttpException status and rethrows the same error', async () => {
     const sink = recordingSink()
     const interceptor = buildInterceptor({ sink })
     const context = contextFor({})
     const original = new NotFoundException('missing')
     const handler = handlerReturning(() => throwError(() => original))
 
-    interceptor.intercept(context, handler).subscribe({
-      error: (error: unknown) => {
-        expect(error).toBe(original)
-        expect(sink.samples).toHaveLength(1)
-        expect(sink.samples[0]?.statusCode).toBe(404)
-        done()
-      }
-    })
+    await expect(lastValueFrom(interceptor.intercept(context, handler))).rejects.toBe(original)
+
+    expect(sink.samples).toHaveLength(1)
+    expect(sink.samples[0]?.statusCode).toBe(404)
   })
 
   /**
@@ -195,18 +185,15 @@ describe('TimingInterceptor, error path', () => {
    * An unexpected error (not an HttpException) must still be sampled, with a
    * generic 500 status standing in for the unknown outcome.
    */
-  it('records status 500 for a non-HttpException error', (done) => {
+  it('records status 500 for a non-HttpException error', async () => {
     const sink = recordingSink()
     const interceptor = buildInterceptor({ sink })
     const context = contextFor({})
     const handler = handlerReturning(() => throwError(() => new Error('boom')))
 
-    interceptor.intercept(context, handler).subscribe({
-      error: () => {
-        expect(sink.samples[0]?.statusCode).toBe(500)
-        done()
-      }
-    })
+    await expect(lastValueFrom(interceptor.intercept(context, handler))).rejects.toThrow('boom')
+
+    expect(sink.samples[0]?.statusCode).toBe(500)
   })
 })
 
@@ -217,18 +204,15 @@ describe('TimingInterceptor, slow flag', () => {
    * A duration strictly greater than the configured threshold must flag the
    * sample as slow.
    */
-  it('flags slow true when the duration exceeds the threshold', (done) => {
+  it('flags slow true when the duration exceeds the threshold', async () => {
     const options = normalizeCoreOptions({ timing: { slowRequestThresholdMs: 50 } })
     const sink = recordingSink()
     const interceptor = buildInterceptor({ options, ticks: [0, 51], sink })
     const handler = handlerReturning(() => of('x'))
 
-    interceptor.intercept(contextFor({}), handler).subscribe({
-      complete: () => {
-        expect(sink.samples[0]?.slow).toBe(true)
-        done()
-      }
-    })
+    await lastValueFrom(interceptor.intercept(contextFor({}), handler))
+
+    expect(sink.samples[0]?.slow).toBe(true)
   })
 
   /**
@@ -237,18 +221,15 @@ describe('TimingInterceptor, slow flag', () => {
    * The boundary is exclusive: a duration equal to the threshold must not be
    * flagged as slow.
    */
-  it('flags slow false when the duration equals the threshold exactly', (done) => {
+  it('flags slow false when the duration equals the threshold exactly', async () => {
     const options = normalizeCoreOptions({ timing: { slowRequestThresholdMs: 50 } })
     const sink = recordingSink()
     const interceptor = buildInterceptor({ options, ticks: [0, 50], sink })
     const handler = handlerReturning(() => of('x'))
 
-    interceptor.intercept(contextFor({}), handler).subscribe({
-      complete: () => {
-        expect(sink.samples[0]?.slow).toBe(false)
-        done()
-      }
-    })
+    await lastValueFrom(interceptor.intercept(contextFor({}), handler))
+
+    expect(sink.samples[0]?.slow).toBe(false)
   })
 
   /**
@@ -257,17 +238,14 @@ describe('TimingInterceptor, slow flag', () => {
    * With `slowRequestThresholdMs` unset, even a large duration must not be
    * flagged as slow.
    */
-  it('flags slow false when no threshold is configured, regardless of duration', (done) => {
+  it('flags slow false when no threshold is configured, regardless of duration', async () => {
     const sink = recordingSink()
     const interceptor = buildInterceptor({ ticks: [0, 100_000], sink })
     const handler = handlerReturning(() => of('x'))
 
-    interceptor.intercept(contextFor({}), handler).subscribe({
-      complete: () => {
-        expect(sink.samples[0]?.slow).toBe(false)
-        done()
-      }
-    })
+    await lastValueFrom(interceptor.intercept(contextFor({}), handler))
+
+    expect(sink.samples[0]?.slow).toBe(false)
   })
 })
 
@@ -278,7 +256,7 @@ describe('TimingInterceptor, sink safety', () => {
    * The success response must still complete normally even though the sink
    * threw while recording the sample.
    */
-  it('silences a sink that throws on the success path', (done) => {
+  it('silences a sink that throws on the success path', async () => {
     const throwingSink: ITimingSink = {
       record: (): void => {
         throw new Error('sink exploded')
@@ -287,12 +265,7 @@ describe('TimingInterceptor, sink safety', () => {
     const interceptor = buildInterceptor({ sink: throwingSink })
     const handler = handlerReturning(() => of('ok'))
 
-    expect(() => {
-      interceptor.intercept(contextFor({}), handler).subscribe({
-        next: (value) => expect(value).toBe('ok'),
-        complete: done
-      })
-    }).not.toThrow()
+    await expect(lastValueFrom(interceptor.intercept(contextFor({}), handler))).resolves.toBe('ok')
   })
 
   /**
@@ -309,7 +282,7 @@ describe('TimingInterceptor, sink safety', () => {
    * The containment is what lets this test finish at all — an escaping rejection
    * fails the run itself rather than this assertion.
    */
-  it('silences a sink that rejects asynchronously', (done) => {
+  it('silences a sink that rejects asynchronously', async () => {
     const rejectingSink: ITimingSink = {
       record: async (): Promise<void> => {
         throw new Error('sink exploded later')
@@ -318,13 +291,9 @@ describe('TimingInterceptor, sink safety', () => {
     const interceptor = buildInterceptor({ sink: rejectingSink })
     const handler = handlerReturning(() => of('ok'))
 
-    interceptor.intercept(contextFor({}), handler).subscribe({
-      next: (value) => expect(value).toBe('ok'),
-      complete: () => {
-        // Give the rejection the microtask turn it was deferred onto.
-        void Promise.resolve().then(() => done())
-      }
-    })
+    await expect(lastValueFrom(interceptor.intercept(contextFor({}), handler))).resolves.toBe('ok')
+    // Give the rejection the microtask turn it was deferred onto.
+    await Promise.resolve()
   })
 
   /**
@@ -333,7 +302,7 @@ describe('TimingInterceptor, sink safety', () => {
    * The original error must still reach the subscriber unaffected, even
    * though the sink threw while recording the sample.
    */
-  it('silences a sink that throws on the error path and still propagates the original error', (done) => {
+  it('silences a sink that throws on the error path and still propagates the original error', async () => {
     const throwingSink: ITimingSink = {
       record: (): void => {
         throw new Error('sink exploded')
@@ -343,12 +312,9 @@ describe('TimingInterceptor, sink safety', () => {
     const original = new HttpException('bad', 400)
     const handler = handlerReturning(() => throwError(() => original))
 
-    interceptor.intercept(contextFor({}), handler).subscribe({
-      error: (error: unknown) => {
-        expect(error).toBe(original)
-        done()
-      }
-    })
+    await expect(lastValueFrom(interceptor.intercept(contextFor({}), handler))).rejects.toBe(
+      original
+    )
   })
 })
 
@@ -360,17 +326,14 @@ describe('TimingInterceptor, default clock', () => {
    * production; constructing without the third argument must fall back to
    * `DEFAULT_MONOTONIC_CLOCK` and still produce a valid, non-negative duration.
    */
-  it('measures a real, non-negative duration when no clock is injected', (done) => {
+  it('measures a real, non-negative duration when no clock is injected', async () => {
     const sink = recordingSink()
     const interceptor = new TimingInterceptor(normalizeCoreOptions(), sink)
     const handler = handlerReturning(() => of('ok'))
 
-    interceptor.intercept(contextFor({}), handler).subscribe({
-      complete: () => {
-        expect(sink.samples[0]?.durationMs).toBeGreaterThanOrEqual(0)
-        done()
-      }
-    })
+    await lastValueFrom(interceptor.intercept(contextFor({}), handler))
+
+    expect(sink.samples[0]?.durationMs).toBeGreaterThanOrEqual(0)
   })
 })
 
@@ -382,18 +345,16 @@ describe('TimingInterceptor, non-HTTP context', () => {
    * feature: the interceptor must forward the handler stream without
    * measuring or recording anything.
    */
-  it('forwards the handler stream without recording a sample', (done) => {
+  it('forwards the handler stream without recording a sample', async () => {
     const sink = recordingSink()
     const interceptor = buildInterceptor({ sink })
     const handler = handlerReturning(() => of('rpc-result'))
 
-    interceptor.intercept(contextFor({ contextType: 'rpc' }), handler).subscribe({
-      next: (value) => expect(value).toBe('rpc-result'),
-      complete: () => {
-        expect(sink.samples).toHaveLength(0)
-        done()
-      }
-    })
+    await expect(
+      lastValueFrom(interceptor.intercept(contextFor({ contextType: 'rpc' }), handler))
+    ).resolves.toBe('rpc-result')
+
+    expect(sink.samples).toHaveLength(0)
   })
 })
 
@@ -407,15 +368,12 @@ describe('TimingInterceptor, sink fallback', () => {
    * request still completes normally instead of failing to resolve the
    * interceptor.
    */
-  it('completes a request without throwing when constructed with no sink', (done) => {
+  it('completes a request without throwing when constructed with no sink', async () => {
     const clock = stubClock([0, 5])
     const interceptor = new TimingInterceptor(normalizeCoreOptions(), undefined, clock)
     const handler = handlerReturning(() => of('ok'))
 
-    interceptor.intercept(contextFor({}), handler).subscribe({
-      next: (value) => expect(value).toBe('ok'),
-      complete: () => done()
-    })
+    await expect(lastValueFrom(interceptor.intercept(contextFor({}), handler))).resolves.toBe('ok')
   })
 })
 
@@ -429,7 +387,7 @@ describe('TimingInterceptor, trace correlation', () => {
    * A sink that forwards samples to logs or to a trace backend needs both ids to
    * tie the measurement to the request; without them the sample is an orphan.
    */
-  it('stamps the sample with the active trace and span ids', (done) => {
+  it('stamps the sample with the active trace and span ids', async () => {
     const sink = recordingSink()
     const interceptor = buildInterceptor({ sink, traceContext: stubTraceContext(TRACE) })
     const context = contextFor({
@@ -437,17 +395,14 @@ describe('TimingInterceptor, trace correlation', () => {
       response: { statusCode: 200 }
     })
 
-    interceptor
-      .intercept(
+    await lastValueFrom(
+      interceptor.intercept(
         context,
         handlerReturning(() => of('ok'))
       )
-      .subscribe({
-        complete: () => {
-          expect(sink.samples[0]).toMatchObject({ traceId: TRACE.traceId, spanId: TRACE.spanId })
-          done()
-        }
-      })
+    )
+
+    expect(sink.samples[0]).toMatchObject({ traceId: TRACE.traceId, spanId: TRACE.spanId })
   })
 
   /**
@@ -457,7 +412,7 @@ describe('TimingInterceptor, trace correlation', () => {
    * `undefined`, and a sink serializing the sample must not emit `traceId: null`
    * for every request made before instrumentation started.
    */
-  it('omits the trace keys when nothing is recording', (done) => {
+  it('omits the trace keys when nothing is recording', async () => {
     const sink = recordingSink()
     const interceptor = buildInterceptor({ sink, traceContext: stubTraceContext(undefined) })
     const context = contextFor({
@@ -465,18 +420,15 @@ describe('TimingInterceptor, trace correlation', () => {
       response: { statusCode: 200 }
     })
 
-    interceptor
-      .intercept(
+    await lastValueFrom(
+      interceptor.intercept(
         context,
         handlerReturning(() => of('ok'))
       )
-      .subscribe({
-        complete: () => {
-          expect(sink.samples[0]).not.toHaveProperty('traceId')
-          expect(sink.samples[0]).not.toHaveProperty('spanId')
-          done()
-        }
-      })
+    )
+
+    expect(sink.samples[0]).not.toHaveProperty('traceId')
+    expect(sink.samples[0]).not.toHaveProperty('spanId')
   })
 
   /**
@@ -487,7 +439,7 @@ describe('TimingInterceptor, trace correlation', () => {
    * tracer would silently stop the request counter — a worse outcome than the
    * missing ids it was meant to tolerate.
    */
-  it('still records the sample, without trace ids, when the trace provider throws', (done) => {
+  it('still records the sample, without trace ids, when the trace provider throws', async () => {
     const sink = recordingSink()
     const interceptor = buildInterceptor({
       sink,
@@ -502,21 +454,20 @@ describe('TimingInterceptor, trace correlation', () => {
       response: { statusCode: 200 }
     })
 
-    interceptor
-      .intercept(
-        context,
-        handlerReturning(() => of('ok'))
+    // The request must not fail because telemetry did: a rejection here fails the test.
+    await expect(
+      lastValueFrom(
+        interceptor.intercept(
+          context,
+          handlerReturning(() => of('ok'))
+        )
       )
-      .subscribe({
-        complete: () => {
-          expect(sink.samples).toHaveLength(1)
-          expect(sink.samples[0]).toMatchObject({ method: 'GET', route: '/invoices' })
-          expect(sink.samples[0]).not.toHaveProperty('traceId')
-          expect(sink.samples[0]).not.toHaveProperty('spanId')
-          done()
-        },
-        error: () => done(new Error('the request must not fail because telemetry did'))
-      })
+    ).resolves.toBe('ok')
+
+    expect(sink.samples).toHaveLength(1)
+    expect(sink.samples[0]).toMatchObject({ method: 'GET', route: '/invoices' })
+    expect(sink.samples[0]).not.toHaveProperty('traceId')
+    expect(sink.samples[0]).not.toHaveProperty('spanId')
   })
 
   /**
@@ -525,7 +476,7 @@ describe('TimingInterceptor, trace correlation', () => {
    * The interceptor is constructible on its own, so its in-code fallback must
    * make an unbound token indistinguishable from an untraced request.
    */
-  it('omits the trace keys when no provider is bound at all', (done) => {
+  it('omits the trace keys when no provider is bound at all', async () => {
     const sink = recordingSink()
     const interceptor = buildInterceptor({ sink })
     const context = contextFor({
@@ -533,16 +484,13 @@ describe('TimingInterceptor, trace correlation', () => {
       response: { statusCode: 200 }
     })
 
-    interceptor
-      .intercept(
+    await lastValueFrom(
+      interceptor.intercept(
         context,
         handlerReturning(() => of('ok'))
       )
-      .subscribe({
-        complete: () => {
-          expect(sink.samples[0]).not.toHaveProperty('traceId')
-          done()
-        }
-      })
+    )
+
+    expect(sink.samples[0]).not.toHaveProperty('traceId')
   })
 })
