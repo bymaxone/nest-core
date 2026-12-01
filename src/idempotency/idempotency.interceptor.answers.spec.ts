@@ -263,8 +263,8 @@ describe.each([
     timed = await open(TimedModule, fastify)
   })
   afterAll(async () => {
-    await app.close()
-    await timed.close()
+    await app?.close()
+    await timed?.close()
   })
 
   it.each([

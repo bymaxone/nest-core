@@ -76,7 +76,7 @@ describe('the request deadline', () => {
   })
 
   afterEach(async () => {
-    await app.close()
+    await app?.close()
   })
 
   it('answers 504 in the envelope at the deadline when a guard holds the request, once', async () => {

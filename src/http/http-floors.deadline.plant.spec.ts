@@ -38,7 +38,7 @@ describe('the request deadline beside a planted descriptor name', () => {
 
   afterEach(async () => {
     delete (Object.prototype as Record<string, unknown>)['get']
-    await app.close()
+    await app?.close()
   })
 
   it('still answers 504 at the deadline when `get` is planted after boot', async () => {

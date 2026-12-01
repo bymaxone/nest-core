@@ -48,7 +48,7 @@ describe.each([
     await app.init()
     if (fastify) await app.getHttpAdapter().getInstance().ready()
   })
-  afterAll(() => app.close())
+  afterAll(() => app?.close())
 
   /** The status of one keyed form post, and whether it was a replay. */
   async function send(key: string, body: string): Promise<string> {

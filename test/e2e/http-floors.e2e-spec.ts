@@ -75,7 +75,7 @@ describe('applyHttpFloors on a listening server', () => {
   })
 
   afterAll(async () => {
-    await app.close()
+    await app?.close()
   })
 
   /**
