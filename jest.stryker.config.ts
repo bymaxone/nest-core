@@ -15,10 +15,17 @@ import base from './jest.config.ts'
  * normal `pnpm test` never depends on the mutation-testing toolchain.
  *
  * Only used by `stryker run` through `jest.configFile` in `stryker.config.json`.
+ *
+ * `watchman` is off because Stryker runs Jest in a sandbox it creates inside the checkout. Under
+ * a watchman daemon that already watches the checkout, Jest's file crawl of that fresh sandbox
+ * can come back incomplete. A run then either finds no tests, or treats every mutant as
+ * uncovered and reports a score of 0, and neither failure says watchman was the cause. Jest's
+ * own crawler reads the sandbox directly.
  */
 const config: Config = {
   ...base,
-  testEnvironment: '@stryker-mutator/jest-runner/jest-env/node'
+  testEnvironment: '@stryker-mutator/jest-runner/jest-env/node',
+  watchman: false
 }
 
 export default config
