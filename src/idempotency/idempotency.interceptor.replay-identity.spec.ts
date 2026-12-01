@@ -121,7 +121,7 @@ describe('@Idempotent, replay identity and reach', () => {
     )
     await app.init()
   })
-  afterAll(async () => app.close())
+  afterAll(async () => app?.close())
   beforeEach(() => {
     warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined)
   })

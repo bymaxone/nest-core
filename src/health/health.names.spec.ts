@@ -10,6 +10,7 @@
 import { Reflector } from '@nestjs/core'
 
 import { normalizeCoreOptions } from '../core.options'
+import type { ResolvedCoreOptions } from '../core.options'
 import type { IHealthIndicator } from './health.interfaces'
 import { BymaxHealthIndicator } from './health.marker'
 import { HealthService } from './health.service'
@@ -30,7 +31,9 @@ function named(answer: (read: number) => unknown): IHealthIndicator {
 class Marked {}
 
 const reflector = new Reflector()
-const discovering = normalizeCoreOptions({ health: { autoDiscover: true, readinessCacheMs: 0 } })
+/** Resolved per test, so a fault in resolving them fails the tests that use them, not the file's load. */
+const discovering = (): ResolvedCoreOptions =>
+  normalizeCoreOptions({ health: { autoDiscover: true, readinessCacheMs: 0 } })
 
 describe('the name a probe serves is the one read when the set was resolved', () => {
   it('an explicit indicator whose name throws after it was read is still served by that name', async () => {
@@ -71,7 +74,7 @@ describe('the name a probe serves is the one read when the set was resolved', ()
     const scanner = {
       getProviders: () => [{ metatype: Marked, instance: indicator, name: 'Marked' }]
     }
-    const service = new HealthService([], discovering, scanner, reflector)
+    const service = new HealthService([], discovering(), scanner, reflector)
     service.onApplicationBootstrap()
 
     const response = await service.checkReadiness()
@@ -85,7 +88,7 @@ describe('the name a probe serves is the one read when the set was resolved', ()
     const scanner = {
       getProviders: () => [{ metatype: Marked, instance: discovered, name: 'Marked' }]
     }
-    const service = new HealthService([registered], discovering, scanner, reflector)
+    const service = new HealthService([registered], discovering(), scanner, reflector)
 
     const response = await service.checkReadiness()
 

@@ -270,34 +270,31 @@ describe('BymaxExceptionFilter, unexpected-error sink', () => {
   })
 
   /**
-   * An `async record()` that rejects is contained.
+   * A sink whose `record` rejects later has its rejection heard.
    *
-   * It compiles against the `void` return type, and uncontained it is an
-   * unhandled rejection — able to end the process under
-   * `--unhandled-rejections=strict`.
+   * It compiles against the `void` return type, and unheard it is an unhandled
+   * rejection, able to end the process under `--unhandled-rejections=strict`.
+   * The returned thenable records the handler the filter attaches; that no
+   * unhandled rejection is left is counted in a child process, in
+   * `exception.filter.sink.process.spec.ts`.
    */
-  it('contains a rejection from an async sink', async () => {
-    const unhandled: unknown[] = []
-    const onUnhandled = (reason: unknown): void => {
-      unhandled.push(reason)
-    }
-    process.on('unhandledRejection', onUnhandled)
-    try {
-      const rejecting: IUnexpectedErrorSink = {
-        record: async (): Promise<void> => {
-          throw new Error('async sink is broken')
+  it('hears a sink that rejects asynchronously', async () => {
+    const handlers: unknown[] = []
+    const rejecting: IUnexpectedErrorSink = {
+      record: (): { then(f?: unknown, r?: (reason: unknown) => void): void } => ({
+        then: (_onFulfilled, onRejected): void => {
+          handlers.push(onRejected)
+          onRejected?.(new Error('async sink is broken'))
         }
-      }
-      const { filter, host, captured } = buildHarness({ sink: rejecting })
-
-      filter.catch(new Error('boom'), host)
-      await new Promise((resolve) => setImmediate(resolve))
-
-      expect(captured.status).toBe(500)
-      expect(unhandled).toEqual([])
-    } finally {
-      process.off('unhandledRejection', onUnhandled)
+      })
     }
+    const { filter, host, captured } = buildHarness({ sink: rejecting })
+
+    filter.catch(new Error('boom'), host)
+    await new Promise((resolve) => setImmediate(resolve))
+
+    expect(captured.status).toBe(500)
+    expect(handlers).toEqual([expect.any(Function)])
   })
 
   /**

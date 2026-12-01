@@ -86,7 +86,7 @@ describe('the request deadline beside a replaced built-in', () => {
 
   afterEach(async () => {
     delete (Object.prototype as Record<string, unknown>)['toJSON']
-    await app.close()
+    await app?.close()
   })
 
   it('still bounds a path when Set.prototype.has was replaced to exclude every path', async () => {

@@ -248,10 +248,13 @@ describe('BymaxTimingMiddleware', () => {
    * unhandled rejection that can take the process down: the observer breaking
    * what it observes, which is exactly what fire-and-forget rules out.
    *
-   * The containment is what lets this test finish — an escaping rejection fails
-   * the run itself rather than this assertion.
+   * The thenable records the handler it is given and rejects through it, so
+   * the assertion fails when the middleware attaches none. That no rejection
+   * goes unhandled is counted in a child process by `timing.sample.process.spec`,
+   * since this spec's `process` never sees one.
    */
-  it('swallows a sink returning a rejecting thenable', async () => {
+  it('hears a sink returning a rejecting thenable', async () => {
+    const handlers: unknown[] = []
     // Declared as returning a thenable and assigned into a `void`-returning
     // slot with no cast: that assignment is what the compiler permits, and a
     // userland promise library's result is not an instance of this realm's
@@ -260,6 +263,7 @@ describe('BymaxTimingMiddleware', () => {
       sink: {
         record: (): { then(f?: unknown, r?: (reason: unknown) => void): void } => ({
           then: (_onFulfilled, onRejected): void => {
+            handlers.push(onRejected)
             onRejected?.(new Error('userland promise failed'))
           }
         })
@@ -275,25 +279,7 @@ describe('BymaxTimingMiddleware', () => {
     await new Promise((resolve) => {
       setImmediate(resolve)
     })
-  })
-
-  it('swallows a sink that rejects asynchronously', async () => {
-    const middleware = buildMiddleware({
-      sink: {
-        record: async (): Promise<void> => {
-          throw new Error('sink is down later')
-        }
-      }
-    })
-    const response = fakeResponse(200)
-
-    middleware.use(matchedRequest('GET', '/probe'), response, () => undefined)
-
-    expect(() => {
-      response.close()
-    }).not.toThrow()
-    // Give the rejection the microtask turn it was deferred onto.
-    await Promise.resolve()
+    expect(handlers).toEqual([expect.any(Function)])
   })
 
   /**

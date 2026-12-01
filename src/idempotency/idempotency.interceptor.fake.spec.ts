@@ -9,7 +9,7 @@
 import { Logger } from '@nestjs/common'
 import type { CallHandler, ExecutionContext } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
-import { of, Subject, throwError } from 'rxjs'
+import { lastValueFrom, of, Subject, throwError } from 'rxjs'
 import type { Observable } from 'rxjs'
 
 import { BYMAX_IDEMPOTENCY_IN_PROGRESS } from './idempotency.codes'
@@ -19,7 +19,9 @@ import { resolveIdempotentOptions } from './idempotency.options'
 import { InMemoryIdempotencyStore } from './idempotency.memory-store'
 import { IDEMPOTENT_OPTIONS } from './idempotency.support'
 
-const options = resolveIdempotentOptions({ unscoped: true })
+/** Resolved per test, so a fault in resolving them fails the tests that use them, not the file's load. */
+const options = (): ReturnType<typeof resolveIdempotentOptions> =>
+  resolveIdempotentOptions({ unscoped: true })
 
 /** An interceptor whose reflector answers `metadata` for every key. */
 function build(metadata: Record<string | symbol, unknown>, store = new InMemoryIdempotencyStore()) {
@@ -62,28 +64,26 @@ const handler = (source: Observable<unknown> = of({ ok: true })): CallHandler =>
 })
 
 describe('IdempotencyInterceptor, outside the route it was made for', () => {
-  it('passes a call without the route metadata straight through', (done) => {
+  it('passes a call without the route metadata straight through', async () => {
     const { interceptor } = build({})
 
-    interceptor.intercept(context({}), handler()).subscribe((value) => {
-      expect(value).toEqual({ ok: true })
-      done()
+    await expect(lastValueFrom(interceptor.intercept(context({}), handler()))).resolves.toEqual({
+      ok: true
     })
   })
 
-  it('passes a non-HTTP call straight through', (done) => {
-    const { interceptor } = build({ [IDEMPOTENT_OPTIONS]: options })
+  it('passes a non-HTTP call straight through', async () => {
+    const { interceptor } = build({ [IDEMPOTENT_OPTIONS]: options() })
 
-    interceptor.intercept(context({}, 'rpc'), handler()).subscribe((value) => {
-      expect(value).toEqual({ ok: true })
-      done()
-    })
+    await expect(
+      lastValueFrom(interceptor.intercept(context({}, 'rpc'), handler()))
+    ).resolves.toEqual({ ok: true })
   })
 })
 
 describe('IdempotencyInterceptor, request shapes', () => {
   it('survives a Fastify request with no url or method, and fingerprints it apart from one with both', async () => {
-    const { interceptor, store } = build({ [IDEMPOTENT_OPTIONS]: options })
+    const { interceptor, store } = build({ [IDEMPOTENT_OPTIONS]: options() })
     const begin = jest.spyOn(store, 'begin')
 
     for (const request of [
@@ -102,7 +102,7 @@ describe('IdempotencyInterceptor, request shapes', () => {
 
 describe('IdempotencyInterceptor, a subscriber that leaves', () => {
   it('keeps the claim when it unsubscribes, and stops the handler it subscribed', async () => {
-    const { interceptor, store } = build({ [IDEMPOTENT_OPTIONS]: options })
+    const { interceptor, store } = build({ [IDEMPOTENT_OPTIONS]: options() })
     const release = jest.spyOn(store, 'release')
     const pending = new Subject<unknown>()
 
@@ -118,7 +118,7 @@ describe('IdempotencyInterceptor, a subscriber that leaves', () => {
   })
 
   it('logs and goes on when the release after a handler error fails', async () => {
-    const { interceptor, store } = build({ [IDEMPOTENT_OPTIONS]: options })
+    const { interceptor, store } = build({ [IDEMPOTENT_OPTIONS]: options() })
     jest.spyOn(store, 'release').mockRejectedValue(new Error('down'))
     const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined)
 
@@ -175,7 +175,7 @@ describe('IdempotencyInterceptor, the fingerprint of the request', () => {
     ],
     ['an empty query', { method: 'POST', url: '/p?' }, { method: 'POST', path: '/p', query: '' }]
   ])('is taken from %s', async (_name, request, parts) => {
-    const { interceptor, store } = build({ [IDEMPOTENT_OPTIONS]: options })
+    const { interceptor, store } = build({ [IDEMPOTENT_OPTIONS]: options() })
     const begin = jest.spyOn(store, 'begin')
 
     await settled(interceptor.intercept(context({ headers: keyed, ...request }), handler()))
@@ -208,7 +208,7 @@ describe('IdempotencyInterceptor, the answer it stores', () => {
     ['started', { writableEnded: false, headersSent: true }],
     ['ended and started', { writableEnded: true, headersSent: true }]
   ])('keeps the claim without a body when the answer was already %s', async (_name, state) => {
-    const { interceptor, store } = build({ [IDEMPOTENT_OPTIONS]: options })
+    const { interceptor, store } = build({ [IDEMPOTENT_OPTIONS]: options() })
     const complete = jest.spyOn(store, 'complete')
     const response = Object.assign(fakeResponse(), { statusCode: 504 }, state)
     const writer = response.end
@@ -221,13 +221,13 @@ describe('IdempotencyInterceptor, the answer it stores', () => {
       expect.any(String),
       expect.any(String),
       { status: 504, headers: {} },
-      options.ttlSeconds
+      options().ttlSeconds
     )
     expect(response.end).toBe(writer)
   })
 
   it('waits for the answer to be sent when it has not been', async () => {
-    const { interceptor, store } = build({ [IDEMPOTENT_OPTIONS]: options })
+    const { interceptor, store } = build({ [IDEMPOTENT_OPTIONS]: options() })
     const complete = jest.spyOn(store, 'complete')
     const response = fakeResponse()
     const writer = response.end
@@ -256,7 +256,7 @@ describe('IdempotencyInterceptor, a key that is already held', () => {
     ['not completed, although an answer is attached', { state: 'in_progress', response: stored }],
     ['completed with no answer', { state: 'completed' }]
   ])('says in progress for a record that is %s', async (_name, record) => {
-    const { interceptor } = build({ [IDEMPOTENT_OPTIONS]: options }, holding(record))
+    const { interceptor } = build({ [IDEMPOTENT_OPTIONS]: options() }, holding(record))
 
     const refusal = await settled(interceptor.intercept(context({ headers: keyed }), handler()))
 
@@ -269,7 +269,7 @@ describe('IdempotencyInterceptor, a key that is already held', () => {
   it('replays a completed record that carries its answer, and does not run the handler', async () => {
     const answer = { status: 201, headers: { location: '/x' }, body: '{"a":1}' }
     const { interceptor } = build(
-      { [IDEMPOTENT_OPTIONS]: options },
+      { [IDEMPOTENT_OPTIONS]: options() },
       holding({ state: 'completed', response: answer })
     )
     const response = Object.assign(fakeResponse(), { setHeader: jest.fn() })
@@ -296,11 +296,11 @@ describe('IdempotencyInterceptor, the storage key', () => {
     ['unscoped', options, 'a7c83d95fbc75448e4abb3b1a52259b36834f06036e518548874744008f1fe50'],
     [
       'scoped',
-      resolveIdempotentOptions({ scope: () => 'caller' }),
+      () => resolveIdempotentOptions({ scope: () => 'caller' }),
       'c560b0b6f1e4e86c4df74eff2fa70920b42f391ad8e384c7a15beba18367879d'
     ]
   ])('is a fixed digest for a %s route', async (_name, resolved, expected) => {
-    const { interceptor, store } = build({ [IDEMPOTENT_OPTIONS]: resolved })
+    const { interceptor, store } = build({ [IDEMPOTENT_OPTIONS]: resolved() })
     const begin = jest.spyOn(store, 'begin')
 
     await settled(interceptor.intercept(context({ headers: keyed }), handler()))

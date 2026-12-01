@@ -71,7 +71,7 @@ describe('body-depth floor, enabled', () => {
   })
 
   afterAll(async () => {
-    await app.close()
+    await app?.close()
   })
 
   it('answers a body too deep for the recursion with 400 on an application route', async () => {

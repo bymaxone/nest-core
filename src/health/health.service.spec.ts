@@ -523,6 +523,8 @@ describe('HealthService', () => {
     const service = new HealthService([first.indicator, second.indicator], optionsWithTimeout(5000))
 
     const pending = service.checkReadiness()
+    // Heard at creation: an expect that fails before the await below must not leave a rejection unhandled.
+    void Promise.allSettled([pending])
     await new Promise((resolve) => {
       setImmediate(resolve)
     })

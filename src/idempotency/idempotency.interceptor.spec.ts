@@ -207,7 +207,7 @@ beforeAll(async () => {
   app = moduleRef.createNestApplication()
   await app.init()
 })
-afterAll(async () => app.close())
+afterAll(async () => app?.close())
 beforeEach(() => {
   runs.count = 0
   store.failing = 'none'

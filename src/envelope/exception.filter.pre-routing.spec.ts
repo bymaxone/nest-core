@@ -122,7 +122,7 @@ describe('refusals before routing', () => {
   })
 
   afterAll(async () => {
-    await app.close()
+    await app?.close()
   })
 
   const post = (type: string, body: string): request.Test =>
