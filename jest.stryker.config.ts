@@ -17,10 +17,8 @@ import base from './jest.config.ts'
  * Only used by `stryker run` through `jest.configFile` in `stryker.config.json`.
  *
  * `watchman` is off so that a mutation run never depends on the state of a shared watchman
- * daemon. Scoped runs on a checkout the daemon was watching have come out invalid without
- * naming the cause: one treated every mutant as uncovered and scored 0, another found no tests,
- * and the same run with watchman off was valid. When the daemon cannot start a watch, Jest
- * already falls back to its own file crawler, which this setting uses every time.
+ * daemon. Jest then always uses its own file crawler, the one it already falls back to when
+ * the daemon cannot start a watch.
  */
 const config: Config = {
   ...base,
