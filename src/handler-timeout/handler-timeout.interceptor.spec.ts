@@ -416,10 +416,15 @@ describe('handler timeout, forRootAsync', () => {
     const on = await startAsync({ enabled: true, timeoutMs: 100 })
     const off = await startAsync({ enabled: false, timeoutMs: 100 })
     try {
+      // Started first and left pending: were its timeout applied, it would fire before the
+      // bounded answer below, which uses the same duration and starts later.
+      const offResponse = request(off.getHttpServer() as Server)
+        .post('/t/held')
+        .then((response) => response)
       expect((await request(on.getHttpServer() as Server).post('/t/held')).status).toBe(504)
-      // Released only now, so the bounded answer above cannot have raced the handler's end.
+      // Released only now, so neither answer can have raced the handler's end.
       seen.release()
-      expect((await request(off.getHttpServer() as Server).post('/t/held')).status).toBe(201)
+      expect((await offResponse).status).toBe(201)
     } finally {
       await on.close()
       await off.close()
