@@ -5,6 +5,9 @@
  * Goal: `prom-client` throws from a write when an enumerable name sits on `Object.prototype`; the
  * readiness route must still answer as documented, so a write of the gauge that throws is dropped.
  * Mocks: none; a real application, a real registry and a real scrape-less readiness route.
+ * Default metrics are off: their gc histogram is written from a `PerformanceObserver` callback, so with the
+ * name planted across an await a write that throws would land outside any test instead of in one. Their
+ * containment is asserted synchronously in `metrics.registry.spec.ts`.
  */
 import { Global, Module } from '@nestjs/common'
 import type { INestApplication } from '@nestjs/common'
@@ -45,7 +48,10 @@ function plant(name: string): () => void {
 describe('the health gauge beside an enumerable name planted on Object.prototype', () => {
   it('drops the write instead of throwing', async () => {
     const registry = await createMetricsRegistry(
-      normalizeCoreOptions({ metrics: { enabled: true }, health: { enabled: true } } as never)
+      normalizeCoreOptions({
+        metrics: { enabled: true, collectDefaultMetrics: false },
+        health: { enabled: true }
+      } as never)
     )
     const gauge = new HealthStatusGauge(registry, await loadPromClient())
     const restore = plant('planted')
@@ -59,7 +65,10 @@ describe('the health gauge beside an enumerable name planted on Object.prototype
   it('answers /health/ready as documented while the realm is polluted', async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
-        BymaxCoreModule.forRoot({ metrics: { enabled: true }, health: { enabled: true } } as never),
+        BymaxCoreModule.forRoot({
+          metrics: { enabled: true, collectDefaultMetrics: false },
+          health: { enabled: true }
+        } as never),
         IndicatorsModule
       ]
     }).compile()
