@@ -16,11 +16,11 @@ import base from './jest.config.ts'
  *
  * Only used by `stryker run` through `jest.configFile` in `stryker.config.json`.
  *
- * `watchman` is off because Stryker runs Jest in a sandbox it creates inside the checkout. Under
- * a watchman daemon that already watches the checkout, Jest's file crawl of that fresh sandbox
- * can come back incomplete. A run then either finds no tests, or treats every mutant as
- * uncovered and reports a score of 0, and neither failure says watchman was the cause. Jest's
- * own crawler reads the sandbox directly.
+ * `watchman` is off so that a mutation run never depends on the state of a shared watchman
+ * daemon. Scoped runs on a checkout the daemon was watching have come out invalid without
+ * naming the cause: one treated every mutant as uncovered and scored 0, another found no tests,
+ * and the same run with watchman off was valid. When the daemon cannot start a watch, Jest
+ * already falls back to its own file crawler, which this setting uses every time.
  */
 const config: Config = {
   ...base,
