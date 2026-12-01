@@ -116,6 +116,51 @@ function mergeResponses(
   return Object.fromEntries(merged)
 }
 
+/** A response key naming a client or server error: `400`-`599`, `4XX` or `5XX`. */
+const ERROR_STATUS = /^(?:[45]\d\d|[45]XX)$/
+
+/**
+ * Describe every error response that carries no shape with the error envelope.
+ *
+ * Runs after the contributed responses are merged, so it sees what the
+ * operation ends up with. A response that already has `content` or a `$ref` is
+ * a declaration and is returned as the same object; every other member of the
+ * response is kept. The schema itself is never added here: the reference points
+ * at the component the catalogue placement already decided, which is why the
+ * caller runs this only while that catalogue is published.
+ *
+ * @param responses - The merged responses of one operation.
+ * @returns The responses with each shapeless error response filled.
+ */
+function fillErrorEnvelope(
+  responses: Readonly<Record<string, unknown>>
+): Readonly<Record<string, unknown>> {
+  return Object.fromEntries(
+    Object.entries(responses).map(([status, value]) => {
+      const current = asRecord(value)
+      if (
+        !ERROR_STATUS.test(status) ||
+        current !== value ||
+        own(current, 'content') !== undefined ||
+        own(current, '$ref') !== undefined
+      ) {
+        return [status, value]
+      }
+      return [
+        status,
+        {
+          ...current,
+          content: {
+            'application/json': {
+              schema: { $ref: `#/components/schemas/${ERROR_ENVELOPE_SCHEMA}` }
+            }
+          }
+        }
+      ]
+    })
+  )
+}
+
 /**
  * Drop the paths belonging to a feature the consumer turned off.
  *
@@ -385,10 +430,14 @@ function augmentOperation(
   }
 
   if (options.openapi.includeCoreSchemas) {
-    result['responses'] = mergeResponses(
+    const responses = mergeResponses(
       asRecord(own(result, 'responses')),
       coreResponses(path, options, routes)
     )
+    // Only with the envelope filter installed, for the reason `coreResponses`
+    // gives, and only inside this branch because the reference resolves only
+    // while the core schemas are published.
+    result['responses'] = options.envelope.enabled ? fillErrorEnvelope(responses) : responses
   }
 
   return result
