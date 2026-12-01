@@ -16,7 +16,7 @@ heading here.
 
 A minor release. An OpenAPI contributor fragment that holds a proxy, which was served before, now fails the document build, and the `cause` of an option that cannot be copied changes shape.
 
-**Apply to a derived backend:** a contributor whose fragment holds a proxy at any depth must hand plain data instead, or the document build fails naming the contributor. Code that reads the `cause` of `the options could not be read` gets `an option holds what cannot be copied as plain data`, the innermost option in `option`, and what was thrown or refused in `cause.cause`.
+**Apply to a derived backend:** a contributor whose fragment holds a proxy at any depth must hand plain data instead, or the document build fails naming the contributor. Code that reads the `cause` of `the options could not be read` for an option that cannot be copied gets `an option holds what cannot be copied as plain data`, the innermost option in `option`, and what was thrown or refused in `cause.cause`.
 
 ### Changed
 
