@@ -12,13 +12,23 @@ import { DEADLINE_SIGNAL } from '../request-deadline-signal'
 type Listener = () => void
 type Held = Record<string | symbol, unknown>
 
-/** A response that records its listeners so a test can emit `close` or `finish`. */
+/**
+ * A response that records its listeners so a test can emit `close` or `finish`.
+ *
+ * Its writers are no-ops: a 60 s timer that a broken `clear` leaves armed fires in whatever runs next in
+ * the same worker, and on a stub without `destroy` it throws there and fails that run instead of this one.
+ */
 function fakeResponse(finished = false): { response: never; emit: (event: string) => void } {
   const listeners = new Map<string, Listener[]>()
   const response = {
     headersSent: false,
     writableEnded: false,
     writableFinished: finished,
+    statusCode: 0,
+    setHeader: () => undefined,
+    removeHeader: () => undefined,
+    end: () => undefined,
+    destroy: () => undefined,
     once: (event: string, listener: Listener): void => {
       listeners.set(event, [...(listeners.get(event) ?? []), listener])
     }
@@ -37,8 +47,7 @@ function runs(excludePaths: string[], path: string): { bounded: boolean; ms: num
   const started = Date.now()
   middleware(request as never, response, () => undefined)
   const ms = Date.now() - started
-  // The answer finished: the middleware clears its 60 s timer, so none outlives the row and fires on a
-  // stub that has no `removeHeader` or `destroy`.
+  // The answer finished: the middleware clears its 60 s timer, so none outlives the row.
   emit('finish')
   return { bounded: DEADLINE_SIGNAL in request, ms }
 }
