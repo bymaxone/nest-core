@@ -48,8 +48,12 @@ function buildHarness(options: ResolvedCoreOptions = normalizeCoreOptions()): {
 }
 
 describe('BymaxExceptionFilter, details on a server error', () => {
-  /** Options with the development-only internals switch turned on. */
-  const exposedOptions = normalizeCoreOptions({ envelope: { exposeInternals: true } })
+  /**
+   * Options with the development-only internals switch turned on, resolved per test so a fault in
+   * resolving them fails the tests that use them, not the file's load.
+   */
+  const exposedOptions = (): ResolvedCoreOptions =>
+    normalizeCoreOptions({ envelope: { exposeInternals: true } })
   /** A payload fragment of the kind a library puts in `details` and a client must not see. */
   const leaky = { preview: 'SECRET-PAYLOAD-0123456789' }
 
@@ -104,8 +108,8 @@ describe('BymaxExceptionFilter, details on a server error', () => {
    * turned it on sees a 5xx's details in both shapes.
    */
   it('keeps flat and nested details on a 5xx when exposeInternals is on', () => {
-    const flat = buildHarness(exposedOptions)
-    const nested = buildHarness(exposedOptions)
+    const flat = buildHarness(exposedOptions())
+    const nested = buildHarness(exposedOptions())
 
     flat.filter.catch(
       new HttpException({ code: 'X', message: 'm', details: leaky }, 500),

@@ -18,6 +18,7 @@ import {
 } from '@nestjs/common'
 
 import { normalizeCoreOptions } from '../core.options'
+import type { ResolvedCoreOptions } from '../core.options'
 
 import { buildHarness } from './__tests__/exception-filter.harness'
 
@@ -391,8 +392,12 @@ describe('BymaxExceptionFilter, validation mapping', () => {
 })
 
 describe('BymaxExceptionFilter, exposeInternals switch', () => {
-  /** Options with the development-only internals switch turned on. */
-  const exposedOptions = normalizeCoreOptions({ envelope: { exposeInternals: true } })
+  /**
+   * Options with the development-only internals switch turned on, resolved per test so a fault in
+   * resolving them fails the tests that use them, not the file's load.
+   */
+  const exposedOptions = (): ResolvedCoreOptions =>
+    normalizeCoreOptions({ envelope: { exposeInternals: true } })
 
   /**
    * Internals hidden by default, no message or stack leak.
@@ -434,7 +439,7 @@ describe('BymaxExceptionFilter, exposeInternals switch', () => {
    * developer can debug, exercising the Error branch of the internals dump.
    */
   it('attaches the message and stack of an Error when internals are on', () => {
-    const { filter, host, captured } = buildHarness({ options: exposedOptions })
+    const { filter, host, captured } = buildHarness({ options: exposedOptions() })
     const error = new Error('boom in service')
 
     filter.catch(error, host)
@@ -449,7 +454,7 @@ describe('BymaxExceptionFilter, exposeInternals switch', () => {
    * emitting a `stack: undefined` key, covering the stack-absent branch.
    */
   it('omits the stack when an Error has none and internals are on', () => {
-    const { filter, host, captured } = buildHarness({ options: exposedOptions })
+    const { filter, host, captured } = buildHarness({ options: exposedOptions() })
     const error = new Error('no stack here')
     Object.defineProperty(error, 'stack', { value: undefined })
 
@@ -465,7 +470,7 @@ describe('BymaxExceptionFilter, exposeInternals switch', () => {
    * developer still sees what was thrown, covering the non-Error internals branch.
    */
   it('stringifies a thrown non-Error value into the details message when internals are on', () => {
-    const { filter, host, captured } = buildHarness({ options: exposedOptions })
+    const { filter, host, captured } = buildHarness({ options: exposedOptions() })
 
     filter.catch({ toString: (): string => 'weird throwable' }, host)
 
