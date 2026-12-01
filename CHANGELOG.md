@@ -12,6 +12,12 @@ heading here.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-01
+
+A minor release. An OpenAPI contributor fragment that holds a proxy, which was served before, now fails the document build, and the `cause` of an option that cannot be copied changes shape.
+
+**Apply to a derived backend:** a contributor whose fragment holds a proxy at any depth must hand plain data instead, or the document build fails naming the contributor. Code that reads the `cause` of `the options could not be read` for an option that cannot be copied gets `an option holds what cannot be copied as plain data`, the innermost option in `option`, and what was thrown or refused in `cause.cause`.
+
 ### Changed
 
 - **A proxy in an OpenAPI contributor fragment now fails the document build.** A proxy that lists its keys was served as what it listed, and one that lists none was served as an empty list or map; both are now refused naming the contributor and none of the proxy's values. The README states the rule: a contributor fragment must be plain data at every depth.
@@ -21,6 +27,7 @@ heading here.
 
 - The README names the Redis store for `./idempotency`: `RedisIdempotencyStore` from `@bymax-one/nest-cache/idempotency`, 1.2.42 or later.
 - The doc comments say `@NoHandlerTimeout` does not lift the request deadline of `./http`.
+- The README rows for `headersTimeoutMs` and `requestTimeoutMs` say a connection past either timeout is cut within `connectionsCheckingIntervalMs` (at most 1 s by default) of it expiring.
 - The README and `SECURITY.md` state what the built-in guard covers. Of `Object`, `Reflect`, `Array` and `JSON` it compares the bindings, not their static methods. The CORS, request deadline and metrics scrape decisions consult the whole table, and readiness consults only its rows for what a promise's settling reads. Every other decision calls built-ins as it runs, so the 1.6.22 line "a built-in that a decision calls" holds in full for those three decisions only.
 
 ## [1.6.26] - 2026-11-27
@@ -2087,6 +2094,7 @@ have regressed from. They are kept because the reasoning is worth having.
 [1.6.18]: https://github.com/bymaxone/nest-core/compare/v1.6.17...v1.6.18
 [1.6.17]: https://github.com/bymaxone/nest-core/compare/v1.6.16...v1.6.17
 [1.6.16]: https://github.com/bymaxone/nest-core/compare/v1.6.15...v1.6.16
-[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.6.26...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/bymaxone/nest-core/compare/v1.6.26...v1.7.0
 [1.6.26]: https://github.com/bymaxone/nest-core/compare/v1.6.25...v1.6.26
 [1.6.25]: https://github.com/bymaxone/nest-core/compare/v1.6.24...v1.6.25
