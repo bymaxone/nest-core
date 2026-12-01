@@ -20,6 +20,14 @@
     "reason": "Tests scripts/check-spec-headers.mjs, a CI tool outside the mutate list, by spawning it on throwaway git repositories. It imports nothing from src/, so no mutant of src/ can select it."
   },
   {
+    "file": "src/envelope/exception.filter.sink.process.spec.ts",
+    "reason": "Counts the unhandled rejections of the exception filter's sink in a child process: all of its code runs in a child Node process started by lastLineFromChild, so the Jest environment that records per-test mutant coverage sees none of it and Stryker never selects the test under coverageAnalysis perTest. The child does load the instrumented sandbox copy and inherits the active-mutant variable, so run with coverage analysis off the process specs do kill mutants; under perTest they are simply never run."
+  },
+  {
+    "file": "src/foreign-own-slots.process.spec.ts",
+    "reason": "Counts the unhandled rejections of the readers handed a promise with foreign own slots in a child process: all of its code runs in a child Node process started by lastLineFromChild, so the Jest environment that records per-test mutant coverage sees none of it and Stryker never selects the test under coverageAnalysis perTest. The child does load the instrumented sandbox copy and inherits the active-mutant variable, so run with coverage analysis off the process specs do kill mutants; under perTest they are simply never run."
+  },
+  {
     "file": "src/mutate-const-tables.spec.ts",
     "reason": "Runs scripts/mutate-const-tables.mjs as a child process against throwaway projects and imports nothing from src, so it executes no mutated source."
   },
@@ -38,5 +46,9 @@
   {
     "file": "src/readme.fields.spec.ts",
     "reason": "Reads the README and the interface fields of the barrels through the TypeScript compiler API and imports nothing from src/ at run time, so it executes no mutated source; it checks the documentation against the public surface."
+  },
+  {
+    "file": "src/timing/timing.sample.process.spec.ts",
+    "reason": "Counts the unhandled rejections of a timing sink in a child process: all of its code runs in a child Node process started by lastLineFromChild, so the Jest environment that records per-test mutant coverage sees none of it and Stryker never selects the test under coverageAnalysis perTest. The child does load the instrumented sandbox copy and inherits the active-mutant variable, so run with coverage analysis off the process specs do kill mutants; under perTest they are simply never run."
   }
 ]
