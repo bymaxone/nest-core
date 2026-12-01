@@ -1231,13 +1231,13 @@ knows it; `OperationSecurityMap` is a type-only export for checking that map:
 
 ```ts
 // in the library
-export function authOperationSecurity(prefix = ''): OperationSecurityMap {
+export function libraryOperationSecurity(prefix = ''): OperationSecurityMap {
   return {} /* … */
 }
 
 // in the application
 BymaxCoreModule.forRoot({
-  openapi: { operationSecurity: { ...authOperationSecurity('api'), ...myOwnOverrides } }
+  openapi: { operationSecurity: { ...libraryOperationSecurity('api'), ...myOwnOverrides } }
 })
 ```
 
