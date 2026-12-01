@@ -279,21 +279,29 @@ describe('TimingInterceptor, sink safety', () => {
    * `--unhandled-rejections=strict` takes the process down: an observer killing
    * the thing it observes, which is the failure this contract exists to prevent.
    *
-   * The containment is what lets this test finish at all — an escaping rejection
-   * fails the run itself rather than this assertion.
+   * The thenable records the handler it is given and rejects through it, so
+   * the assertion fails when the interceptor attaches none. That no rejection
+   * goes unhandled is counted in a child process by `timing.sample.process.spec`,
+   * since this spec's `process` never sees one.
    */
-  it('silences a sink that rejects asynchronously', async () => {
+  it('hears a sink that rejects asynchronously', async () => {
+    const handlers: unknown[] = []
     const rejectingSink: ITimingSink = {
-      record: async (): Promise<void> => {
-        throw new Error('sink exploded later')
-      }
+      record: (): { then(f?: unknown, r?: (reason: unknown) => void): void } => ({
+        then: (_onFulfilled, onRejected): void => {
+          handlers.push(onRejected)
+          onRejected?.(new Error('sink exploded later'))
+        }
+      })
     }
     const interceptor = buildInterceptor({ sink: rejectingSink })
     const handler = handlerReturning(() => of('ok'))
 
     await expect(lastValueFrom(interceptor.intercept(contextFor({}), handler))).resolves.toBe('ok')
-    // Give the rejection the microtask turn it was deferred onto.
-    await Promise.resolve()
+    await new Promise((resolve) => {
+      setImmediate(resolve)
+    })
+    expect(handlers).toEqual([expect.any(Function)])
   })
 
   /**
