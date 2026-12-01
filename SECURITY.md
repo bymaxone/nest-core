@@ -8,15 +8,12 @@ take vulnerability reports seriously and triage them ahead of feature work.
 
 ## Supported versions
 
-Security patches are issued for the most recent minor on the active `1.x` line.
+Only the most recent minor of the `1.x` line receives security fixes. Earlier versions are not supported: update to the latest minor to get a fix.
 
-| Version | Status                             |
-| ------- | ---------------------------------- |
-| `1.6.x` | Supported, receives security fixes |
-| `< 1.6` | Not supported, upgrade to `1.6.x`  |
-
-Only the latest minor is supported. Earlier versions receive no security fixes
-and no backports: upgrade to the latest `1.6.x` release.
+| Version                 | Status                              |
+| ----------------------- | ----------------------------------- |
+| Latest `1.x` minor      | ✅ Active — receives security fixes |
+| Any earlier `1.x` minor | ❌ Not supported — update           |
 
 ## Reporting a vulnerability
 
@@ -38,7 +35,7 @@ line.
 A useful report contains:
 
 - A clear description of the vulnerability and its impact (CIA triad, confidentiality, integrity, availability)
-- Step-by-step reproduction against the latest `1.6.x` release
+- Step-by-step reproduction against the latest `1.x` release
 - The affected subpath
 - A suggested fix or mitigation, if you have one
 - Whether you would like to be credited in the published advisory (and how, name, handle, affiliation)

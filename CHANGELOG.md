@@ -12,6 +12,12 @@ heading here.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-01
+
+A minor release. An OpenAPI contributor fragment that holds a proxy, which was served before, now fails the document build, and the `cause` of an option that cannot be copied changes shape.
+
+**Apply to a derived backend:** a contributor whose fragment holds a proxy at any depth must hand plain data instead, or the document build fails naming the contributor. Code that reads the `cause` of `the options could not be read` gets `an option holds what cannot be copied as plain data`, the innermost option in `option`, and what was thrown or refused in `cause.cause`.
+
 ### Changed
 
 - **A proxy in an OpenAPI contributor fragment now fails the document build.** A proxy that lists its keys was served as what it listed, and one that lists none was served as an empty list or map; both are now refused naming the contributor and none of the proxy's values. The README states the rule: a contributor fragment must be plain data at every depth.
@@ -2087,6 +2093,7 @@ have regressed from. They are kept because the reasoning is worth having.
 [1.6.18]: https://github.com/bymaxone/nest-core/compare/v1.6.17...v1.6.18
 [1.6.17]: https://github.com/bymaxone/nest-core/compare/v1.6.16...v1.6.17
 [1.6.16]: https://github.com/bymaxone/nest-core/compare/v1.6.15...v1.6.16
-[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.6.26...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/bymaxone/nest-core/compare/v1.6.26...v1.7.0
 [1.6.26]: https://github.com/bymaxone/nest-core/compare/v1.6.25...v1.6.26
 [1.6.25]: https://github.com/bymaxone/nest-core/compare/v1.6.24...v1.6.25
