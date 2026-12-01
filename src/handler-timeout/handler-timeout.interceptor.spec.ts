@@ -30,13 +30,22 @@ const seen: {
   abortEvents: number
   tornDown: boolean
   watchTornDown: boolean
+  /** Lets the held handler go; replaced for every case. */
+  release: () => void
+  /** Settles once the held handler has returned; replaced for every case. */
+  ended: Promise<void>
 } = {
+  release: () => undefined,
+  ended: Promise.resolve(),
   tornDown: false,
   watchTornDown: false,
   finished: false,
   abortedAtEnd: undefined,
   abortEvents: 0
 }
+
+let heldGate: Promise<void> = Promise.resolve()
+let endHeld: () => void = () => undefined
 
 @Controller('t')
 class SlowController {
@@ -45,6 +54,16 @@ class SlowController {
     await sleep(400)
     seen.finished = true
     seen.abortedAtEnd = signal?.aborted
+    return { ok: true }
+  }
+
+  /** Runs until the case releases it, so "still running" never depends on elapsed time. */
+  @Post('held')
+  async held(@HandlerSignal() signal: AbortSignal | undefined): Promise<{ ok: true }> {
+    await heldGate
+    seen.finished = true
+    seen.abortedAtEnd = signal?.aborted
+    endHeld()
     return { ok: true }
   }
 
@@ -171,11 +190,21 @@ beforeAll(async () => {
   app = await start()
 })
 
+afterEach(() => {
+  seen.release()
+})
+
 afterAll(async () => {
   await app?.close()
 })
 
 beforeEach(() => {
+  heldGate = new Promise<void>((resolve) => {
+    seen.release = resolve
+  })
+  seen.ended = new Promise<void>((resolve) => {
+    endHeld = resolve
+  })
   seen.finished = false
   seen.abortedAtEnd = undefined
   seen.abortEvents = 0
@@ -188,10 +217,10 @@ describe('handler timeout', () => {
    * The answer comes at the timeout, not when the handler finishes, and it is the typed 504.
    */
   it('answers 504 in the envelope at the timeout, not when the handler ends', async () => {
-    const res = await request(server()).post('/t/slow')
+    const res = await request(server()).post('/t/held')
     expect(res.status).toBe(504)
     expect(res.body).toMatchObject({ code: 'BYMAX_GATEWAY_TIMEOUT' })
-    // Answered while the handler is still running: no wall-clock bound, which a loaded machine breaks.
+    // The handler cannot end until the case releases it, so this holds at any speed of the machine.
     expect(seen.finished).toBe(false)
   })
 
@@ -206,9 +235,10 @@ describe('handler timeout', () => {
    * was given is aborted by then, which is what a handler that passes it on can act on.
    */
   it('lets the handler run on after the 504, with its signal aborted', async () => {
-    await request(server()).post('/t/slow')
+    await request(server()).post('/t/held')
     expect(seen.finished).toBe(false)
-    await sleep(450)
+    seen.release()
+    await seen.ended
     expect(seen.finished).toBe(true)
     expect(seen.abortedAtEnd).toBe(true)
   })
