@@ -60,10 +60,12 @@ class SlowController {
   /** Runs until the case releases it, so "still running" never depends on elapsed time. */
   @Post('held')
   async held(@HandlerSignal() signal: AbortSignal | undefined): Promise<{ ok: true }> {
+    // Taken before waiting: a late end must settle this case's `ended`, not the next case's.
+    const end = endHeld
     await heldGate
     seen.finished = true
     seen.abortedAtEnd = signal?.aborted
-    endHeld()
+    end()
     return { ok: true }
   }
 
@@ -414,8 +416,10 @@ describe('handler timeout, forRootAsync', () => {
     const on = await startAsync({ enabled: true, timeoutMs: 100 })
     const off = await startAsync({ enabled: false, timeoutMs: 100 })
     try {
-      expect((await request(on.getHttpServer() as Server).post('/t/slow')).status).toBe(504)
-      expect((await request(off.getHttpServer() as Server).post('/t/slow')).status).toBe(201)
+      expect((await request(on.getHttpServer() as Server).post('/t/held')).status).toBe(504)
+      // Released only now, so the bounded answer above cannot have raced the handler's end.
+      seen.release()
+      expect((await request(off.getHttpServer() as Server).post('/t/held')).status).toBe(201)
     } finally {
       await on.close()
       await off.close()
