@@ -15,10 +15,15 @@ import base from './jest.config.ts'
  * normal `pnpm test` never depends on the mutation-testing toolchain.
  *
  * Only used by `stryker run` through `jest.configFile` in `stryker.config.json`.
+ *
+ * `watchman` is off so that a mutation run never depends on the state of a shared watchman
+ * daemon. Jest then always uses its own file crawler, the one it already falls back to when
+ * the daemon cannot start a watch.
  */
 const config: Config = {
   ...base,
-  testEnvironment: '@stryker-mutator/jest-runner/jest-env/node'
+  testEnvironment: '@stryker-mutator/jest-runner/jest-env/node',
+  watchman: false
 }
 
 export default config
