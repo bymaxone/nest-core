@@ -4,7 +4,8 @@
  * Layer: unit.
  * Goal: a native promise whose own, non-configurable `constructor` is not the intrinsic one, or which
  * carries an own `then`, cannot answer for a verdict: its rejection is heard, the decision fails closed
- * (down, refused, `503`), and no unhandled rejection is left behind.
+ * (down, refused, `503`). That no unhandled rejection is left behind is counted in a child process, in
+ * `foreign-own-slots.process.spec.ts`.
  * Mocks: hand-built indicators, a registry stub and `HttpAdapterHost`.
  */
 import { ServiceUnavailableException } from '@nestjs/common'
@@ -40,22 +41,10 @@ function forged(reason: Error): Promise<never> {
 }
 
 describe('a native promise with an own constructor and an own then', () => {
-  const unhandled: unknown[] = []
-  const record = (reason: unknown): void => void unhandled.push(reason)
-
-  beforeEach(() => {
-    unhandled.length = 0
-    process.on('unhandledRejection', record)
-  })
-
-  afterEach(() => {
-    process.off('unhandledRejection', record)
-  })
-
   /** Lets a rejection nobody heard reach the process. */
   const settled = async (): Promise<void> => await new Promise((resolve) => setTimeout(resolve, 20))
 
-  it('loses to the guard in settleFirst, with the rejection heard', async () => {
+  it('loses to the guard in settleFirst', async () => {
     const down = new Error('indicator down')
 
     const outcome = await settleFirst(
@@ -69,7 +58,6 @@ describe('a native promise with an own constructor and an own then', () => {
 
     expect(isGuardRefusal((outcome as { error?: unknown }).error)).toBe(true)
     expect(outcome).not.toHaveProperty('value')
-    expect(unhandled).toEqual([])
   })
 
   it('is answered down for an indicator that returns it, never up', async () => {
@@ -83,7 +71,6 @@ describe('a native promise with an own constructor and an own then', () => {
     await settled()
 
     expect(response).toEqual({ status: 'error', checks: [{ name: 'db', status: 'down' }] })
-    expect(unhandled).toEqual([])
   })
 
   it('is answered 503 for a registry whose collection returns it', async () => {
@@ -105,7 +92,6 @@ describe('a native promise with an own constructor and an own then', () => {
     await settled()
 
     expect(error).toBeInstanceOf(ServiceUnavailableException)
-    expect(unhandled).toEqual([])
   })
 
   it('has its rejection handed to the failure handler by ignoreRejection', async () => {
@@ -116,7 +102,6 @@ describe('a native promise with an own constructor and an own then', () => {
     await settled()
 
     expect(seen).toEqual([down])
-    expect(unhandled).toEqual([])
   })
 
   it('is judged not awaitable when a proxy of a promise refuses to describe itself', () => {
