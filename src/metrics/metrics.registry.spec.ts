@@ -209,6 +209,22 @@ describe('the writes of the default metrics beside a changed Object.prototype', 
     expect(typeof gauge['set']).toBe('function')
   })
 
+  it('wrap each default metric in the writers its kind has and in no other', async () => {
+    const registry = await createMetricsRegistry(
+      normalizeCoreOptions({ metrics: { enabled: true, collectDefaultMetrics: true } })
+    )
+    const wrapped = (name: string): string[] =>
+      Object.keys(registry.getSingleMetric(name) ?? {})
+        .filter((key) => ['set', 'inc', 'observe'].includes(key))
+        .sort()
+
+    expect({
+      counter: wrapped('process_cpu_seconds_total'),
+      gauge: wrapped('process_start_time_seconds'),
+      histogram: wrapped('nodejs_gc_duration_seconds')
+    }).toStrictEqual({ counter: ['inc'], gauge: ['inc', 'set'], histogram: ['observe'] })
+  })
+
   it('keep writing on the same metric once the name is gone, the refused write not recorded', async () => {
     const registry = await createMetricsRegistry(
       normalizeCoreOptions({ metrics: { enabled: true, collectDefaultMetrics: true } })

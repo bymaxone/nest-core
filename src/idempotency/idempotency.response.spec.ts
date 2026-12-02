@@ -53,6 +53,28 @@ describe('storable', () => {
     })
   })
 
+  it('keeps exactly the four allow-listed headers of an answer that carries many more', () => {
+    const wire = answer(200, '{}', {
+      'content-type': 'text/plain',
+      location: '/a',
+      'content-location': '/b',
+      etag: '"x"',
+      authorization: 'Bearer t',
+      'cache-control': 'no-store',
+      'content-encoding': 'gzip',
+      'content-length': '2',
+      'set-cookie': 'a=1',
+      vary: 'origin'
+    })
+
+    expect(storable(wire, false)?.headers).toStrictEqual({
+      'content-type': 'text/plain',
+      location: '/a',
+      'content-location': '/b',
+      etag: '"x"'
+    })
+  })
+
   it('stores an answer without its body and headers when the serialised headers pass the bound', () => {
     const over = answer(201, '{"a":1}', { location: 'x'.repeat(65_537) })
     const fits = answer(201, '{"a":1}', { location: 'x'.repeat(65_000) })
