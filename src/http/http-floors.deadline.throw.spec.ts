@@ -54,7 +54,7 @@ describe('the deadline timer when the envelope cannot be built', () => {
       response as never,
       () => undefined
     )
-    const proto = String.prototype as unknown as Record<string, unknown>
+    const proto = String.prototype as unknown as Record<string, unknown> // the built-in is edited on purpose and its type has no index signature
     const original = proto[name]
     proto[name] = answer
     let thrown: unknown

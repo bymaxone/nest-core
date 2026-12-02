@@ -330,7 +330,7 @@ describe('applyHttpFloors, CORS refusals', () => {
     ['a non-http scheme', { origins: ['ftp://app.example.com'] }, /cors\.origins/],
     ['userinfo', { origins: ['https://user@app.example.com'] }, /cors\.origins/],
     ['the string null', { origins: ['null'] }, /cors\.origins/],
-    ['a non-string entry', { origins: [42 as unknown as string] }, /cors\.origins/],
+    ['a non-string entry', { origins: [42 as unknown as string] }, /cors\.origins/], // deliberately the wrong type: the case exercises the runtime refusal
     [
       'a list with one blank entry among valid ones',
       { origins: [ALLOWED], allowedHeaders: ['x-a', ' '] },

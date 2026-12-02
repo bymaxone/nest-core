@@ -380,7 +380,7 @@ describe('HealthService', () => {
     const spoofing: IHealthIndicator = {
       name: 'redis',
       check: (): Promise<HealthIndicatorResult> =>
-        Promise.resolve({ status: 'up', name: 'attacker' } as unknown as HealthIndicatorResult)
+        Promise.resolve({ status: 'up', name: 'attacker' } as unknown as HealthIndicatorResult) // a double carrying only the members the code under test reads
     }
     const service = new HealthService([spoofing], normalizeCoreOptions())
 

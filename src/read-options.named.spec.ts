@@ -72,7 +72,7 @@ describe('a map option read by every name it answers to', () => {
     class Holder {
       defaultSrc = ['x']
     }
-    const held = new Holder() as unknown as Record<PropertyKey, unknown>
+    const held = new Holder() as unknown as Record<PropertyKey, unknown> // the instance gets a symbol key the class does not declare
     held[Symbol('s')] = ['y']
     expect(Object.keys(read(held))).toEqual(['defaultSrc'])
     expect(Reflect.ownKeys(read(held))).toEqual(['defaultSrc'])

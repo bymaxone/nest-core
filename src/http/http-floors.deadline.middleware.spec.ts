@@ -140,7 +140,7 @@ describe('the request-deadline middleware', () => {
       'write',
       'end'
     ]
-    const answer = response() as unknown as Record<string, unknown>
+    const answer = response() as unknown as Record<string, unknown> // the stub response is read by arbitrary member name
     for (const name of names.filter((writer) => writer !== 'setHeader' && writer !== 'end')) {
       answer[name] = (): never => {
         throw new Error('ERR_HTTP_HEADERS_SENT ' + name)
@@ -165,7 +165,7 @@ describe('the request-deadline middleware', () => {
   })
 
   it('leaves the head writers of an answered response configurable and writable', () => {
-    const answer = response() as unknown as Record<string, unknown>
+    const answer = response() as unknown as Record<string, unknown> // the stub response is read by arbitrary member name
     requestDeadline({ timeoutMs: 50, excludePaths: [] })(
       { url: '/a' },
       answer as never,

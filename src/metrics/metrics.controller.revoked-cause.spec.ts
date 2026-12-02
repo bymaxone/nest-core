@@ -27,16 +27,16 @@ describe('a collector that rejects with a value that cannot be inspected', () =>
     const registry = {
       metrics: () => Promise.reject(rejection),
       contentType: 'text/plain'
-    } as unknown as MetricsRegistry
+    } as unknown as MetricsRegistry // a double carrying only the members the code under test reads
     const adapterHost = {
       httpAdapter: { setHeader: () => undefined, reply: () => undefined }
-    } as unknown as HttpAdapterHost
+    } as unknown as HttpAdapterHost // a double carrying only the members the code under test reads
     const Controller = createMetricsController('metrics')
     const instance = new Controller(
       registry,
       normalizeCoreOptions({ metrics: { enabled: true, path: 'metrics' } }),
       adapterHost
-    ) as unknown as { scrape(response: unknown, request: object): Promise<void> }
+    ) as unknown as { scrape(response: unknown, request: object): Promise<void> } // the factory returns Type<object>, so the route method is not in the instance type
 
     const error: unknown = await instance.scrape({}, {}).catch((thrown: unknown) => thrown)
 

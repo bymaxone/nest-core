@@ -78,16 +78,16 @@ describe('the scrape run beside a replaced Promise', () => {
 
   it('answers 503 without asking the registry while Promise.prototype.constructor is replaced', async () => {
     const asked = jest.fn(async () => 'up 1\n')
-    const registry = { metrics: asked, contentType: 'text/plain' } as unknown as MetricsRegistry
+    const registry = { metrics: asked, contentType: 'text/plain' } as unknown as MetricsRegistry // a double carrying only the members the code under test reads
     const adapterHost = {
       httpAdapter: { setHeader: () => undefined, reply: () => undefined }
-    } as unknown as HttpAdapterHost
+    } as unknown as HttpAdapterHost // a double carrying only the members the code under test reads
     const Controller = createMetricsController('metrics')
     const scraper = new Controller(
       registry,
       normalizeCoreOptions({ metrics: { enabled: true, path: 'metrics' } }),
       adapterHost
-    ) as unknown as { scrape(response: unknown): Promise<void> }
+    ) as unknown as { scrape(response: unknown): Promise<void> } // the factory returns Type<object>, so the route method is not in the instance type
     replaceConstructor()
 
     const error: unknown = await scraper.scrape({}).catch((thrown: unknown) => thrown)

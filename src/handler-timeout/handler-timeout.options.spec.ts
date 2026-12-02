@@ -37,7 +37,7 @@ describe('handlerTimeout options', () => {
     ['a path without a leading slash', ['events']],
     ['an empty path', ['']],
     ['a path with a query', ['/events?a=1']],
-    ['a non-string entry', [42 as unknown as string]]
+    ['a non-string entry', [42 as unknown as string]] // deliberately the wrong type: the case exercises the runtime refusal
   ])('refuses %s in excludePaths', (_name, excludePaths) => {
     expect(() => normalizeCoreOptions({ handlerTimeout: { excludePaths } })).toThrow(
       /handlerTimeout\.excludePaths/

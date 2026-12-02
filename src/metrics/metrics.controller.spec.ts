@@ -33,7 +33,7 @@ function stubRegistry(text: string, contentType: string): MetricsRegistry {
   return {
     metrics: jest.fn((): Promise<string> => Promise.resolve(text)),
     contentType
-  } as unknown as MetricsRegistry
+  } as unknown as MetricsRegistry // a double carrying only the members the code under test reads
 }
 
 /** Captured arguments of the adapter's `setHeader` and `reply` calls. */
@@ -55,7 +55,7 @@ function stubAdapterHost(): { adapterHost: HttpAdapterHost; captured: Captured }
       captured.status = status
     }
   }
-  return { adapterHost: { httpAdapter } as unknown as HttpAdapterHost, captured }
+  return { adapterHost: { httpAdapter } as unknown as HttpAdapterHost, captured } // a double carrying only the members the code under test reads
 }
 
 /** Build a controller instance registered at `path`, wired to the given registry and options. */
@@ -77,7 +77,7 @@ function buildController(params: {
     registry,
     options,
     adapterHost
-  ) as unknown as MetricsControllerInstance
+  ) as unknown as MetricsControllerInstance // the factory returns Type<object>, so the route method is not in the instance type
   return { controller, registry, captured }
 }
 

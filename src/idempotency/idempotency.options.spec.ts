@@ -34,6 +34,7 @@ describe('resolveIdempotentOptions', () => {
 
   it('refuses a scope that is not a function', () => {
     expect(() => resolveIdempotentOptions({ scope: 'caller' as unknown as () => string })).toThrow(
+      // deliberately the wrong type: the case exercises the runtime refusal
       /takes `scope` as a function/
     )
   })

@@ -32,7 +32,7 @@ function stubHealthService(readiness: HealthResponse): HealthService {
   return {
     checkLiveness: jest.fn((): HealthResponse => ({ status: 'ok', checks: [] })),
     checkReadiness: jest.fn((): Promise<HealthResponse> => Promise.resolve(readiness))
-  } as unknown as HealthService
+  } as unknown as HealthService // a double carrying only the members the code under test reads
 }
 
 /** Captured arguments of the adapter's `reply` call. */
@@ -50,7 +50,7 @@ function stubAdapterHost(): { adapterHost: HttpAdapterHost; captured: Captured }
       captured.status = status
     }
   }
-  return { adapterHost: { httpAdapter } as unknown as HttpAdapterHost, captured }
+  return { adapterHost: { httpAdapter } as unknown as HttpAdapterHost, captured } // a double carrying only the members the code under test reads
 }
 
 /** Build a controller instance registered at `path`, wired to the given service and options. */
@@ -67,7 +67,7 @@ function buildController(params: {
     service,
     options,
     adapterHost
-  ) as unknown as HealthControllerInstance
+  ) as unknown as HealthControllerInstance // the factory returns Type<object>, so the route method is not in the instance type
   return { controller, service, captured }
 }
 

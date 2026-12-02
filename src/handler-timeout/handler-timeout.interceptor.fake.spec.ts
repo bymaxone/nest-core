@@ -61,7 +61,7 @@ function contextFor(
       getRequest: () => request,
       getResponse: () => response
     })
-  } as unknown as ExecutionContext
+  } as unknown as ExecutionContext // a double carrying only the members the code under test reads
 }
 
 const interceptor = (enabled = true, excludePaths: string[] = []): BymaxHandlerTimeoutInterceptor =>

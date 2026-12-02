@@ -72,7 +72,7 @@ function fakeApp(): INestApplication {
     use: () => undefined,
     enableCors: () => undefined,
     useBodyParser: () => undefined
-  } as unknown as INestApplication
+  } as unknown as INestApplication // a double carrying only the members the code under test reads
 }
 
 describe.each([false, true])('a changed Object.prototype (enumerable: %s)', (enumerable) => {
@@ -166,7 +166,7 @@ describe.each([false, true])('a changed Object.prototype (enumerable: %s)', (enu
       Object.prototype,
       'toString'
     ) as PropertyDescriptor
-    delete (Object.prototype as unknown as Record<string, unknown>)['valueOf']
+    delete (Object.prototype as unknown as Record<string, unknown>)['valueOf'] // the built-in is edited on purpose and its type has no index signature
     Object.defineProperty(Object.prototype, 'toString', { ...toString, enumerable: true })
     try {
       expect((await thrown(() => assertObjectPrototypeClean()))?.count).toBe(2)
@@ -242,7 +242,7 @@ describe.each([false, true])('a changed Object.prototype (enumerable: %s)', (enu
       try {
         error = await thrown(() => assertObjectPrototypeClean())
       } finally {
-        delete (Object.prototype as unknown as Record<string, unknown>)[name]
+        delete (Object.prototype as unknown as Record<string, unknown>)[name] // the built-in is edited on purpose and its type has no index signature
       }
 
       expect(error?.message).toBe(MESSAGE)
@@ -313,7 +313,7 @@ describe.each([false, true])('a changed Object.prototype (enumerable: %s)', (enu
     try {
       expect(await thrown(() => assertObjectPrototypeClean())).toBeUndefined()
     } finally {
-      delete (Object.prototype as unknown as Record<symbol, unknown>)[key]
+      delete (Object.prototype as unknown as Record<symbol, unknown>)[key] // the built-in is edited on purpose and its type has no index signature
     }
   })
 

@@ -18,7 +18,7 @@ function contextFor(request: object): ExecutionContext {
     switchToHttp: () => ({
       getRequest: (): unknown => request
     })
-  } as unknown as ExecutionContext
+  } as unknown as ExecutionContext // a double carrying only the members the code under test reads
 }
 
 describe('extractRequestInfo', () => {

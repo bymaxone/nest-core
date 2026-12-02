@@ -506,7 +506,7 @@ describe('collectContributions', () => {
     const Ahead = {
       Ahead: class {
         contributeOpenApi(): OpenApiFragment {
-          return { contractVersion: 2 as unknown as 1 }
+          return { contractVersion: 2 as unknown as 1 } // deliberately the wrong type: the case exercises the runtime refusal
         }
       }
     }.Ahead

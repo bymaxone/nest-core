@@ -164,6 +164,7 @@ describe('the writes of the default metrics beside a changed Object.prototype', 
       normalizeCoreOptions({ metrics: { enabled: true, collectDefaultMetrics: true } })
     )
     const metrics = registry.getMetricsAsArray() as unknown as Array<{
+      // the metric is inspected through members the typed API hides from this view
       name: string
       set?: (labels: object, value: number) => void
       inc?: (labels: object) => void
@@ -194,10 +195,12 @@ describe('the writes of the default metrics beside a changed Object.prototype', 
       normalizeCoreOptions({ metrics: { enabled: true, collectDefaultMetrics: true } })
     )
     const counter = registry.getSingleMetric('process_cpu_seconds_total') as unknown as Record<
+      // the metric is inspected through members the typed API hides from this view
       string,
       unknown
     >
     const gauge = registry.getSingleMetric('process_start_time_seconds') as unknown as Record<
+      // the metric is inspected through members the typed API hides from this view
       string,
       unknown
     >
@@ -230,6 +233,7 @@ describe('the writes of the default metrics beside a changed Object.prototype', 
       normalizeCoreOptions({ metrics: { enabled: true, collectDefaultMetrics: true } })
     )
     const histogram = registry.getSingleMetric('nodejs_gc_duration_seconds') as unknown as {
+      // the metric is inspected through members the typed API hides from this view
       observe(labels: object, value: number): void
     }
     Object.defineProperty(Object.prototype, 'planted', {

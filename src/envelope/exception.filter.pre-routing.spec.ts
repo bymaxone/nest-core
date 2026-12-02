@@ -82,12 +82,12 @@ class ProbeController {
 
   @Get('null-response')
   nullResponse(): never {
-    throw new HttpException(null as unknown as string, 409)
+    throw new HttpException(null as unknown as string, 409) // deliberately the wrong type: the case exercises the runtime refusal
   }
 
   @Get('number-response')
   numberResponse(): never {
-    throw new HttpException(5 as unknown as string, 409)
+    throw new HttpException(5 as unknown as string, 409) // deliberately the wrong type: the case exercises the runtime refusal
   }
 
   @Get('no-message')

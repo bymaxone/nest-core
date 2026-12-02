@@ -338,7 +338,7 @@ function fakeApp(): INestApplication {
     use: () => 1,
     enableCors: () => undefined,
     useBodyParser: () => undefined
-  } as unknown as INestApplication
+  } as unknown as INestApplication // a double carrying only the members the code under test reads
 }
 
 describe('the HTTP floors options read through proxies that throw at the Nth trap', () => {

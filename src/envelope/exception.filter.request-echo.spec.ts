@@ -9,8 +9,8 @@
  */
 import { HttpException, NotFoundException } from '@nestjs/common'
 import type { ArgumentsHost } from '@nestjs/common'
-import type { HttpAdapterHost } from '@nestjs/core'
 
+import { fakeHttpAdapterHost, fakeHttpArgumentsHost } from '../__tests__/nest-fakes'
 import { normalizeCoreOptions } from '../core.options'
 
 import { BymaxExceptionFilter } from './exception.filter'
@@ -27,19 +27,14 @@ function buildHarness(
 } {
   const captured: { body?: ErrorEnvelope } = {}
   const request = { url, method }
-  const adapterHost = {
-    httpAdapter: {
-      getRequestUrl: (req: { url: string }): string => req.url,
-      getRequestMethod: (req: { method: string }): string => req.method,
-      reply: (_response: unknown, body: ErrorEnvelope): void => {
-        captured.body = body
-      }
+  const adapterHost = fakeHttpAdapterHost({
+    getRequestUrl: (req: { url: string }): string => req.url,
+    getRequestMethod: (req: { method: string }): string => req.method,
+    reply: (_response: unknown, body: ErrorEnvelope): void => {
+      captured.body = body
     }
-  } as unknown as HttpAdapterHost
-  const host = {
-    getType: (): string => 'http',
-    switchToHttp: () => ({ getRequest: (): unknown => request, getResponse: (): unknown => ({}) })
-  } as unknown as ArgumentsHost
+  })
+  const host = fakeHttpArgumentsHost(request)
   const filter = new BymaxExceptionFilter(
     normalizeCoreOptions(),
     { getCorrelationId: (): string | undefined => undefined },
