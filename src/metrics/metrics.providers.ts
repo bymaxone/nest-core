@@ -58,7 +58,8 @@ function createDisabledRegistryPlaceholder(): MetricsRegistry {
   // optional peer; an accidental scrape throws descriptively instead. It cannot
   // throw on arbitrary property reads: Nest's DI resolution reads properties on
   // the resolved value, so a throwing accessor would break module boot.
-  return { metrics: throwDisabled } as unknown as MetricsRegistry
+  const placeholder: Pick<MetricsRegistry, 'metrics'> = { metrics: throwDisabled }
+  return placeholder as MetricsRegistry
 }
 
 /**

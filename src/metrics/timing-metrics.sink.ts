@@ -53,7 +53,7 @@ function getOrCreateCounter(
           `different type; the HTTP metrics bridge requires it to be a Counter.`
       )
     }
-    return existing as unknown as Counter<HttpMetricLabel>
+    return existing as Counter<HttpMetricLabel>
   }
   return new promClient.Counter({
     name: REQUESTS_TOTAL,
@@ -84,7 +84,7 @@ function getOrCreateHistogram(
           `with a different type; the HTTP metrics bridge requires it to be a Histogram.`
       )
     }
-    return existing as unknown as Histogram<HttpMetricLabel>
+    return existing as Histogram<HttpMetricLabel>
   }
   return new promClient.Histogram({
     name: REQUEST_DURATION_SECONDS,
