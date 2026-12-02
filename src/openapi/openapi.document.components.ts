@@ -132,10 +132,10 @@ function placeCatalogue(merged: Map<string, unknown>, includeCoreSchemas: boolea
   const keep = (): void => undefined
   // One literal names each member for the read, the rule and the write, so
   // the three cannot disagree about which member they mean.
-  const catalogue = [
+  const catalogue: readonly (readonly [string, object])[] = [
     ['schemas', CORE_SCHEMAS],
     ['parameters', CORE_PARAMETERS]
-  ] as const
+  ]
   for (const [member, entries] of catalogue) {
     // A copy per build: the entries go into a document the host receives, and
     // a write there must not reach the constants or a later build.

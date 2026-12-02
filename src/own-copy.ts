@@ -120,13 +120,14 @@ function copyProperties(
       done,
       strict || (key === 'security' && Array.isArray(held))
     )
-    Object.defineProperty(copy, key, {
+    const descriptor = {
       __proto__: null,
       value: inner,
       enumerable: true,
       writable: true,
       configurable: true
-    } as PropertyDescriptor)
+    }
+    Object.defineProperty(copy, key, descriptor)
   }
   return copy
 }

@@ -45,12 +45,13 @@ const SECURITY = new Set(['security', 'operationSecurity', 'securitySchemes'])
 
 /** An enumerable data property whose descriptor inherits nothing, so a `get` or `set` planted on `Object.prototype` is not read. */
 function ownProperty(value: unknown): PropertyDescriptor {
-  return { __proto__: null, value, enumerable: true } as PropertyDescriptor
+  const descriptor = { __proto__: null, value, enumerable: true }
+  return descriptor
 }
 
 /** A list read once, by index, and not past the limit: its length first, then each item. */
 function snapshot(list: readonly unknown[]): unknown[] {
-  const length = Reflect.get(list, 'length') as number
+  const length: number = Reflect.get(list, 'length')
   if (!(Number.isInteger(length) && length >= 0 && length <= MAX_NAMES)) {
     throw refusal('an option is too large', {})
   }

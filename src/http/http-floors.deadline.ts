@@ -149,12 +149,8 @@ const BODY_HEADERS = [
 function silence(response: DeadlineResponse): void {
   for (const name of WRITERS) {
     const value = (): DeadlineResponse => response
-    Object.defineProperty(response, name, {
-      __proto__: null,
-      value,
-      configurable: true,
-      writable: true
-    } as PropertyDescriptor)
+    const descriptor = { __proto__: null, value, configurable: true, writable: true }
+    Object.defineProperty(response, name, descriptor)
   }
   for (const name of HEAD_WRITERS) guardHeadWriter(response, name)
 }
@@ -166,12 +162,8 @@ function guardHeadWriter(response: DeadlineResponse, name: string): void {
     if (response.headersSent) return response
     return original.apply(response, name === 'writeHead' ? [response.statusCode] : args)
   }
-  Object.defineProperty(response, name, {
-    __proto__: null,
-    value,
-    configurable: true,
-    writable: true
-  } as PropertyDescriptor)
+  const descriptor = { __proto__: null, value, configurable: true, writable: true }
+  Object.defineProperty(response, name, descriptor)
 }
 
 /**
@@ -205,7 +197,8 @@ const isoOf = Date.prototype.toISOString
 /** The `504` envelope from a template: `JSON.stringify` would call a planted `toJSON` on every value. */
 function timeoutBody(request: DeadlineRequest): string {
   const target = request.originalUrl ?? request.url ?? ''
-  const path = target.split('?', 1)[0] as string
+  const parts = target.split('?', 1)
+  const path = parts[0] as string
   const quoted = path.replace(
     /["\\]|[^ -\uffff]/g,
     (c) => `\\u${(c.charCodeAt(0) + 0x10000).toString(16).slice(1)}`
@@ -236,11 +229,8 @@ export function requestDeadline(settings: {
       return
     }
     const controller = new AbortController()
-    Object.defineProperty(request, DEADLINE_SIGNAL, {
-      __proto__: null,
-      value: controller.signal,
-      configurable: true
-    } as PropertyDescriptor)
+    const descriptor = { __proto__: null, value: controller.signal, configurable: true }
+    Object.defineProperty(request, DEADLINE_SIGNAL, descriptor)
     const timer = setTimeout(() => {
       controller.abort(new GatewayTimeoutException('Request deadline exceeded'))
       try {

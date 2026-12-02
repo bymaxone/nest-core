@@ -331,7 +331,8 @@ function buildConfig(
 ): Omit<Swagger.OpenAPIObject, 'paths'> {
   builder.setTitle(options.title).setDescription(options.description).setVersion(options.version)
   for (const server of options.servers) {
-    builder.addServer(server.url, own(server, 'description') as string | undefined)
+    const description = own(server, 'description')
+    builder.addServer(server.url, description as string | undefined)
   }
   return builder.build()
 }

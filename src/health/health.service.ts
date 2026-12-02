@@ -118,7 +118,7 @@ type IndicatorOutcome =
  * @returns The same fields on an object that inherits nothing.
  */
 function outcomeOf<T extends object>(value: T): T {
-  return frozen({ __proto__: null, ...value } as T)
+  return frozen({ __proto__: null, ...value })
 }
 
 /**

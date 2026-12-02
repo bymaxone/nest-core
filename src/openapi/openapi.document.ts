@@ -192,15 +192,15 @@ function withoutDisabledRoutes(
     (!options.health.enabled && routes.isHealth(path)) ||
     (!options.metrics.enabled && routes.isMetrics(path))
 
-  const kept = Object.entries(paths).map(([path, item]) => {
+  const kept = Object.entries(paths).map(([path, item]): readonly [string, unknown] => {
     if (!disabled(path)) {
-      return [path, item] as const
+      return [path, item]
     }
     const remaining = Object.fromEntries(
       Object.entries(asRecord(item)).filter(([key]) => key !== 'get')
     )
     const left = operationsOf(remaining).length === 0 ? undefined : remaining
-    return [path, left] as const
+    return [path, left]
   })
 
   return Object.fromEntries(kept.filter(([, item]) => item !== undefined))

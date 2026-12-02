@@ -11,4 +11,4 @@
  */
 export const DEADLINE_SIGNAL: unique symbol = Symbol.for(
   '@bymax-one/nest-core:request-deadline-signal'
-) as never
+)

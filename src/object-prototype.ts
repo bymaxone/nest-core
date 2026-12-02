@@ -126,13 +126,14 @@ function refusal(count: number): Error {
   const error = new ErrorConstructor(
     'Object.prototype holds names or changes this package cannot run beside'
   )
-  defineProperty(error, 'count', {
+  const descriptor = {
     __proto__: null,
     value: count,
     enumerable: true,
     writable: true,
     configurable: true
-  } as PropertyDescriptor)
+  }
+  defineProperty(error, 'count', descriptor)
   return error
 }
 
@@ -216,12 +217,13 @@ export function pinned(promise: unknown): boolean {
     )
       return true
     try {
-      defineProperty(promise, 'constructor', {
+      const descriptor = {
         __proto__: null,
         value: IntrinsicPromise,
         writable: false,
         configurable: false
-      } as PropertyDescriptor)
+      }
+      defineProperty(promise, 'constructor', descriptor)
     } catch {
       // A frozen promise keeps its constructor.
     }

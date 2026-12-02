@@ -136,6 +136,21 @@ function originsOf(value: unknown): readonly unknown[] {
 }
 
 /**
+ * What the delegate offers a listed origin. Each name is present even when the host gave none, as
+ * `undefined`, which `CorsOptions` does not admit under `exactOptionalPropertyTypes`: the one assertion
+ * stays at the call, not over the literal.
+ */
+function offersOf(
+  credentials: boolean,
+  methods: NonNullable<CorsOptions['methods']>,
+  allowedHeaders: ReturnType<typeof namesOf>,
+  exposedHeaders: ReturnType<typeof namesOf>,
+  maxAge: number | undefined
+): object {
+  return { credentials, methods, allowedHeaders, headers: undefined, exposedHeaders, maxAge }
+}
+
+/**
  * Check the allowlist and turn it into the options delegate of `app.enableCors`.
  *
  * For a listed origin the delegate offers everything configured. For any other request, one with
@@ -181,14 +196,13 @@ export function resolveCors(given: unknown): CorsOptionsDelegate<CorsRequest> {
   // Every name `cors` reads is an own property, `undefined` when the host gave none, so a name planted on
   // `Object.prototype` afterwards answers none of them. `headers` is the alias `cors` falls back to.
   const offered = methods ?? CORS_DEFAULT_METHODS
-  const offers = {
+  const offers = offersOf(
     credentials,
-    methods: offered,
+    offered,
     allowedHeaders,
-    headers: undefined,
     exposedHeaders,
     maxAge
-  } as CorsOptions
+  ) as CorsOptions
   const listed: ReadonlySet<string> = new Set(origins as readonly string[])
   return (request, callback) => {
     if (builtinsAltered()) return callback(null, { origin: false }) // `listed.has` is not trusted

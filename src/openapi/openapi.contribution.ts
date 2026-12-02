@@ -299,7 +299,7 @@ function resolveOperations(
   // it describes both. Resolving to one would leave the other undocumented.
   return Object.fromEntries(
     entries.flatMap(([handlerKey, operation]) =>
-      handlers.idsFor(handlerKey).map((id) => [id, operation] as const)
+      handlers.idsFor(handlerKey).map((id): readonly [string, typeof operation] => [id, operation])
     )
   )
 }
