@@ -27,10 +27,10 @@ function repliesFor(response: object): number {
   const host = {
     getType: (): string => 'http',
     switchToHttp: () => ({ getRequest: (): unknown => ({}), getResponse: (): unknown => response })
-  } as unknown as ArgumentsHost
+  } as unknown as ArgumentsHost // a double carrying only the members the code under test reads
   const filter = new BymaxExceptionFilter(normalizeCoreOptions(), undefined, {
     httpAdapter
-  } as unknown as HttpAdapterHost)
+  } as unknown as HttpAdapterHost) // a double carrying only the members the code under test reads
   filter.catch(new NotFoundException('gone'), host)
   return replies
 }

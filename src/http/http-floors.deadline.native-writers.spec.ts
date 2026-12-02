@@ -30,7 +30,7 @@ const CALLS: ReadonlyArray<readonly [string, (response: ServerResponse) => unkno
   ],
   [
     'writeHeader',
-    (response) => (response as unknown as { writeHeader(status: number): void }).writeHeader(200)
+    (response) => (response as unknown as { writeHeader(status: number): void }).writeHeader(200) // the response is a plain stub object; the native method is called by name
   ],
   ['appendHeader', (response) => response.appendHeader('x-late', '1')],
   ['setHeaders', (response) => response.setHeaders(new Headers({ 'x-late': '1' }))],
@@ -217,7 +217,7 @@ describe('the request deadline and the writers called after its answer', () => {
         seen.add(name)
         if (name.startsWith('_') || NOT_WRITERS.has(name)) continue
         const args = ARGUMENTS[name] ?? ['x-late', '1']
-        calls.push((response) => (response as unknown as Record<string, Fn>)[name]?.(...args))
+        calls.push((response) => (response as unknown as Record<string, Fn>)[name]?.(...args)) // the response is a plain stub object; the native method is called by name
       }
     }
     const thrown: string[] = []

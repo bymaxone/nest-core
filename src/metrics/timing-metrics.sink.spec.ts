@@ -158,7 +158,7 @@ describe('TimingMetricsSink', () => {
       Histogram: class {
         observe = throwing.observe
       }
-    } as unknown as PromClientModule
+    } as unknown as PromClientModule // a double carrying only the members the code under test reads
     const registry = fakeOf<MetricsRegistry>({ getSingleMetric: (): undefined => undefined })
     const sink: ITimingSink = new TimingMetricsSink(registry, failingPromClient)
 

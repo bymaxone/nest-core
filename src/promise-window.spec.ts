@@ -119,16 +119,16 @@ describe('the scrape beside a built-in replaced between the check and the await'
     const registry = {
       metrics: async () => 'real 1\n',
       contentType: 'text/plain'
-    } as unknown as MetricsRegistry
+    } as unknown as MetricsRegistry // a double carrying only the members the code under test reads
     const adapterHost = {
       httpAdapter: { setHeader: () => undefined, reply: replied }
-    } as unknown as HttpAdapterHost
+    } as unknown as HttpAdapterHost // a double carrying only the members the code under test reads
     const Controller = createMetricsController('metrics')
     const instance = new Controller(
       registry,
       normalizeCoreOptions({ metrics: { enabled: true, path: 'metrics' } }),
       adapterHost
-    ) as unknown as { scrape(response: unknown, request: object): Promise<void> }
+    ) as unknown as { scrape(response: unknown, request: object): Promise<void> } // the factory returns Type<object>, so the route method is not in the instance type
     return { scrape: () => instance.scrape({}, {}), replied }
   }
 
@@ -437,7 +437,7 @@ describe('the readiness controller beside a built-in replaced while it awaits th
     const Controller = createHealthController('health')
     const instance = new Controller(new HealthService([down], options), options, {
       httpAdapter: { reply: replied }
-    } as unknown as HttpAdapterHost) as unknown as { ready(response: unknown): Promise<void> }
+    } as unknown as HttpAdapterHost) as unknown as { ready(response: unknown): Promise<void> } // the factory returns Type<object>, so the route method is not in the instance type
     return { ready: () => instance.ready({}), replied }
   }
 

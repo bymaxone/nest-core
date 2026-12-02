@@ -86,7 +86,7 @@ describe('shutdown options', () => {
   it('leaves the deadline absent by default and treats null as unset', () => {
     expect(normalizeCoreOptions().shutdown).toEqual({})
     expect(
-      normalizeCoreOptions({ shutdown: { deadlineMs: null as unknown as number } }).shutdown
+      normalizeCoreOptions({ shutdown: { deadlineMs: null as unknown as number } }).shutdown // deliberately the wrong type: the case exercises the runtime refusal
     ).toEqual({})
   })
 
@@ -97,6 +97,7 @@ describe('shutdown options', () => {
   })
 
   it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 31, '3' as unknown as number])(
+    // deliberately the wrong type: the case exercises the runtime refusal
     'refuses a deadline of %p',
     (deadlineMs) => {
       expect(() => normalizeCoreOptions({ shutdown: { deadlineMs } })).toThrow(

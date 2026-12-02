@@ -134,7 +134,7 @@ describe('a hole in a list', () => {
     try {
       return run()
     } finally {
-      delete (Array.prototype as unknown as Record<number, unknown>)[0]
+      delete (Array.prototype as unknown as Record<number, unknown>)[0] // the built-in is edited on purpose and its type has no index signature
     }
   }
 

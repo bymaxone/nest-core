@@ -119,7 +119,7 @@ describe('a refusal names the option and the type of the value, and nothing else
 
   it('refuses an `environment` that is not a string', () => {
     for (const [, value] of SENTINELS.slice(1)) {
-      const message = refusal({ environment: value } as unknown as BymaxCoreModuleOptions)
+      const message = refusal({ environment: value } as unknown as BymaxCoreModuleOptions) // deliberately the wrong type: the case exercises the runtime refusal
       expect(message).toContain('environment must be a string')
       expect(message).not.toContain(SECRET)
     }

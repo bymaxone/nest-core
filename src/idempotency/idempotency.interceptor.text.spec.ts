@@ -59,7 +59,7 @@ function build(declared: IdempotentOptions, store: object = new InMemoryIdempote
       getType: () => type,
       getHandler: () => () => undefined,
       switchToHttp: () => ({ getRequest: () => request, getResponse: () => response })
-    }) as unknown as ExecutionContext
+    }) as unknown as ExecutionContext // a double carrying only the members the code under test reads
   return { interceptor, response, context }
 }
 

@@ -21,7 +21,7 @@ describe('bootError', () => {
   it('writes out a string field that holds a line break, a direction override or a lone surrogate', () => {
     const error = bootError('m', { option: 'a\r\nb‮c\ud83dd' })
 
-    expect((error as unknown as { option: string }).option).toBe('a\\u000d\\u000ab\\u202ec\\ud83dd')
+    expect((error as unknown as { option: string }).option).toBe('a\\u000d\\u000ab\\u202ec\\ud83dd') // the thrown value is read through the field the case asserts, which the error type does not declare
   })
 
   it('writes out each string of a list and keeps a list of other values as it is', () => {
@@ -33,12 +33,12 @@ describe('bootError', () => {
   it('cuts a string field longer than the limit and ends it with an ellipsis', () => {
     const error = bootError('m', { option: 'x'.repeat(300) })
 
-    expect((error as unknown as { option: string }).option).toBe(`${'x'.repeat(200)}…`)
+    expect((error as unknown as { option: string }).option).toBe(`${'x'.repeat(200)}…`) // the thrown value is read through the field the case asserts, which the error type does not declare
   })
 
   it('keeps ten items of a list and counts the rest as a last item', () => {
     const keys = Array.from({ length: 13 }, (_, index) => `key${index}`)
-    const error = bootError('m', { keys }) as unknown as { keys: string[] }
+    const error = bootError('m', { keys }) as unknown as { keys: string[] } // the thrown value is read through the field the case asserts, which the error type does not declare
 
     expect(error.keys).toEqual([...keys.slice(0, 10), 'and 3 more'])
   })

@@ -25,7 +25,7 @@ function flipping(
           return answers[Math.min(reads - 1, answers.length - 1)] as string
         }
       })
-  } as unknown as IHealthIndicator
+  } as unknown as IHealthIndicator // a double carrying only the members the code under test reads
   return { indicator, reads: () => reads }
 }
 

@@ -24,10 +24,10 @@ function controllerOver(
   authToken?: string
 ): { scraper: Scraper; asked: jest.Mock } {
   const asked = jest.fn(collect)
-  const registry = { metrics: asked, contentType: 'text/plain' } as unknown as MetricsRegistry
+  const registry = { metrics: asked, contentType: 'text/plain' } as unknown as MetricsRegistry // a double carrying only the members the code under test reads
   const adapterHost = {
     httpAdapter: { setHeader: () => undefined, reply: () => undefined }
-  } as unknown as HttpAdapterHost
+  } as unknown as HttpAdapterHost // a double carrying only the members the code under test reads
   const Controller = createMetricsController('metrics')
   const scraper = new Controller(
     registry,
@@ -35,7 +35,7 @@ function controllerOver(
       metrics: { enabled: true, path: 'metrics', ...(authToken === undefined ? {} : { authToken }) }
     }),
     adapterHost
-  ) as unknown as Scraper
+  ) as unknown as Scraper // the factory returns Type<object>, so the route method is not in the instance type
   return { scraper, asked }
 }
 

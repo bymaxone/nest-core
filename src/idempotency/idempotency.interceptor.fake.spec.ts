@@ -27,7 +27,7 @@ const options = (): ReturnType<typeof resolveIdempotentOptions> =>
 function build(metadata: Record<string | symbol, unknown>, store = new InMemoryIdempotencyStore()) {
   const reflector = {
     get: (key: string | symbol) => metadata[key]
-  } as unknown as Reflector
+  } as unknown as Reflector // a double carrying only the members the code under test reads
   return { interceptor: new IdempotencyInterceptor(store, reflector), store }
 }
 
@@ -56,7 +56,7 @@ function context(
     getType: () => type,
     getHandler: () => () => undefined,
     switchToHttp: () => ({ getRequest: () => request, getResponse: () => response })
-  } as unknown as ExecutionContext
+  } as unknown as ExecutionContext // a double carrying only the members the code under test reads
 }
 
 const handler = (source: Observable<unknown> = of({ ok: true })): CallHandler => ({
@@ -248,7 +248,7 @@ describe('IdempotencyInterceptor, a key that is already held', () => {
         Promise.resolve({ claimed: false, record: { fingerprint: print, ...record } }),
       complete: jest.fn(),
       release: jest.fn()
-    }) as unknown as InMemoryIdempotencyStore
+    }) as unknown as InMemoryIdempotencyStore // a double carrying only the members the code under test reads
 
   const stored = { status: 200, headers: {}, body: '{}' }
 

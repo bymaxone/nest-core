@@ -55,7 +55,7 @@ function fakeApp(): { app: INestApplication; used: unknown[] } {
     enableCors: () => undefined,
     useBodyParser: () => undefined
   }
-  return { app: app as unknown as INestApplication, used }
+  return { app: app as unknown as INestApplication, used } // a double carrying only the members the code under test reads
 }
 
 /** Options with the value at `path`, over a valid CORS block so its inner options are reached. */

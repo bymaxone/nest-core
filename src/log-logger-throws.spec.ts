@@ -61,7 +61,7 @@ describe('library log lines with a logger that throws', () => {
   it('still finishes the contributor run', () => {
     const discovery = {
       getProviders: () => [{ metatype: Quiet, instance: new Quiet(), name: 'Quiet' }]
-    } as unknown as DiscoveryService
+    } as unknown as DiscoveryService // a double carrying only the members the code under test reads
     const runner = new MetricsContributionRunner(
       normalizeCoreOptions({ metrics: { enabled: true } }),
       new Registry(),

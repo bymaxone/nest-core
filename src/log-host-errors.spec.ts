@@ -102,7 +102,7 @@ describe('the log events keep the text of a host error out of `message`', () => 
           destroy: () => undefined
         })
       })
-    } as unknown as ExecutionContext
+    } as unknown as ExecutionContext // a double carrying only the members the code under test reads
     new BymaxHandlerTimeoutInterceptor(
       normalizeCoreOptions({ handlerTimeout: { enabled: true, timeoutMs: 1_000 } }),
       new Reflector()
@@ -189,7 +189,7 @@ describe('what a host threw is kept as the cause', () => {
           destroy: () => undefined
         })
       })
-    } as unknown as ExecutionContext
+    } as unknown as ExecutionContext // a double carrying only the members the code under test reads
     new BymaxHandlerTimeoutInterceptor(
       normalizeCoreOptions({ handlerTimeout: { enabled: true, timeoutMs: 1_000 } }),
       new Reflector()
@@ -225,7 +225,7 @@ describe('what a host threw is kept as the cause', () => {
           destroy: () => undefined
         })
       })
-    } as unknown as ExecutionContext
+    } as unknown as ExecutionContext // a double carrying only the members the code under test reads
     new BymaxHandlerTimeoutInterceptor(
       normalizeCoreOptions({ handlerTimeout: { enabled: true, timeoutMs: 1_000 } }),
       new Reflector()

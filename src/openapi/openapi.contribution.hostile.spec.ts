@@ -87,7 +87,7 @@ describe('collectContributions, a fragment that cannot be read', () => {
     const Odd = {
       Odd: class {
         contributeOpenApi(): OpenApiFragment {
-          return { contractVersion: declared as unknown as 1 }
+          return { contractVersion: declared as unknown as 1 } // deliberately the wrong type: the case exercises the runtime refusal
         }
       }
     }.Odd
@@ -239,7 +239,7 @@ describe('collectContributions, a fragment that cannot be read', () => {
     const Odd = contributorClass('Odd', {
       contractVersion: BYMAX_OPENAPI_CONTRACT_VERSION,
       components: { schemas: null, parameters: 'x', responses: { Ok: { description: 'ok' } } }
-    } as unknown as OpenApiFragment)
+    } as unknown as OpenApiFragment) // a double carrying only the members the code under test reads
 
     const [contribution] = collectContributions(
       scannerOf([{ metatype: Odd, instance: new Odd() }]),
