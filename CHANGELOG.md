@@ -12,6 +12,20 @@ heading here.
 
 ## [Unreleased]
 
+### Changed
+
+- **The OpenAPI document describes a 4xx or 5xx response that has no content with the error envelope.** A response keyed `400` to `599`, `4XX` or `5XX` that carries neither `content` nor a `$ref` now gets `application/json` content referencing `BymaxErrorEnvelope`, whether the scan or a contributor wrote it. Its description and every other member are kept. A response with content or a `$ref`, `default`, and the 2xx and 3xx responses are left as they were. Nothing changes while the error envelope filter is off or `openapi.includeCoreSchemas` is `false`, since the reference would not resolve.
+
+**Apply to a derived backend:** a client that generates code from the served document sees a typed error body on every status the document lists without one, where it saw an untyped response. A host that declared its own `BymaxErrorEnvelope` schema keeps it, and the filled references point at that one.
+
+### Documentation
+
+- The `BymaxErrorDetails` schema in the served OpenAPI document no longer says the object form is only the development-only internals dump. It carries either a domain error's own structured details, which pass through below status 500, or, with `exposeInternals` on, the internals dump.
+
+### Known limits
+
+- The `./openapi` catalogue entries (`CORE_SCHEMAS` and `CORE_PARAMETERS`) are placed into the served document without a deep copy, and are not frozen. The package returns no document and has no transform hook, so nothing in it writes to them, but a host that mutates the served object changes what later document builds in the same process serve.
+
 ## [1.7.0] - 2026-12-01
 
 A minor release. An OpenAPI contributor fragment that holds a proxy, which was served before, now fails the document build, and the `cause` of an option that cannot be copied changes shape.

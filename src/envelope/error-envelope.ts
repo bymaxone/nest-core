@@ -10,8 +10,9 @@
 
 /**
  * Structured error context attached to an envelope. Validation failures use the
- * array form (one entry per violation); the development-only internals dump uses
- * the object form. The contract keeps it deliberately open: array or object.
+ * array form (one entry per violation); the object form carries a domain error's
+ * own details or the development-only internals dump. The contract keeps it
+ * deliberately open: array or object.
  */
 export type ErrorDetails = readonly unknown[] | Readonly<Record<string, unknown>>
 
