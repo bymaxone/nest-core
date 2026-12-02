@@ -743,15 +743,12 @@ export class BymaxExceptionFilter implements ExceptionFilter, OnModuleDestroy {
    * the original error with the current request context and correlation id.
    * Overrides must never throw and must never write to the response.
    *
-   * @param _error - The original thrown value.
-   * @param _context - The neutral request context.
-   * @param _repeated - On a summary, how many occurrences were withheld.
+   * @param error - The original thrown value.
+   * @param context - The neutral request context.
+   * @param repeated - On a summary, how many occurrences were withheld.
    */
-  protected onUnexpectedError(
-    _error: unknown,
-    _context: FilterErrorContext,
-    _repeated?: number
-  ): void {
+  protected onUnexpectedError(error: unknown, context: FilterErrorContext, repeated?: number): void
+  protected onUnexpectedError(): void {
     // Intentionally empty: the base filter emits no logs. Subclasses override
     // this to forward the original error to a correlation-aware logging pipeline.
   }

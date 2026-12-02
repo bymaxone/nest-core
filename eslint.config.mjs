@@ -67,15 +67,7 @@ export default [
       // unused rule can report incorrect errors beside its typed replacement.
       'no-undef': 'off',
       'no-unused-vars': 'off',
-      // `^_` mirrors TypeScript's own exemption; typescript-eslint documents the option.
-      '@typescript-eslint/no-unused-vars': [
-        'error',
-        {
-          argsIgnorePattern: '^_',
-          varsIgnorePattern: '^_',
-          caughtErrorsIgnorePattern: '^_'
-        }
-      ],
+      '@typescript-eslint/no-unused-vars': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/explicit-function-return-type': 'error',
       '@typescript-eslint/explicit-module-boundary-types': 'error',
@@ -93,7 +85,7 @@ export default [
       'prefer-const': 'error',
       'no-var': 'error',
       'no-empty': 'error',
-      'no-console': ['error', { allow: ['warn', 'error'] }],
+      'no-console': 'error',
 
       // Security, block dynamic code evaluation
       'no-eval': 'error',
@@ -245,10 +237,7 @@ export default [
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/explicit-module-boundary-types': 'error',
-      '@typescript-eslint/no-unused-vars': [
-        'error',
-        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }
-      ],
+      '@typescript-eslint/no-unused-vars': 'error',
       'no-console': 'error',
       // Off for the same reasons as in production code.
       'no-unused-vars': 'off',

@@ -19,7 +19,6 @@ import { UNMATCHED_ROUTE } from '../timing/request-info.accessor'
 
 import type { ErrorEnvelope } from './error-envelope'
 import { BymaxExceptionFilter } from './exception.filter'
-import type { FilterErrorContext } from './exception.filter'
 import type { IUnexpectedErrorSink, UnexpectedErrorReport } from './unexpected-error.sink'
 
 /** A trace id the stub provider resolves. */
@@ -307,7 +306,7 @@ describe('BymaxExceptionFilter, unexpected-error sink', () => {
   it('runs alongside a throwing onUnexpectedError override', () => {
     const seen: unknown[] = []
     class ThrowingSeamFilter extends BymaxExceptionFilter {
-      protected override onUnexpectedError(error: unknown, _context: FilterErrorContext): void {
+      protected override onUnexpectedError(error: unknown): void {
         seen.push(error)
         throw new Error('seam is broken')
       }
