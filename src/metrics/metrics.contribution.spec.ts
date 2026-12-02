@@ -74,9 +74,8 @@ class UnmarkedService implements IMetricsContributor {
   /**
    * Register nothing observable.
    *
-   * @param _registry - Unused.
    */
-  registerMetrics(_registry: MetricsRegistry): void {
+  registerMetrics(): void {
     // Intentionally empty: this provider must never be called at all.
   }
 }

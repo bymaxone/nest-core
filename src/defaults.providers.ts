@@ -53,9 +53,10 @@ export class NoopTimingSink implements ITimingSink {
   /**
    * Discard the sample.
    *
-   * @param _sample - The sample to discard.
+   * @param sample - The sample to discard.
    */
-  record(_sample: RequestTimingSample): void {
+  record(sample: RequestTimingSample): void
+  record(): void {
     // Intentionally empty: the default sink is fire-and-forget and observable
     // behavior must be indistinguishable from having no sink at all.
   }

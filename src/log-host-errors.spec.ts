@@ -29,7 +29,8 @@ function entries(spy: jest.SpyInstance): Array<Record<string, unknown>> {
 
 /** The entry's fields other than `err`, as the text a log line would carry. */
 function textOf(entry: Record<string, unknown> | undefined): string {
-  const { err: _err, ...rest } = entry ?? {}
+  const rest = { ...entry }
+  delete rest.err
   return JSON.stringify(rest)
 }
 

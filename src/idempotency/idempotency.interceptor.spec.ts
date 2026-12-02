@@ -467,7 +467,9 @@ describe('@Idempotent at boot', () => {
         class D {
           @Post()
           @Idempotent({ unscoped: true })
-          d(@parameter _arg: unknown): void {}
+          d(@parameter arg: unknown): void {
+            void arg
+          }
         }
         return void D
       }).toThrow(/does not support/)
@@ -501,7 +503,9 @@ describe('@Idempotent at boot', () => {
         class A {
           @Post()
           @Idempotent({ unscoped: true })
-          a(@Res() _res: unknown): void {}
+          a(@Res() res: unknown): void {
+            void res
+          }
         }
         return void A
       })
@@ -535,7 +539,9 @@ describe('@Idempotent at boot', () => {
       class C {
         @Post()
         @Idempotent({ unscoped: true })
-        c(@Res({ passthrough: true }) _res: unknown): void {}
+        c(@Res({ passthrough: true }) res: unknown): void {
+          void res
+        }
       }
       return void C
     }).not.toThrow()
