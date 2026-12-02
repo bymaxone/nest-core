@@ -12,6 +12,10 @@ heading here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The `./openapi` catalogue entries are copied into each served document.** `CORE_SCHEMAS` and `CORE_PARAMETERS` used to be placed by reference, so a host that mutated the served object changed what every later document build in the same process served, and the exported constants themselves. Each build now places its own deep copy; nothing a host does to one document reaches another build or the constants. The copy is of this package's catalogue only: an entry a contributor offers is still the contributor's own object.
+
 ## [1.7.1] - 2026-12-02
 
 ### Changed

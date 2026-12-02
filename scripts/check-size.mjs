@@ -383,11 +383,14 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // 2026-12-01, `./openapi` 11573 B (measured 11543 B, plus 30 B of headroom), from 11434 B: the pass that gives a 4xx or 5xx
 // response with no content the error envelope (`ERROR_STATUS`, `fillErrorEnvelope` and its call). The growth is that code, 139 B over a
 // build of `main` with the same modules in the bundle. Root measured 30116 B, unchanged, under its budget.
+// 2026-12-02, `./openapi` 11591 B (measured 11581 B, plus 10 B of headroom; raw 48746 B), from 11573 B: a per-build copy of the
+// core catalogue (`structuredClone` of `CORE_SCHEMAS` and `CORE_PARAMETERS` where they are placed). The growth is that call, 17 B
+// over a build of the previous head with the same modules in the bundle. Root unchanged, under its budget.
 const BUDGETS = [
   { name: '. (root)', path: 'dist/index.mjs', brotli: 29.49 * 1024 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
   { name: './health', path: 'dist/health/index.mjs', brotli: 0.5 * 1024 },
-  { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11573 },
+  { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11591 },
   { name: './metrics', path: 'dist/metrics/index.mjs', brotli: 0.5 * 1024 },
   { name: './http', path: 'dist/http/index.mjs', brotli: 9048 },
   { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7338 }
