@@ -10,9 +10,8 @@
  * fake timers so the timestamp is deterministic; a stub correlation provider.
  */
 import { BadRequestException, NotFoundException } from '@nestjs/common'
-import type { ArgumentsHost } from '@nestjs/common'
-import type { HttpAdapterHost } from '@nestjs/core'
 
+import { fakeHttpAdapterHost, fakeHttpArgumentsHost } from '../__tests__/nest-fakes'
 import { normalizeCoreOptions } from '../core.options'
 import type { ResolvedCoreOptions } from '../core.options'
 import type { ICorrelationIdProvider } from './correlation.interfaces'
@@ -47,14 +46,8 @@ function serializeCatch(
       body = replied
     }
   }
-  const adapterHost = { httpAdapter } as unknown as HttpAdapterHost
-  const host = {
-    getType: (): string => 'http',
-    switchToHttp: () => ({
-      getRequest: (): unknown => request,
-      getResponse: (): unknown => ({})
-    })
-  } as unknown as ArgumentsHost
+  const adapterHost = fakeHttpAdapterHost(httpAdapter)
+  const host = fakeHttpArgumentsHost(request)
   const filter = new BymaxExceptionFilter(
     params?.options ?? normalizeCoreOptions(),
     params?.correlation ?? stubCorrelation(),

@@ -12,8 +12,8 @@
  */
 import { NotFoundException } from '@nestjs/common'
 import type { ArgumentsHost } from '@nestjs/common'
-import type { HttpAdapterHost } from '@nestjs/core'
 
+import { fakeHttpAdapterHost, fakeHttpArgumentsHost } from '../__tests__/nest-fakes'
 import { normalizeCoreOptions } from '../core.options'
 import { UNMATCHED_ROUTE } from '../timing/request-info.accessor'
 
@@ -67,13 +67,7 @@ function buildHarness(params: {
       captured.status = status
     }
   }
-  const host = {
-    getType: (): string => 'http',
-    switchToHttp: () => ({
-      getRequest: (): unknown => request,
-      getResponse: (): unknown => ({})
-    })
-  } as unknown as ArgumentsHost
+  const host = fakeHttpArgumentsHost(request)
   const FilterCtor = params.filterCtor ?? BymaxExceptionFilter
   const filter = new FilterCtor(
     normalizeCoreOptions({
@@ -81,7 +75,7 @@ function buildHarness(params: {
       envelope: { exposeInternals: params.exposeInternals ?? false }
     }),
     { getCorrelationId: () => params.correlationId },
-    { httpAdapter } as unknown as HttpAdapterHost,
+    fakeHttpAdapterHost(httpAdapter),
     {
       getTraceContext: () =>
         params.traceId === undefined
