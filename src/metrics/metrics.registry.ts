@@ -108,17 +108,17 @@ const WRITERS = ['set', 'inc', 'observe'] as const
  * `Object.prototype`, answers `503`.
  */
 function containDefaultWrites(registry: MetricsRegistry): void {
-  for (const metric of registry.getMetricsAsArray() as unknown as Array<Record<string, unknown>>) {
+  for (const metric of registry.getMetricsAsArray()) {
     for (const name of WRITERS) {
-      const write = metric[name]
+      const write: unknown = Reflect.get(metric, name)
       if (typeof write !== 'function') continue
-      metric[name] = (...args: unknown[]): unknown => {
+      Reflect.set(metric, name, (...args: unknown[]): unknown => {
         try {
-          return (write as (...given: unknown[]) => unknown).apply(metric, args)
+          return Reflect.apply(write, metric, args)
         } catch {
           return undefined
         }
-      }
+      })
     }
   }
 }
