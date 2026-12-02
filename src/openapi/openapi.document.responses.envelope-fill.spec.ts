@@ -110,7 +110,9 @@ describe('augmentDocument — the error envelope on content-less error responses
       '2XX': bare,
       other: bare,
       '40': bare,
-      '4000': bare
+      '4000': bare,
+      '1400': bare,
+      x404: bare
     })
 
     const filled = Object.entries(responses)
@@ -122,6 +124,8 @@ describe('augmentDocument — the error envelope on content-less error responses
     expect(responses['200']).toBe(bare)
     expect(responses['600']).toBe(bare)
     expect(responses['4000']).toBe(bare)
+    expect(responses['1400']).toBe(bare)
+    expect(responses['x404']).toBe(bare)
   })
 
   /**
