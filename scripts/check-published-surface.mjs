@@ -93,7 +93,7 @@ function shippedExports() {
     const entry = typeof target === 'object' ? target.import?.types : undefined
     if (entry === undefined) continue
     const file = join(ROOT, entry)
-    const program = ts.createProgram({ rootNames: [file], options: { skipLibCheck: true } })
+    const program = ts.createProgram({ rootNames: [file], options: { skipLibCheck: false } })
     const checker = program.getTypeChecker()
     const source = program.getSourceFile(file)
     const moduleSymbol = source && checker.getSymbolAtLocation(source)
