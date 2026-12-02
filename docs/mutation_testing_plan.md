@@ -15,7 +15,7 @@ original: a hole in the assertions, not in the execution.
 ## Scope
 
 - **Mutated surface:** `src/**/*.ts`, excluding spec files, `__tests__`
-  directories, barrel `index.ts` files, and `*.d.ts`. This mirrors the `mutate`
+  directories, and `*.d.ts`. This mirrors the `mutate`
   globs in `stryker.config.json`.
 - **Kill set:** the unit suites run through the dedicated Stryker Jest config
   (`jest.stryker.config.ts`). The end-to-end suite (`test/e2e`) is not part of
