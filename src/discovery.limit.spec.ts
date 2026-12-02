@@ -8,6 +8,7 @@
  */
 import type { Reflector } from '@nestjs/core'
 
+import { fakeOf } from './__tests__/nest-fakes'
 import { findMarkedProviders } from './discovery'
 import type { ProviderScanner } from './discovery'
 
@@ -23,7 +24,7 @@ function graph(size: number): ProviderScanner {
   }
 }
 
-const READER = { get: () => true } as unknown as Reflector
+const READER = fakeOf<Reflector>({ get: () => true })
 
 describe('the providers that carry one marker', () => {
   it('are taken up to 1000 and refused past it', () => {
@@ -34,7 +35,7 @@ describe('the providers that carry one marker', () => {
   })
 
   it('count only the marked ones, so many unmarked providers are not refused', () => {
-    const unmarked = { get: () => false } as unknown as Reflector
+    const unmarked = fakeOf<Reflector>({ get: () => false })
 
     expect(findMarkedProviders(graph(5000), unmarked, 'marker')).toHaveLength(0)
   })

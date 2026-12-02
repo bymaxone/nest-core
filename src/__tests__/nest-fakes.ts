@@ -31,3 +31,8 @@ export function fakeHttpArgumentsHost(
   }
   return host as ArgumentsHost
 }
+
+/** A test double for `T` built from the members the code under test reads. */
+export function fakeOf<T extends object>(members: Partial<T>): T {
+  return members as T
+}

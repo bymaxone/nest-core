@@ -21,6 +21,7 @@ import {
   BYMAX_IDEMPOTENCY_NOT_REPLAYABLE,
   BYMAX_IDEMPOTENCY_STORE_UNAVAILABLE
 } from './idempotency.codes'
+import { fakeOf } from '../__tests__/nest-fakes'
 import { IdempotencyInterceptor } from './idempotency.interceptor'
 import { InMemoryIdempotencyStore } from './idempotency.memory-store'
 import { resolveIdempotentOptions } from './idempotency.options'
@@ -50,7 +51,7 @@ type Response = ReturnType<typeof fakeResponse>
 /** An interceptor over a route declared with `declared`, and a context over `request`. */
 function build(declared: IdempotentOptions, store: object = new InMemoryIdempotencyStore()) {
   const resolved = resolveIdempotentOptions(declared)
-  const reflector = { get: () => resolved } as unknown as Reflector
+  const reflector = fakeOf<Reflector>({ get: () => resolved })
   const interceptor = new IdempotencyInterceptor(store as InMemoryIdempotencyStore, reflector)
   const response = fakeResponse()
   const context = (request: object, type = 'http'): ExecutionContext =>
