@@ -12,6 +12,8 @@ heading here.
 
 ## [Unreleased]
 
+## [1.7.2] - 2026-12-02
+
 ### Fixed
 
 - **The `./openapi` catalogue entries are copied into each served document.** `CORE_SCHEMAS` and `CORE_PARAMETERS` used to be placed by reference, so a host that mutated the served object changed what every later document build in the same process served, and the exported constants themselves. Each build now places its own deep copy; nothing a host does to one document reaches another build or the constants. The copy is of this package's catalogue only: an entry a contributor offers is still the contributor's own object.
@@ -2114,7 +2116,8 @@ have regressed from. They are kept because the reasoning is worth having.
 [1.6.18]: https://github.com/bymaxone/nest-core/compare/v1.6.17...v1.6.18
 [1.6.17]: https://github.com/bymaxone/nest-core/compare/v1.6.16...v1.6.17
 [1.6.16]: https://github.com/bymaxone/nest-core/compare/v1.6.15...v1.6.16
-[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.7.1...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.7.2...HEAD
+[1.7.2]: https://github.com/bymaxone/nest-core/compare/v1.7.1...v1.7.2
 [1.7.1]: https://github.com/bymaxone/nest-core/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/bymaxone/nest-core/compare/v1.6.26...v1.7.0
 [1.6.26]: https://github.com/bymaxone/nest-core/compare/v1.6.25...v1.6.26
