@@ -212,20 +212,47 @@ describe('the writes of the default metrics beside a changed Object.prototype', 
     expect(typeof gauge['set']).toBe('function')
   })
 
-  it('wrap each default metric in the writers its kind has and in no other', async () => {
+  it('contain the write of a default counter, gauge and histogram, each through the writers it has', async () => {
     const registry = await createMetricsRegistry(
       normalizeCoreOptions({ metrics: { enabled: true, collectDefaultMetrics: true } })
     )
-    const wrapped = (name: string): string[] =>
-      Object.keys(registry.getSingleMetric(name) ?? {})
-        .filter((key) => ['set', 'inc', 'observe'].includes(key))
-        .sort()
-
-    expect({
-      counter: wrapped('process_cpu_seconds_total'),
-      gauge: wrapped('process_start_time_seconds'),
-      histogram: wrapped('nodejs_gc_duration_seconds')
-    }).toStrictEqual({ counter: ['inc'], gauge: ['inc', 'set'], histogram: ['observe'] })
+    const threw = (write: () => void): boolean => {
+      try {
+        write()
+        return false
+      } catch {
+        return true
+      }
+    }
+    const counter = registry.getSingleMetric('process_cpu_seconds_total') as unknown as {
+      inc(labels: object): void
+    }
+    const gauge = registry.getSingleMetric('process_start_time_seconds') as unknown as {
+      inc(labels: object): void
+      set(labels: object, value: number): void
+    }
+    const histogram = registry.getSingleMetric('nodejs_gc_duration_seconds') as unknown as {
+      observe(labels: object, value: number): void
+    }
+    Object.defineProperty(Object.prototype, 'planted', {
+      value: 'x',
+      enumerable: true,
+      configurable: true,
+      writable: true
+    })
+    try {
+      expect({
+        counter: { inc: threw(() => counter.inc({})) },
+        gauge: { inc: threw(() => gauge.inc({})), set: threw(() => gauge.set({}, 1)) },
+        histogram: { observe: threw(() => histogram.observe({ kind: 'major' }, 0.01)) }
+      }).toStrictEqual({
+        counter: { inc: false },
+        gauge: { inc: false, set: false },
+        histogram: { observe: false }
+      })
+    } finally {
+      delete (Object.prototype as Record<string, unknown>)['planted']
+    }
   })
 
   it('keep writing on the same metric once the name is gone, the refused write not recorded', async () => {
