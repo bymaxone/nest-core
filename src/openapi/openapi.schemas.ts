@@ -82,7 +82,7 @@ export const CORE_SCHEMAS: OpenApiObjectMap = {
   },
   BymaxErrorDetails: {
     description:
-      'Structured error context. The array form carries one entry per validation violation; the object form carries the development-only internals dump.',
+      "Structured error context. The array form carries one entry per validation violation. The object form carries either a domain error's own structured details or, with exposeInternals on, the development-only internals dump.",
     oneOf: [
       { type: 'array', items: {} },
       { type: 'object', additionalProperties: true }
