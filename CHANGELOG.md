@@ -24,7 +24,7 @@ heading here.
 
 ### Known limits
 
-- The `./openapi` catalogue entries (`CORE_SCHEMAS` and `CORE_PARAMETERS`) are placed into the served document by reference, not copied, and are not frozen. The package returns no document and has no transform hook, so nothing in it writes to them, but a host that mutates the served object changes what later document builds in the same process serve. Handing each build its own copy is queued for a later patch.
+- The `./openapi` catalogue entries (`CORE_SCHEMAS` and `CORE_PARAMETERS`) are placed into the served document without a deep copy, and are not frozen. The package returns no document and has no transform hook, so nothing in it writes to them, but a host that mutates the served object changes what later document builds in the same process serve.
 
 ## [1.7.0] - 2026-12-01
 
