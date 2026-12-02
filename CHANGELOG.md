@@ -12,19 +12,25 @@ heading here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The `./openapi` catalogue entries are copied into each served document.** `CORE_SCHEMAS` and `CORE_PARAMETERS` used to be placed by reference, so a host that mutated the served object changed what every later document build in the same process served, and the exported constants themselves. Each build now places its own deep copy; nothing a host does to one document reaches another build or the constants. The copy is of this package's catalogue only: an entry a contributor offers is still the contributor's own object.
+
+## [1.7.1] - 2026-12-02
+
 ### Changed
 
 - **The OpenAPI document describes a 4xx or 5xx response that has no content with the error envelope.** A response keyed `400` to `599`, `4XX` or `5XX` that carries neither `content` nor a `$ref` now gets `application/json` content referencing `BymaxErrorEnvelope`, whether the scan or a contributor wrote it. Its description and every other member are kept. A response with content or a `$ref`, `default`, and the 2xx and 3xx responses are left as they were. Nothing changes while the error envelope filter is off or `openapi.includeCoreSchemas` is `false`, since the reference would not resolve.
 
 **Apply to a derived backend:** a client that generates code from the served document sees a typed error body on every status the document lists without one, where it saw an untyped response. A host that declared its own `BymaxErrorEnvelope` schema keeps it, and the filled references point at that one.
 
-### Fixed
-
-- **The `./openapi` catalogue entries are copied into each served document.** `CORE_SCHEMAS` and `CORE_PARAMETERS` used to be placed by reference, so a host that mutated the served object changed what every later document build in the same process served, and the exported constants themselves. Each build now places its own deep copy; nothing a host does to one document reaches another build or the constants. The copy is of this package's catalogue only: an entry a contributor offers is still the contributor's own object.
-
 ### Documentation
 
 - The `BymaxErrorDetails` schema in the served OpenAPI document no longer says the object form is only the development-only internals dump. It carries either a domain error's own structured details, which pass through below status 500, or, with `exposeInternals` on, the internals dump.
+
+### Known limits
+
+- The `./openapi` catalogue entries (`CORE_SCHEMAS` and `CORE_PARAMETERS`) are placed into the served document without a deep copy, and are not frozen. The package returns no document and has no transform hook, so nothing in it writes to them, but a host that mutates the served object changes what later document builds in the same process serve.
 
 ## [1.7.0] - 2026-12-01
 
@@ -2108,7 +2114,8 @@ have regressed from. They are kept because the reasoning is worth having.
 [1.6.18]: https://github.com/bymaxone/nest-core/compare/v1.6.17...v1.6.18
 [1.6.17]: https://github.com/bymaxone/nest-core/compare/v1.6.16...v1.6.17
 [1.6.16]: https://github.com/bymaxone/nest-core/compare/v1.6.15...v1.6.16
-[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.7.1...HEAD
+[1.7.1]: https://github.com/bymaxone/nest-core/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/bymaxone/nest-core/compare/v1.6.26...v1.7.0
 [1.6.26]: https://github.com/bymaxone/nest-core/compare/v1.6.25...v1.6.26
 [1.6.25]: https://github.com/bymaxone/nest-core/compare/v1.6.24...v1.6.25
