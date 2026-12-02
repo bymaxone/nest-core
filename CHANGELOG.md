@@ -12,6 +12,8 @@ heading here.
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-02
+
 ### Changed
 
 - **The OpenAPI document describes a 4xx or 5xx response that has no content with the error envelope.** A response keyed `400` to `599`, `4XX` or `5XX` that carries neither `content` nor a `$ref` now gets `application/json` content referencing `BymaxErrorEnvelope`, whether the scan or a contributor wrote it. Its description and every other member are kept. A response with content or a `$ref`, `default`, and the 2xx and 3xx responses are left as they were. Nothing changes while the error envelope filter is off or `openapi.includeCoreSchemas` is `false`, since the reference would not resolve.
@@ -2108,7 +2110,8 @@ have regressed from. They are kept because the reasoning is worth having.
 [1.6.18]: https://github.com/bymaxone/nest-core/compare/v1.6.17...v1.6.18
 [1.6.17]: https://github.com/bymaxone/nest-core/compare/v1.6.16...v1.6.17
 [1.6.16]: https://github.com/bymaxone/nest-core/compare/v1.6.15...v1.6.16
-[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.7.1...HEAD
+[1.7.1]: https://github.com/bymaxone/nest-core/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/bymaxone/nest-core/compare/v1.6.26...v1.7.0
 [1.6.26]: https://github.com/bymaxone/nest-core/compare/v1.6.25...v1.6.26
 [1.6.25]: https://github.com/bymaxone/nest-core/compare/v1.6.24...v1.6.25
