@@ -12,7 +12,7 @@
   "checkers": ["typescript"],
   "tsconfigFile": "tsconfig.json",
   "typescriptChecker": {
-    "prioritizePerformanceOverAccuracy": true
+    "prioritizePerformanceOverAccuracy": false
   },
   "disableTypeChecks_comment": "Instrumented code must still transform under ts-jest; the typescript checker rejects type-invalid mutants.",
   "disableTypeChecks": "src/**/*.ts",
