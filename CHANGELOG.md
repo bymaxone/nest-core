@@ -18,13 +18,13 @@ heading here.
 
 **Apply to a derived backend:** a client that generates code from the served document sees a typed error body on every status the document lists without one, where it saw an untyped response. A host that declared its own `BymaxErrorEnvelope` schema keeps it, and the filled references point at that one.
 
+### Fixed
+
+- **The `./openapi` catalogue entries are copied into each served document.** `CORE_SCHEMAS` and `CORE_PARAMETERS` used to be placed by reference, so a host that mutated the served object changed what every later document build in the same process served, and the exported constants themselves. Each build now places its own deep copy; nothing a host does to one document reaches another build or the constants. The copy is of this package's catalogue only: an entry a contributor offers is still the contributor's own object.
+
 ### Documentation
 
 - The `BymaxErrorDetails` schema in the served OpenAPI document no longer says the object form is only the development-only internals dump. It carries either a domain error's own structured details, which pass through below status 500, or, with `exposeInternals` on, the internals dump.
-
-### Known limits
-
-- The `./openapi` catalogue entries (`CORE_SCHEMAS` and `CORE_PARAMETERS`) are placed into the served document without a deep copy, and are not frozen. The package returns no document and has no transform hook, so nothing in it writes to them, but a host that mutates the served object changes what later document builds in the same process serve.
 
 ## [1.7.0] - 2026-12-01
 

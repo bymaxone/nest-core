@@ -137,7 +137,12 @@ function placeCatalogue(merged: Map<string, unknown>, includeCoreSchemas: boolea
     ['parameters', CORE_PARAMETERS]
   ] as const
   for (const [member, entries] of catalogue) {
-    merged.set(member, placeComponentEntries(merged.get(member), member, entries, keep))
+    // A copy per build: the entries go into a document the host receives, and
+    // a write there must not reach the constants or a later build.
+    merged.set(
+      member,
+      placeComponentEntries(merged.get(member), member, structuredClone(entries), keep)
+    )
   }
 }
 
