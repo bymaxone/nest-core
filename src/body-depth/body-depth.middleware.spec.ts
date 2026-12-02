@@ -48,8 +48,8 @@ describe('exceedsDepth', () => {
       expect(exceedsDepth(Buffer.alloc(8_000_000), 1)).toBe(false)
       expect(exceedsDepth({ file: new Uint8Array(1_000_000) }, 1)).toBe(false)
       expect(exceedsDepth([new Float64Array(10), Buffer.from('x')], 1)).toBe(false)
-      const expanded = values.mock.calls.filter(([arg]) =>
-        ArrayBuffer.isView(arg as unknown as ArrayBufferView)
+      const expanded = values.mock.calls.filter(
+        ([arg]) => ArrayBuffer.isView(arg as unknown as ArrayBufferView) // the mock argument is untyped; isView accepts any value at runtime
       )
       expect(expanded).toEqual([])
     } finally {

@@ -92,7 +92,7 @@ describe('metrics production guard', () => {
    * TypeError from reading a property of it.
    */
   it('reads a null token as unset: no token in the options, and the production guard applies', () => {
-    const asNull = null as unknown as string
+    const asNull = null as unknown as string // deliberately the wrong type: the case exercises the runtime refusal
     expect(resolve('development', { enabled: true, authToken: asNull }).metrics).not.toHaveProperty(
       'authToken'
     )

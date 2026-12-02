@@ -12,20 +12,13 @@
   "checkers": ["typescript"],
   "tsconfigFile": "tsconfig.json",
   "typescriptChecker": {
-    "prioritizePerformanceOverAccuracy": true
+    "prioritizePerformanceOverAccuracy": false
   },
   "disableTypeChecks_comment": "Instrumented code must still transform under ts-jest; the typescript checker rejects type-invalid mutants.",
   "disableTypeChecks": "src/**/*.ts",
   "ignoreStatic": false,
-  "mutate_comment": "Specs, test scaffolding, declaration files and re-export barrels hold no behaviour to mutate.",
-  "mutate": [
-    "src/**/*.ts",
-    "!src/**/*.spec.ts",
-    "!src/**/*.test.ts",
-    "!src/**/__tests__/**",
-    "!src/**/index.ts",
-    "!src/**/*.d.ts"
-  ],
+  "mutate_comment": "Specs and test scaffolding hold no behaviour to mutate.",
+  "mutate": ["src/**/*.ts", "!src/**/*.spec.ts", "!src/**/*.test.ts", "!src/**/__tests__/**"],
   "thresholds": {
     "high": 99,
     "low": 95,

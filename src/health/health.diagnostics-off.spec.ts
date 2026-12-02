@@ -7,6 +7,7 @@
  * the diagnostics keeps its behaviour.
  * Mocks: a hand-built `IHealthIndicator` whose `details` is a getter that throws.
  */
+import { fakeOf } from '../__tests__/nest-fakes'
 import { normalizeCoreOptions } from '../core.options'
 import type { IHealthIndicator } from './health.interfaces'
 import { HealthService } from './health.service'
@@ -14,7 +15,7 @@ import { HealthService } from './health.service'
 /** An up indicator whose `details` getter throws and counts its reads. */
 function throwingDetails(): { indicator: IHealthIndicator; reads: () => number } {
   let reads = 0
-  const indicator = {
+  const indicator = fakeOf<IHealthIndicator>({
     name: 'db',
     check: () =>
       Promise.resolve({
@@ -24,7 +25,7 @@ function throwingDetails(): { indicator: IHealthIndicator; reads: () => number }
           throw new Error('diagnostic unavailable')
         }
       })
-  } as unknown as IHealthIndicator
+  })
   return { indicator, reads: () => reads }
 }
 

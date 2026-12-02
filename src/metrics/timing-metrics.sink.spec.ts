@@ -11,6 +11,7 @@
  * Mocks: a real `prom-client` registry loaded lazily for the behavioral tests;
  * a hand-built failing `prom-client` module for the swallow-on-failure test.
  */
+import { fakeOf } from '../__tests__/nest-fakes'
 import type { ITimingSink, RequestTimingSample } from '../timing/timing.interfaces'
 import type { MetricsRegistry, PromClientModule } from './metrics.registry'
 import { TimingMetricsSink } from './timing-metrics.sink'
@@ -157,8 +158,8 @@ describe('TimingMetricsSink', () => {
       Histogram: class {
         observe = throwing.observe
       }
-    } as unknown as PromClientModule
-    const registry = { getSingleMetric: (): undefined => undefined } as unknown as MetricsRegistry
+    } as unknown as PromClientModule // a double carrying only the members the code under test reads
+    const registry = fakeOf<MetricsRegistry>({ getSingleMetric: (): undefined => undefined })
     const sink: ITimingSink = new TimingMetricsSink(registry, failingPromClient)
 
     expect(() => sink.record(sample())).not.toThrow()

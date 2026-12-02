@@ -38,7 +38,7 @@ function fakeApp(): INestApplication {
     use: () => undefined,
     enableCors: () => undefined,
     useBodyParser: () => undefined
-  } as unknown as INestApplication
+  } as unknown as INestApplication // a double carrying only the members the code under test reads
 }
 
 describe('a name planted while helmet loads', () => {

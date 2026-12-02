@@ -10,13 +10,12 @@
  * for the lifecycle case.
  */
 import { Controller, Get, Global, HttpException, Module } from '@nestjs/common'
-import type { ArgumentsHost } from '@nestjs/common'
-import type { HttpAdapterHost } from '@nestjs/core'
 import { Test } from '@nestjs/testing'
 import request from 'supertest'
 
 import { BymaxCoreModule } from '../core.module'
 import { BYMAX_UNEXPECTED_ERROR_SINK } from '../core.tokens'
+import { fakeHttpAdapterHost, fakeHttpArgumentsHost } from '../__tests__/nest-fakes'
 import { normalizeCoreOptions } from '../core.options'
 
 import type { ErrorEnvelope } from './error-envelope'
@@ -62,20 +61,14 @@ function harness(options?: { sink?: IUnexpectedErrorSink; windowMs?: number; hoo
       reply = body
     }
   }
-  const host = {
-    getType: (): string => 'http',
-    switchToHttp: () => ({
-      getRequest: (): unknown => ({ url: '/invoices/inv_1', method: 'GET', route }),
-      getResponse: (): unknown => ({})
-    })
-  } as unknown as ArgumentsHost
+  const host = fakeHttpArgumentsHost({ url: '/invoices/inv_1', method: 'GET', route })
   const Ctor = options?.hooked === true ? HookedFilter : BymaxExceptionFilter
   const filter = new Ctor(
     normalizeCoreOptions({
       envelope: { serverErrorWindowMs: options?.windowMs ?? WINDOW_MS }
     }),
     { getCorrelationId: () => 'corr-1' },
-    { httpAdapter } as unknown as HttpAdapterHost,
+    fakeHttpAdapterHost(httpAdapter),
     { getTraceContext: () => undefined },
     options?.sink
   )

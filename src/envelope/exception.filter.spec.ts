@@ -319,8 +319,8 @@ describe('BymaxExceptionFilter, HttpException mapping', () => {
   it('formats an HttpException whose response is null without throwing', () => {
     const { filter, host, captured } = buildHarness()
 
-    expect(() =>
-      filter.catch(new HttpException(null as unknown as string, 400), host)
+    expect(
+      () => filter.catch(new HttpException(null as unknown as string, 400), host) // deliberately the wrong type: the case exercises the runtime refusal
     ).not.toThrow()
 
     expect(captured.status).toBe(400)
@@ -338,7 +338,7 @@ describe('BymaxExceptionFilter, HttpException mapping', () => {
   it('formats an HttpException whose response is a primitive without throwing', () => {
     const { filter, host, captured } = buildHarness()
 
-    expect(() => filter.catch(new HttpException(42 as unknown as string, 400), host)).not.toThrow()
+    expect(() => filter.catch(new HttpException(42 as unknown as string, 400), host)).not.toThrow() // deliberately the wrong type: the case exercises the runtime refusal
 
     expect(captured.status).toBe(400)
     expect(captured.body?.code).toBe('BYMAX_BAD_REQUEST')

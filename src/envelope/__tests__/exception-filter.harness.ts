@@ -6,6 +6,7 @@
 import type { ArgumentsHost } from '@nestjs/common'
 import type { HttpAdapterHost } from '@nestjs/core'
 
+import { fakeHttpAdapterHost, fakeHttpArgumentsHost } from '../../__tests__/nest-fakes'
 import { normalizeCoreOptions } from '../../core.options'
 import type { ResolvedCoreOptions } from '../../core.options'
 
@@ -66,14 +67,8 @@ export function buildHarness(params?: {
       captured.status = status
     }
   }
-  const adapterHost = { httpAdapter } as unknown as HttpAdapterHost
-  const host = {
-    getType: (): string => params?.contextType ?? 'http',
-    switchToHttp: () => ({
-      getRequest: (): unknown => request,
-      getResponse: (): unknown => ({})
-    })
-  } as unknown as ArgumentsHost
+  const adapterHost = fakeHttpAdapterHost(httpAdapter)
+  const host = fakeHttpArgumentsHost(request, {}, params?.contextType)
   const FilterCtor = params?.filterCtor ?? BymaxExceptionFilter
   const correlation = params?.noCorrelation ? undefined : (params?.correlation ?? stubCorrelation())
   const filter = new FilterCtor(

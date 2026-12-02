@@ -82,7 +82,7 @@ export function loadUnderForeignPromise<T>(forged: unknown, load: () => T): T {
       return undefined as never
     }
   }
-  globalThis.Promise = Foreign as unknown as PromiseConstructor
+  globalThis.Promise = Foreign as unknown as PromiseConstructor // the forged constructor is installed on purpose and is not a full PromiseConstructor
   try {
     return load()
   } finally {

@@ -57,7 +57,7 @@ function contextFor(params: {
       getRequest: (): unknown => params.request ?? { method: 'GET', route: { path: '/probe' } },
       getResponse: (): unknown => params.response ?? { statusCode: 200 }
     })
-  } as unknown as ExecutionContext
+  } as unknown as ExecutionContext // a double carrying only the members the code under test reads
 }
 
 /** Build a `CallHandler` whose `handle()` returns the given observable factory. */
