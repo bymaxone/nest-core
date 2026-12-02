@@ -14,8 +14,7 @@
   "typescriptChecker": {
     "prioritizePerformanceOverAccuracy": false
   },
-  "disableTypeChecks_comment": "Instrumented code must still transform under ts-jest; the typescript checker rejects type-invalid mutants.",
-  "disableTypeChecks": "src/**/*.ts",
+  "disableTypeChecks": false,
   "ignoreStatic": false,
   "mutate_comment": "Specs and test scaffolding hold no behaviour to mutate.",
   "mutate": ["src/**/*.ts", "!src/**/*.spec.ts", "!src/**/*.test.ts", "!src/**/__tests__/**"],
