@@ -63,7 +63,8 @@ export class NonErrorThrownError extends Error {
       { cause: thrown }
     )
     this.name = 'NonErrorThrownError'
-    Object.defineProperty(this, BRAND, { __proto__: null, value: true } as PropertyDescriptor)
+    const descriptor = { __proto__: null, value: true }
+    Object.defineProperty(this, BRAND, descriptor)
   }
 }
 
