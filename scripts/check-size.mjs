@@ -391,17 +391,18 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // so the code under them is mutated. The growth is code the casts used to hide (hoisted operands, prototype-less descriptors
 // built in a const, one cors helper), 25 B and 55 B over a build of the previous head with the same modules in the bundle.
 // Comments are not in the bundle, and no module entered it. Root unchanged, under its budget.
-// 2026-12-04, `./http` 9248 B (measured 9238 B, plus 10 B of headroom; raw 37954 B), from 9083 B: `endConnectionsOnClose`, which
-// marks an answer given after the close began and closes the connections a finished answer leaves idle, so that a keep-alive
-// connection no longer outlives `server.close()`. The growth is that code, 165 B over a build of `main` with the same modules in the
-// bundle; the bundler drops its comments, and no module entered it. Root measured 29966 B, under its unchanged budget.
+// 2026-12-04, `./http` 9402 B (measured 9396 B, plus 6 B of headroom; raw 38618 B), from 9083 B: `endConnectionsOnClose`, which
+// tracks the answers each connection owes, marks the newest one and ends the connection once its last answer is written, so that a
+// keep-alive connection no longer outlives `server.close()` and no queued or still-streaming answer is dropped. The growth is that
+// code, 323 B over a build of `main` with the same modules in the bundle; the bundler drops its comments, and no module entered
+// it. Root unchanged, under its budget.
 const BUDGETS = [
   { name: '. (root)', path: 'dist/index.mjs', brotli: 29.49 * 1024 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
   { name: './health', path: 'dist/health/index.mjs', brotli: 0.5 * 1024 },
   { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11616 },
   { name: './metrics', path: 'dist/metrics/index.mjs', brotli: 0.5 * 1024 },
-  { name: './http', path: 'dist/http/index.mjs', brotli: 9248 },
+  { name: './http', path: 'dist/http/index.mjs', brotli: 9402 },
   { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7338 }
 ]
 

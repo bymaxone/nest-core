@@ -80,8 +80,8 @@ export interface HttpFloorsOptions {
    * common balancers idle out at 60 s, so the default is above that. Set it above your balancer's
    * own idle timeout (for example `620000` behind a Google Cloud HTTP(S) balancer, which holds
    * connections for 600 s). Node closes an idle connection about a second after this value. Once
-   * the server is closing, an answer ends its connection and the connections it leaves idle are
-   * closed, so a long value does not delay shutdown.
+   * the server is closing, each connection is ended once the last answer it owes has been written,
+   * so a long value does not delay shutdown.
    */
   readonly keepAliveTimeoutMs?: number
   /**
