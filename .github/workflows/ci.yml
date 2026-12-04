@@ -179,18 +179,19 @@ jobs:
   # repository created from now on inherit the gate without being configured.
   #
   # `always()` is what makes this a gate rather than decoration: without it the
-  # job is skipped the moment a dependency fails, and a skipped check reports
-  # neutral — the pull request would look unblocked precisely when it is broken.
-  # `cancelled` is named explicitly for the same reason; a cancelled job is not
-  # a passing one, and a queue timeout produces exactly that.
+  # job is skipped the moment a dependency fails, and a skipped job reports
+  # success to a required check, so the pull request would look unblocked
+  # precisely when it is broken.
+  # https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions
   #
-  # A skipped dependency is accepted on purpose: jobs here are conditional on the
-  # event, and failing on skip would break every push that legitimately runs a
-  # subset.
+  # For the same reason each unconditional job must have succeeded. `security`,
+  # conditional on the event and the repository visibility, may skip.
+  # `full-mutation` is held to what `ci` asked for: `success` when a full run is
+  # due and `skipped` otherwise.
   ci-pass:
     name: CI passed
     if: always()
-    needs: [ci, verify, security, secret-scan]
+    needs: [ci, verify, security, secret-scan, full-mutation]
     runs-on: ubuntu-latest
     # Once this is the required check, a hung runner holds every merge behind it
     # for GitHub's default of six hours. The job is one comparison, so a short
@@ -209,8 +210,16 @@ jobs:
             echo "$NEEDS" | jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"' | sort
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # Named for what the condition does: `skipped` is deliberately not a failure
-      # here, so "did not succeed" would describe a stricter gate than this is.
-      - name: Fail when any dependency failed or was cancelled
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
-        run: exit 1
+      - name: Fail unless every required job succeeded
+        env:
+          CI_RESULT: ${{ needs.ci.result }}
+          VERIFY_RESULT: ${{ needs.verify.result }}
+          SECURITY_RESULT: ${{ needs.security.result }}
+          SECRET_SCAN_RESULT: ${{ needs.secret-scan.result }}
+          FULL_MUTATION_RESULT: ${{ needs.full-mutation.result }}
+          FULL_MUTATION_EXPECTED: ${{ needs.ci.outputs.mutation-full-needed == 'true' && 'success' || 'skipped' }}
+        run: |
+          [[ "$CI_RESULT" == success && "$VERIFY_RESULT" == success ]] || exit 1
+          [[ "$SECRET_SCAN_RESULT" == success ]] || exit 1
+          [[ "$SECURITY_RESULT" == success || "$SECURITY_RESULT" == skipped ]] || exit 1
+          [[ "$FULL_MUTATION_RESULT" == "$FULL_MUTATION_EXPECTED" ]] || exit 1
