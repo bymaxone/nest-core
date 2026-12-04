@@ -77,7 +77,12 @@ async function headersOf(helmet: object): Promise<Record<string, string>> {
   let middleware: ((req: object, res: object, next: () => void) => void) | undefined
   const app = {
     getHttpAdapter: () => ({ getType: () => 'express' }),
-    getHttpServer: () => ({ listening: false }),
+    getHttpServer: () => ({
+      listening: false,
+      close: () => undefined,
+      closeIdleConnections: () => undefined,
+      prependListener: () => undefined
+    }),
     use: (handler: typeof middleware) => {
       middleware = middleware ?? handler
     },

@@ -50,7 +50,12 @@ function fakeApp(): { app: INestApplication; used: unknown[] } {
   const used: unknown[] = []
   const app = {
     getHttpAdapter: () => ({ getType: () => 'express' }),
-    getHttpServer: () => ({ listening: false }),
+    getHttpServer: () => ({
+      listening: false,
+      close: () => undefined,
+      closeIdleConnections: () => undefined,
+      prependListener: () => undefined
+    }),
     use: (middleware: unknown) => used.push(middleware),
     enableCors: () => undefined,
     useBodyParser: () => undefined
