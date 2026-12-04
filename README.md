@@ -1522,7 +1522,11 @@ void bootstrap()
 
 Measured on Node 24, an idle keep-alive socket is closed about one second after `keepAliveTimeout`,
 whatever `headersTimeout` is, so the two need no particular order, and closing the server with an
-idle keep-alive socket open does not wait for it, so a long value does not delay shutdown.
+idle keep-alive socket open does not wait for it. A request still in flight when the close begins
+would hand its connection back to keep-alive, so once the server stops listening the helper has
+that answer say `Connection: close` and closes the connections an answer leaves idle: a long value
+does not delay shutdown. A response already streaming, such as an event stream, keeps its
+connection until it ends.
 
 ### What the floors do not set
 

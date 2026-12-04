@@ -28,6 +28,8 @@ import {
   resolveRequestDeadline
 } from './http-floors.deadline'
 import type { HttpFloorsRequestDeadline } from './http-floors.deadline'
+import { endConnectionsOnClose } from './http-floors.shutdown'
+import type { ClosingServer } from './http-floors.shutdown'
 import { loadHelmet } from './http.loader'
 import type { HelmetFactory } from './http.loader'
 
@@ -77,8 +79,9 @@ export interface HttpFloorsOptions {
    * it does leaves the balancer reusing a socket that is gone, which it reports as a 502; the
    * common balancers idle out at 60 s, so the default is above that. Set it above your balancer's
    * own idle timeout (for example `620000` behind a Google Cloud HTTP(S) balancer, which holds
-   * connections for 600 s). Node closes an idle connection about a second after this value, and
-   * closing the server drops idle connections at once, so a long value does not delay shutdown.
+   * connections for 600 s). Node closes an idle connection about a second after this value. Once
+   * the server is closing, an answer ends its connection and the connections it leaves idle are
+   * closed, so a long value does not delay shutdown.
    */
   readonly keepAliveTimeoutMs?: number
   /**
@@ -126,8 +129,7 @@ const SIZE_STRING = /^(\d+(?:\.\d+)?)\s*(b|kb|mb|gb)$/i
 const DEFAULT_CONNECTIONS_CHECKING_INTERVAL_MS = 1_000
 
 /** The parts of the Node HTTP server this helper reads or sets. */
-interface FloorsServer {
-  listening: boolean
+interface FloorsServer extends ClosingServer {
   headersTimeout: number
   requestTimeout: number
   keepAliveTimeout: number
@@ -528,4 +530,5 @@ export async function applyHttpFloors(
   // helper must run before `listen`. Its typings do not declare it; the end-to-end suite fails if
   // a Node release stops honouring it.
   server.connectionsCheckingInterval = floors.checkingIntervalMs
+  endConnectionsOnClose(server)
 }

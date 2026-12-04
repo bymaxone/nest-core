@@ -68,7 +68,12 @@ async function thrown(run: () => unknown): Promise<(Error & { count?: number }) 
 function fakeApp(): INestApplication {
   return {
     getHttpAdapter: () => ({ getType: () => 'express' }),
-    getHttpServer: () => ({ listening: false }),
+    getHttpServer: () => ({
+      listening: false,
+      close: () => undefined,
+      closeIdleConnections: () => undefined,
+      prependListener: () => undefined
+    }),
     use: () => undefined,
     enableCors: () => undefined,
     useBodyParser: () => undefined

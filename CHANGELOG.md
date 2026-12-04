@@ -12,6 +12,12 @@ heading here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`applyHttpFloors` no longer lets a keep-alive connection hold the process open after the server is asked to close.** `server.close()` drops only the connections idle at that moment. A request in flight at that moment returned its connection to keep-alive, and nothing closed it until `keepAliveTimeout` (65 s by default), or for as long as a client kept sending on it. A stop grace shorter than that killed the process before the `onApplicationShutdown` hooks ran. Once the server stops listening, an answer whose headers are not yet sent now says `Connection: close`, and the connections a finished answer leaves idle are closed on the next turn. A response already streaming, such as an event stream, is not cut: its connection ends when the response does. While the server is listening nothing changes.
+
+**Apply to a derived backend:** nothing to change. A host that calls `applyHttpFloors` exits when its in-flight requests finish, where it used to wait out `keepAliveTimeout`.
+
 ## [1.7.2] - 2026-12-02
 
 ### Fixed
