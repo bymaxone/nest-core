@@ -12,6 +12,8 @@ heading here.
 
 ## [Unreleased]
 
+## [1.7.3] - 2026-12-04
+
 ### Fixed
 
 - **`applyHttpFloors` no longer lets a keep-alive connection hold the process open after the server is asked to close.** `server.close()` drops only the connections idle at that moment. A request in flight at that moment returned its connection to keep-alive, and nothing closed it until `keepAliveTimeout`, or for as long as a client kept sending on it. A stop grace shorter than that killed the process before the `onApplicationShutdown` hooks ran. Once the server stops listening, each connection is now ended after the last answer it owes has been written, and that answer says `Connection: close` when its headers are not yet sent. Answers queued behind one another on a connection are all delivered, and a response already streaming, such as an event stream or a large body, is not cut: its connection ends when the response does. While the server is listening nothing changes.
@@ -2122,7 +2124,8 @@ have regressed from. They are kept because the reasoning is worth having.
 [1.6.18]: https://github.com/bymaxone/nest-core/compare/v1.6.17...v1.6.18
 [1.6.17]: https://github.com/bymaxone/nest-core/compare/v1.6.16...v1.6.17
 [1.6.16]: https://github.com/bymaxone/nest-core/compare/v1.6.15...v1.6.16
-[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.7.2...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.7.3...HEAD
+[1.7.3]: https://github.com/bymaxone/nest-core/compare/v1.7.2...v1.7.3
 [1.7.2]: https://github.com/bymaxone/nest-core/compare/v1.7.1...v1.7.2
 [1.7.1]: https://github.com/bymaxone/nest-core/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/bymaxone/nest-core/compare/v1.6.26...v1.7.0
