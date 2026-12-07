@@ -15,6 +15,7 @@ import request from 'supertest'
 
 import { BymaxCoreModule } from '../core.module'
 import type { BymaxCoreModuleOptions } from '../core.options'
+import { normalizeCoreOptions } from '../core.options'
 import {
   BYMAX_CORRELATION_PROVIDER,
   BYMAX_HEALTH_INDICATORS,
@@ -156,4 +157,11 @@ it('refuses a marked request-scoped provider', async () => {
   const refused = boot([BymaxCoreModule.forRoot({ health: { autoDiscover: true } })], [Marked])
 
   await expect(refused).rejects.toMatchObject({ provider: 'Marked', scope: 'request' })
+})
+
+/** A module built by hand has no container to ask, so the checks have nothing to refuse. */
+it('checks nothing without a ModuleRef', () => {
+  const module = new BymaxCoreModule(normalizeCoreOptions({ health: { enabled: true } }))
+
+  expect(() => module.onModuleInit()).not.toThrow()
 })
