@@ -44,6 +44,8 @@ updates:
           - minor
           - patch
     ignore:
+      # The `@nestjs/core` peer floor under an alias: it moves with `peerDependencies`, by hand.
+      - dependency-name: nestjs-core-floor
       # A major of a peer listed below changes the supported consumer range, so it
       # is a migration: held for the whole 1.x line and taken in 2.0.
       - dependency-name: '@nestjs/*'

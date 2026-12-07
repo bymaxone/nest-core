@@ -41,6 +41,7 @@ import {
 import { buildDefaultProviders, buildTraceContextProvider } from './defaults.providers'
 import type { ICorrelationIdProvider } from './envelope/correlation.interfaces'
 import { BymaxExceptionFilter } from './envelope/exception.filter'
+import { assertStaticFilterBindings, buildFilterBindingsProvider } from './envelope/filter.scope'
 import type { IUnexpectedErrorSink } from './envelope/unexpected-error.sink'
 import { BymaxHandlerTimeoutInterceptor } from './handler-timeout/handler-timeout.interceptor'
 import { createHealthController } from './health/health.controller'
@@ -111,6 +112,7 @@ function buildSyncProviders(resolved: ResolvedCoreOptions): Provider[] {
   const providers: Provider[] = []
   if (resolved.envelope.enabled) {
     providers.push({ provide: APP_FILTER, useClass: BymaxExceptionFilter })
+    providers.push(buildFilterBindingsProvider())
   }
   if (resolved.timing.enabled) {
     providers.push(BymaxTimingMiddleware)
@@ -270,9 +272,15 @@ export class BymaxCoreModule extends BymaxCoreModuleBase implements NestModule, 
     super()
   }
 
-  /** Refuses a request-scoped health service, which only a static provider can still detect. */
+  /** Refuses request-scoped bindings, which only a static provider can still detect. */
   onModuleInit(): void {
-    if (this.resolved.health.enabled && this.moduleRef !== undefined) {
+    if (this.moduleRef === undefined) {
+      return
+    }
+    if (this.resolved.envelope.enabled) {
+      assertStaticFilterBindings(this.moduleRef)
+    }
+    if (this.resolved.health.enabled) {
       assertStaticHealthService(this.moduleRef)
     }
   }
@@ -442,6 +450,7 @@ export class BymaxCoreModule extends BymaxCoreModuleBase implements NestModule, 
       // when shutdown begins and does nothing without a deadline.
       BymaxShutdownDeadline,
       HealthService,
+      buildFilterBindingsProvider(),
       buildMetricsRegistryProvider(),
       buildMetricsTimingSinkProvider(),
       buildHealthStatusRecorderProvider(),

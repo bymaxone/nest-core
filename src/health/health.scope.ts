@@ -9,16 +9,8 @@ import type { ModuleRef } from '@nestjs/core'
 
 import { bootError } from '../boot-error'
 import { BYMAX_HEALTH_INDICATORS, BYMAX_HEALTH_TRANSITION_SINK } from '../core.tokens'
+import { isRequestScoped } from '../request-scope'
 import { HealthService } from './health.service'
-
-/** Whether the provider bound to `token` is request-scoped; `false` when nothing binds it. */
-function isRequestScoped(moduleRef: ModuleRef, token: symbol): boolean {
-  try {
-    return moduleRef.introspect(token).scope === Scope.REQUEST
-  } catch {
-    return false
-  }
-}
 
 /**
  * Fail the boot when `HealthService` is request-scoped.

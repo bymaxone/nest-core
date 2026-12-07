@@ -16,6 +16,8 @@ allowBuilds:
   # watch mode would fail to subscribe — jest loads this only from
   # `_subscribe()`, and no workflow here runs watch mode.
   '@parcel/watcher': false
+  # The peer floor installed as `nestjs-core-floor`. Its script prints a funding notice.
+  '@nestjs/core': false
   # Analytics ping pulled in transitively by @nestjs/swagger. Denied: a build
   # script that phones home has no place in this repository's install.
   '@scarf/scarf': false

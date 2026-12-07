@@ -12,6 +12,12 @@ heading here.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking within 1.x: a request-scoped binding of `BYMAX_CORRELATION_PROVIDER` or `BYMAX_UNEXPECTED_ERROR_SINK` now fails the boot while the envelope is enabled.** This includes a binding that depends on a request-scoped provider. Where Nest itself did not refuse it, such a host booted and served its successful responses, but the exception filter was never built: with `forRoot` every error answered a `500` HTML page, and with `forRootAsync` errors answered Nest's default body instead of the envelope.
+
+**Apply to a derived backend:** bind a singleton to both tokens. For a per-request value, read it inside the method from the request's own context, such as `AsyncLocalStorage`.
+
 ### Fixed
 
 - **A marked provider that is not a singleton now fails the boot by class and scope.** Discovery read the instance of a request-scoped or transient provider, or of one depending on a request-scoped provider, and got an object whose constructor had never run: a health indicator could read as down and readiness answered `503`, or the boot failed saying the class did not implement its contract. This applies to `@BymaxHealthIndicator()`, `@BymaxMetricsContributor()` and `@BymaxOpenApiContributor()`; the last is refused by `applyBymaxOpenApi`.

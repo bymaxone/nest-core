@@ -449,6 +449,11 @@ registry as a guarded placeholder when metrics are off), so a consumer `BYMAX_TI
 override is honored on `forRoot` but shadowed on `forRootAsync`. Follow the pattern in
 [Integration with `@bymax-one/nest-logger`](#-integration-with-bymax-onenest-logger).
 
+The exception filter injects `BYMAX_CORRELATION_PROVIDER` and `BYMAX_UNEXPECTED_ERROR_SINK` and is
+built once. A request-scoped binding of either, or one that depends on a request-scoped provider,
+fails the boot while the envelope is enabled; for a per-request value, bind a singleton that reads it
+from the request's own context, such as `AsyncLocalStorage`.
+
 | Token                          | Provides                                      | When you do not provide one                                                                                       |
 | ------------------------------ | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `BYMAX_CORE_OPTIONS`           | The resolved `BymaxCoreModuleOptions`         | always set by the module                                                                                          |
@@ -971,8 +976,8 @@ A boot error about something you declared has a message that is this package's o
 | ---------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------- |
 | `contributor`          | an OpenAPI or metrics contributor that failed or does not fit the contract             | its class name                                |
 | `provider`             | a marked provider that is not a singleton, or an indicator without the contract        | its class name or token                       |
-| `scope`                | a marked provider that is not a singleton, or a request-scoped health service          | the scope, such as `transient`                |
-| `providers`            | a request-scoped health service                                                        | the tokens whose binding is request-scoped    |
+| `scope`                | a non-singleton marked provider, or a request-scoped filter or health binding          | the scope, such as `transient`                |
+| `providers`            | a request-scoped filter or health binding                                              | the tokens whose binding is request-scoped    |
 | `handlerKey`           | two route handlers that answer to one key                                              | the key, `<ControllerClassName>.<methodName>` |
 | `handlerKeys`          | a fragment that addresses handlers the application does not have                       | the keys it addressed                         |
 | `knownHandlers`        | the same error                                                                         | the keys the application has                  |
