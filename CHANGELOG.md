@@ -14,7 +14,7 @@ heading here.
 
 ### Fixed
 
-- **A marked provider that is not a singleton now fails the boot by class and scope.** Discovery read the instance of a request-scoped or transient provider, or of one depending on a request-scoped provider, and got an object whose constructor had never run: a health indicator read as down and readiness answered `503`, or the boot failed saying the class did not implement its contract. This applies to `@BymaxHealthIndicator()`, `@BymaxMetricsContributor()` and `@BymaxOpenApiContributor()`; the last is refused by `applyBymaxOpenApi`.
+- **A marked provider that is not a singleton now fails the boot by class and scope.** Discovery read the instance of a request-scoped or transient provider, or of one depending on a request-scoped provider, and got an object whose constructor had never run: a health indicator could read as down and readiness answered `503`, or the boot failed saying the class did not implement its contract. This applies to `@BymaxHealthIndicator()`, `@BymaxMetricsContributor()` and `@BymaxOpenApiContributor()`; the last is refused by `applyBymaxOpenApi`.
 - **A request-scoped binding of `BYMAX_HEALTH_INDICATORS` or `BYMAX_HEALTH_TRANSITION_SINK` now fails the boot while health is enabled.** It made the health service request-scoped, so every probe rebuilt it and the readiness cache never applied.
 - **`@HandlerSignal()` is `undefined` outside an HTTP route.** In a GraphQL root resolver it threw a `TypeError`.
 

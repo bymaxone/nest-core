@@ -913,10 +913,6 @@ Registering every indicator by hand stops scaling once the libraries an
 application imports have their own health to report. Mark a provider instead,
 and turn discovery on:
 
-A marked provider is a singleton with no request-scoped dependency. A request-scoped or transient
-one, or one that depends on a request-scoped provider, has no instance to call, so the boot is refused
-with the class and the scope on the error.
-
 ```typescript
 // in a library, or anywhere in your application
 import { Injectable } from '@nestjs/common'
@@ -934,6 +930,10 @@ export class RedisHealthIndicator implements IHealthIndicator {
   }
 }
 ```
+
+A marked provider is a singleton with no request-scoped dependency. A request-scoped or transient
+one, or one that depends on a request-scoped provider, has no instance to call, so the boot is refused
+with the class and the scope on the error.
 
 ```typescript
 BymaxCoreModule.forRoot({ health: { autoDiscover: true } })
@@ -1063,10 +1063,6 @@ Injecting the token works for your own code, but it makes a library depend on
 this package's DI tokens — and therefore on the module. A library declares its
 metrics instead:
 
-A marked provider is a singleton with no request-scoped dependency. A request-scoped or transient
-one, or one that depends on a request-scoped provider, has no instance to call, so the boot is refused
-with the class and the scope on the error.
-
 ```typescript
 // in a library
 import { Injectable } from '@nestjs/common'
@@ -1082,6 +1078,10 @@ export class QueueMetrics implements IMetricsContributor {
   }
 }
 ```
+
+A marked provider is a singleton with no request-scoped dependency. A request-scoped or transient
+one, or one that depends on a request-scoped provider, has no instance to call, so the boot is refused
+with the class and the scope on the error.
 
 Enable metrics and the contributor runs — there is no second flag:
 
@@ -1327,10 +1327,6 @@ keyed by path fails because a library mounted through `RouterModule.register` do
 final paths. So a library marks a provider and returns fragments keyed by **handler identity**,
 which survives every prefix, version and mount point:
 
-A marked provider is a singleton with no request-scoped dependency. A request-scoped or transient
-one, or one that depends on a request-scoped provider, has no instance to call, so `applyBymaxOpenApi` is refused
-with the class and the scope on the error.
-
 ```ts
 import { Injectable } from '@nestjs/common'
 import {
@@ -1372,6 +1368,10 @@ export class AuthOpenApi implements IOpenApiContributor {
   }
 }
 ```
+
+A marked provider is a singleton with no request-scoped dependency. A request-scoped or transient
+one, or one that depends on a request-scoped provider, has no instance to call, so `applyBymaxOpenApi` throws
+with the class and the scope on the error.
 
 Nothing is wired by the application: enabling the document runs the scan, and a library that is
 never imported contributes nothing.
