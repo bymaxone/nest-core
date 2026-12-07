@@ -35,6 +35,9 @@ function shaped(shape: Shape, target: Type): Provider[] {
     'consumed transient': Scope.TRANSIENT
   }[shape]
   Injectable({ scope })(target)
+  if (shape === 'singleton') {
+    return [PerRequest, target]
+  }
   if (shape === 'inherited') {
     Inject(PerRequest)(target, undefined, 0)
     return [PerRequest, target]
