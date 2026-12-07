@@ -824,7 +824,10 @@ export class RedisHealthIndicator implements IHealthIndicator {
 ```
 
 Register it under the shared `BYMAX_HEALTH_INDICATORS` token from your own
-module, the same override pattern used throughout this README:
+module, the same override pattern used throughout this README. What you bind there, and to
+`BYMAX_HEALTH_TRANSITION_SINK`, is a singleton or a transient provider: a request-scoped one, or one
+that depends on a request-scoped provider, would make the health service itself request-scoped, so
+the boot is refused while health is enabled.
 
 ```typescript
 import { Global, Module } from '@nestjs/common'
@@ -910,6 +913,10 @@ Registering every indicator by hand stops scaling once the libraries an
 application imports have their own health to report. Mark a provider instead,
 and turn discovery on:
 
+A marked provider is a singleton with no request-scoped dependency. A request-scoped or transient
+one, or one that depends on a request-scoped provider, has no instance to call, so the boot is refused
+with the class and the scope on the error.
+
 ```typescript
 // in a library, or anywhere in your application
 import { Injectable } from '@nestjs/common'
@@ -963,7 +970,9 @@ A boot error about something you declared has a message that is this package's o
 | Property               | On the error about                                                                     | Holds                                         |
 | ---------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------- |
 | `contributor`          | an OpenAPI or metrics contributor that failed or does not fit the contract             | its class name                                |
-| `provider`             | a provider marked as a health indicator that does not implement it                     | its class name or token                       |
+| `provider`             | a marked provider that is not a singleton, or an indicator without the contract        | its class name or token                       |
+| `scope`                | a marked provider that is not a singleton, or a request-scoped health service          | the scope, such as `transient`                |
+| `providers`            | a request-scoped health service                                                        | the tokens whose binding is request-scoped    |
 | `handlerKey`           | two route handlers that answer to one key                                              | the key, `<ControllerClassName>.<methodName>` |
 | `handlerKeys`          | a fragment that addresses handlers the application does not have                       | the keys it addressed                         |
 | `knownHandlers`        | the same error                                                                         | the keys the application has                  |
@@ -1053,6 +1062,10 @@ deadline protects the endpoint, not the dependency.
 Injecting the token works for your own code, but it makes a library depend on
 this package's DI tokens — and therefore on the module. A library declares its
 metrics instead:
+
+A marked provider is a singleton with no request-scoped dependency. A request-scoped or transient
+one, or one that depends on a request-scoped provider, has no instance to call, so the boot is refused
+with the class and the scope on the error.
 
 ```typescript
 // in a library
@@ -1313,6 +1326,10 @@ A library that ships controllers cannot document them itself: decorating them wi
 keyed by path fails because a library mounted through `RouterModule.register` does not know its
 final paths. So a library marks a provider and returns fragments keyed by **handler identity**,
 which survives every prefix, version and mount point:
+
+A marked provider is a singleton with no request-scoped dependency. A request-scoped or transient
+one, or one that depends on a request-scoped provider, has no instance to call, so `applyBymaxOpenApi` is refused
+with the class and the scope on the error.
 
 ```ts
 import { Injectable } from '@nestjs/common'
@@ -2023,7 +2040,7 @@ in the sections above.
   `metrics.authToken`; guards, sessions and roles are yours.
 - **It keeps no request data.** Timing samples go to the sink you register.
 - **It does not cover GraphQL or RPC execution contexts.** The error envelope and request timing
-  pass those through untouched.
+  pass those through untouched, and `@HandlerSignal()` is `undefined` there.
 - **It does not cover Fastify** for the body-depth guard, `applyHttpFloors`, or the fixed messages
   of refusals raised before routing. Request timing and the envelope's path handling are
   asserted end to end on both Express and Fastify.
