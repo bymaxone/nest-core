@@ -449,21 +449,22 @@ registry as a guarded placeholder when metrics are off), so a consumer `BYMAX_TI
 override is honored on `forRoot` but shadowed on `forRootAsync`. Follow the pattern in
 [Integration with `@bymax-one/nest-logger`](#-integration-with-bymax-onenest-logger).
 
-The exception filter injects `BYMAX_CORRELATION_PROVIDER` and `BYMAX_UNEXPECTED_ERROR_SINK` and is
-built once. A request-scoped binding of either, or one that depends on a request-scoped provider,
-fails the boot while the envelope is enabled; for a per-request value, bind a singleton that reads it
-from the request's own context, such as `AsyncLocalStorage`.
+The exception filter is built once, and takes `BYMAX_CORRELATION_PROVIDER`,
+`BYMAX_UNEXPECTED_ERROR_SINK` and, on `forRoot` with telemetry disabled, `BYMAX_TRACE_CONTEXT` from
+your application. A request-scoped binding of one of them, or one that depends on a request-scoped
+provider, fails the boot while the envelope is enabled; for a per-request value, bind a singleton
+that reads it from the request's own context, such as `AsyncLocalStorage`.
 
-| Token                          | Provides                                      | When you do not provide one                                                                                       |
-| ------------------------------ | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `BYMAX_CORE_OPTIONS`           | The resolved `BymaxCoreModuleOptions`         | always set by the module                                                                                          |
-| `BYMAX_CORRELATION_PROVIDER`   | `ICorrelationIdProvider`                      | internal no-op (omits `correlationId`)                                                                            |
-| `BYMAX_TIMING_SINK`            | `ITimingSink`                                 | internal no-op, or the metrics bridge when timing and metrics are both enabled                                    |
-| `BYMAX_HEALTH_INDICATORS`      | `IHealthIndicator[]`                          | treated as an empty indicator set                                                                                 |
-| `BYMAX_HEALTH_TRANSITION_SINK` | `IHealthTransitionSink`                       | no sink; readiness transitions go to Nest's logger instead (binding one stands that line down)                    |
-| `BYMAX_UNEXPECTED_ERROR_SINK`  | `IUnexpectedErrorSink`                        | no sink; the cause of a `500 BYMAX_INTERNAL_ERROR` is not recorded anywhere                                       |
-| `BYMAX_METRICS_REGISTRY`       | the `prom-client` `Registry`                  | bound when metrics are enabled; on `forRootAsync` always registered, guarded-placeholder when off                 |
-| `BYMAX_TRACE_CONTEXT`          | `ITraceContextProvider` (`getTraceContext()`) | bound on every path: the OpenTelemetry reader when telemetry is enabled, a no-op that resolves no trace otherwise |
+| Token                          | Provides                                      | When you do not provide one                                                                       |
+| ------------------------------ | --------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `BYMAX_CORE_OPTIONS`           | The resolved `BymaxCoreModuleOptions`         | always set by the module                                                                          |
+| `BYMAX_CORRELATION_PROVIDER`   | `ICorrelationIdProvider`                      | internal no-op (omits `correlationId`)                                                            |
+| `BYMAX_TIMING_SINK`            | `ITimingSink`                                 | internal no-op, or the metrics bridge when timing and metrics are both enabled                    |
+| `BYMAX_HEALTH_INDICATORS`      | `IHealthIndicator[]`                          | treated as an empty indicator set                                                                 |
+| `BYMAX_HEALTH_TRANSITION_SINK` | `IHealthTransitionSink`                       | no sink; readiness transitions go to Nest's logger instead (binding one stands that line down)    |
+| `BYMAX_UNEXPECTED_ERROR_SINK`  | `IUnexpectedErrorSink`                        | no sink; the cause of a `500 BYMAX_INTERNAL_ERROR` is not recorded anywhere                       |
+| `BYMAX_METRICS_REGISTRY`       | the `prom-client` `Registry`                  | bound when metrics are enabled; on `forRootAsync` always registered, guarded-placeholder when off |
+| `BYMAX_TRACE_CONTEXT`          | `ITraceContextProvider` (`getTraceContext()`) | the module's reader with telemetry on; otherwise a no-op, replaceable only with `forRoot`         |
 
 ## 🚨 Error Envelope
 

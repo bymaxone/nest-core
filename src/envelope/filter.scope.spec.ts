@@ -2,8 +2,8 @@
  * Integration tests for application bindings the exception filter injects, on the peer floor.
  *
  * Layer: integration.
- * Goal: a request-scoped correlation provider or error sink fails the boot on both registration
- * paths. Later Nest releases refuse such a global filter themselves, so the applications here run on
+ * Goal: a request-scoped binding the filter takes from the application fails the boot: a correlation
+ * provider or error sink on both registration paths, a trace context where `forRoot` binds none. Later Nest releases refuse such a global filter themselves, so the applications here run on
  * the oldest `@nestjs/core` the package accepts, where only this package refuses it.
  * Mocks: `@nestjs/core` is replaced by the floor release. Real Nest applications otherwise.
  */
@@ -19,6 +19,7 @@ import { normalizeCoreOptions } from '../core.options'
 import {
   BYMAX_CORRELATION_PROVIDER,
   BYMAX_HEALTH_INDICATORS,
+  BYMAX_TRACE_CONTEXT,
   BYMAX_UNEXPECTED_ERROR_SINK
 } from '../core.tokens'
 import { BymaxHealthIndicator } from '../health/health.marker'
@@ -35,6 +36,9 @@ function bound(token: symbol, shape: Shape): DynamicModule {
   class Bound {
     getCorrelationId(): string {
       return 'abc'
+    }
+    getTraceContext(): { traceId: string } {
+      return { traceId: 'trace-1' }
     }
     record(): void {}
   }
@@ -88,7 +92,7 @@ const REGISTRATIONS = [
 const REFUSAL =
   '[BymaxCoreModule] the exception filter cannot be built once, because a binding it injects ' +
   'is request-scoped or depends on a request-scoped provider. Bind a singleton to ' +
-  'BYMAX_CORRELATION_PROVIDER and BYMAX_UNEXPECTED_ERROR_SINK.'
+  'BYMAX_CORRELATION_PROVIDER, BYMAX_UNEXPECTED_ERROR_SINK and BYMAX_TRACE_CONTEXT.'
 
 /** The floor release accepts what later ones refuse; without this the rows below prove nothing. */
 it('runs on a Nest that boots a global filter depending on a request-scoped provider', async () => {
@@ -146,6 +150,41 @@ describe.each(REGISTRATIONS)('bindings the exception filter injects, $path', ({ 
 
     await expect(refused).rejects.toMatchObject({ providers: [String(BYMAX_HEALTH_INDICATORS)] })
   })
+})
+
+/** With telemetry off, `forRoot` binds no trace context, so the application's reaches the filter. */
+describe('an application trace context on forRoot with telemetry off', () => {
+  /** The same rule as the other two bindings. */
+  it.each(['request', 'inherited', 'aliased'] as const)('refuses one that is %s', async (shape) => {
+    const refused = boot([BymaxCoreModule.forRoot({}), bound(BYMAX_TRACE_CONTEXT, shape)])
+
+    const providers = [String(BYMAX_TRACE_CONTEXT)]
+    await expect(refused).rejects.toMatchObject({ message: REFUSAL, providers, scope: 'request' })
+  })
+
+  /** A singleton binding is the one the filter reads. */
+  it('serves a singleton one', async () => {
+    const core = BymaxCoreModule.forRoot({ telemetry: { exposeTraceId: true } })
+    const running = await boot([core, bound(BYMAX_TRACE_CONTEXT, 'singleton')])
+
+    const response = await request(running.getHttpServer()).get('/nowhere')
+
+    expect(response.status).toBe(404)
+    expect(response.body).toMatchObject({ code: 'BYMAX_NOT_FOUND', traceId: 'trace-1' })
+  })
+})
+
+/** `forRootAsync` always binds its own trace context, which the filter reads over any other. */
+it('ignores a request-scoped application trace context on forRootAsync', async () => {
+  const options = { telemetry: { exposeTraceId: true } }
+  const core = BymaxCoreModule.forRootAsync({ useFactory: () => options })
+  const running = await boot([core, bound(BYMAX_TRACE_CONTEXT, 'request')])
+
+  const response = await request(running.getHttpServer()).get('/nowhere')
+
+  expect(response.status).toBe(404)
+  expect(response.body).toMatchObject({ code: 'BYMAX_NOT_FOUND' })
+  expect(response.body).not.toHaveProperty('traceId')
 })
 
 /** The discovery refusal reads the floor release's instance wrappers. */
