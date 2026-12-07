@@ -14,7 +14,7 @@ heading here.
 
 ### Changed
 
-- **Breaking within 1.x: a request-scoped binding of `BYMAX_CORRELATION_PROVIDER`, `BYMAX_UNEXPECTED_ERROR_SINK` or `BYMAX_TRACE_CONTEXT` now fails the boot while the envelope is enabled.** This includes a binding that depends on a request-scoped provider. `BYMAX_TRACE_CONTEXT` is read from the application only on `forRoot` with telemetry disabled. Where Nest itself did not refuse it, such a host booted and served its successful responses, but the exception filter was never built: with `forRoot` every error answered a `500` HTML page, and with `forRootAsync` errors answered Nest's default body instead of the envelope.
+- **Breaking within 1.x: a request-scoped binding of `BYMAX_CORRELATION_PROVIDER`, `BYMAX_UNEXPECTED_ERROR_SINK` or `BYMAX_TRACE_CONTEXT` now fails the boot while the envelope is enabled.** This includes a binding that depends on a request-scoped provider. `BYMAX_TRACE_CONTEXT` is read from the application only on `forRoot` with telemetry disabled. Where Nest itself did not refuse it, such a host booted and served its successful responses, but the exception filter was never built: with `forRoot` every error answered the platform's own `500`, and with `forRootAsync` errors answered Nest's default body instead of the envelope.
 
 **Apply to a derived backend:** bind a singleton to these tokens. For a per-request value, read it inside the method from the request's own context, such as `AsyncLocalStorage`.
 
