@@ -15,6 +15,7 @@
  * nothing would ever be discovered.
  * @layer Utility
  */
+import { Scope } from '@nestjs/common'
 import type { Reflector } from '@nestjs/core'
 
 import { bootError } from './boot-error'
@@ -33,6 +34,12 @@ export interface ProviderNode {
   readonly instance?: unknown
   /** The provider token, used to name a provider that has no class. */
   readonly name?: unknown
+  /** The scope the provider declares. */
+  readonly scope?: Scope
+  /** Whether each consumer gets its own instance. */
+  readonly isTransient?: boolean
+  /** `false` for a request-scoped provider and for whatever depends on one. */
+  isDependencyTreeStatic?(): boolean
 }
 
 /** The part of `DiscoveryService` a scan needs. */
@@ -86,6 +93,35 @@ function classNameOf(metatype: { readonly name: string }): string {
   }
 }
 
+/** Why the container holds no instance of `wrapper` to hand over, or `undefined` for a singleton. */
+function scopeOf(wrapper: ProviderNode): string | undefined {
+  if (wrapper.isTransient === true) {
+    return 'transient'
+  }
+  if (wrapper.isDependencyTreeStatic?.() !== false) {
+    return undefined
+  }
+  return wrapper.scope === Scope.REQUEST ? 'request' : 'request, inherited from a dependency'
+}
+
+/**
+ * The entry for a marked provider.
+ *
+ * @throws Error When it is not a singleton, naming its class and its scope.
+ */
+function markedEntry(wrapper: ProviderNode, metatype: { readonly name: string }): MarkedProvider {
+  const label = labelFor(classNameOf(metatype), wrapper.name)
+  const scope = scopeOf(wrapper)
+  if (scope !== undefined) {
+    throw bootError(
+      '[BymaxCoreModule] a marked provider is not a singleton, so no instance of it exists to ' +
+        'call. Make it a singleton, with no request-scoped dependency.',
+      { provider: label, scope }
+    )
+  }
+  return { instance: wrapper.instance, label }
+}
+
 /** The most providers that may carry one marker: a registry that large is a defect to refuse, not to serve. */
 const MAX_MARKED = 1000
 
@@ -101,6 +137,7 @@ const MAX_MARKED = 1000
  * @param reflector - Nest's metadata reader.
  * @param metadataKey - The marker key to match.
  * @returns Every marked provider, unvalidated.
+ * @throws Error When a marked provider is not a singleton.
  */
 export function findMarkedProviders(
   discovery: ProviderScanner,
@@ -122,10 +159,7 @@ export function findMarkedProviders(
         {}
       )
     }
-    marked.push({
-      instance: wrapper.instance,
-      label: labelFor(classNameOf(metatype), wrapper.name)
-    })
+    marked.push(markedEntry(wrapper, metatype))
   }
   return marked
 }

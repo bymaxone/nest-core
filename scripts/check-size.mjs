@@ -396,11 +396,17 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // keep-alive connection no longer outlives `server.close()` and no queued or still-streaming answer is dropped. The growth is that
 // code, 323 B over a build of `main` with the same modules in the bundle; the bundler drops its comments, and no module entered
 // it. Root unchanged, under its budget.
+// 2026-12-07, root 29.68 KiB (measured 30365 B) from 29.49, and `./openapi` 11.52 KiB (measured 11767 B): the refusal of a
+// marked provider that is not a singleton (`discovery.ts`, in both bundles) and, in root only, of a request-scoped health service
+// (`health.scope.ts`, the one module added) and the HTTP check in `HandlerSignal`. Code only, 399 B and 161 B over a build of `main`.
+// 2026-12-07, root 29.8 KiB (measured 30510 B) from 29.68: the refusal of a request-scoped binding the exception filter
+// injects (`envelope/filter.scope.ts`, and `request-scope.ts` shared with the health check, the two modules added).
+// Code only, 145 B over the build without it.
 const BUDGETS = [
-  { name: '. (root)', path: 'dist/index.mjs', brotli: 29.49 * 1024 },
+  { name: '. (root)', path: 'dist/index.mjs', brotli: 29.8 * 1024 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
   { name: './health', path: 'dist/health/index.mjs', brotli: 0.5 * 1024 },
-  { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11616 },
+  { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11.52 * 1024 },
   { name: './metrics', path: 'dist/metrics/index.mjs', brotli: 0.5 * 1024 },
   { name: './http', path: 'dist/http/index.mjs', brotli: 9402 },
   { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7338 }

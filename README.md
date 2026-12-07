@@ -449,16 +449,22 @@ registry as a guarded placeholder when metrics are off), so a consumer `BYMAX_TI
 override is honored on `forRoot` but shadowed on `forRootAsync`. Follow the pattern in
 [Integration with `@bymax-one/nest-logger`](#-integration-with-bymax-onenest-logger).
 
-| Token                          | Provides                                      | When you do not provide one                                                                                       |
-| ------------------------------ | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `BYMAX_CORE_OPTIONS`           | The resolved `BymaxCoreModuleOptions`         | always set by the module                                                                                          |
-| `BYMAX_CORRELATION_PROVIDER`   | `ICorrelationIdProvider`                      | internal no-op (omits `correlationId`)                                                                            |
-| `BYMAX_TIMING_SINK`            | `ITimingSink`                                 | internal no-op, or the metrics bridge when timing and metrics are both enabled                                    |
-| `BYMAX_HEALTH_INDICATORS`      | `IHealthIndicator[]`                          | treated as an empty indicator set                                                                                 |
-| `BYMAX_HEALTH_TRANSITION_SINK` | `IHealthTransitionSink`                       | no sink; readiness transitions go to Nest's logger instead (binding one stands that line down)                    |
-| `BYMAX_UNEXPECTED_ERROR_SINK`  | `IUnexpectedErrorSink`                        | no sink; the cause of a `500 BYMAX_INTERNAL_ERROR` is not recorded anywhere                                       |
-| `BYMAX_METRICS_REGISTRY`       | the `prom-client` `Registry`                  | bound when metrics are enabled; on `forRootAsync` always registered, guarded-placeholder when off                 |
-| `BYMAX_TRACE_CONTEXT`          | `ITraceContextProvider` (`getTraceContext()`) | bound on every path: the OpenTelemetry reader when telemetry is enabled, a no-op that resolves no trace otherwise |
+The exception filter is built once, and takes `BYMAX_CORRELATION_PROVIDER`,
+`BYMAX_UNEXPECTED_ERROR_SINK` and, on `forRoot` with telemetry disabled, `BYMAX_TRACE_CONTEXT` from
+your application. A request-scoped binding of one of them, or one that depends on a request-scoped
+provider, fails the boot while the envelope is enabled; for a per-request value, bind a singleton
+that reads it from the request's own context, such as `AsyncLocalStorage`.
+
+| Token                          | Provides                                      | When you do not provide one                                                                       |
+| ------------------------------ | --------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `BYMAX_CORE_OPTIONS`           | The resolved `BymaxCoreModuleOptions`         | always set by the module                                                                          |
+| `BYMAX_CORRELATION_PROVIDER`   | `ICorrelationIdProvider`                      | internal no-op (omits `correlationId`)                                                            |
+| `BYMAX_TIMING_SINK`            | `ITimingSink`                                 | internal no-op, or the metrics bridge when timing and metrics are both enabled                    |
+| `BYMAX_HEALTH_INDICATORS`      | `IHealthIndicator[]`                          | treated as an empty indicator set                                                                 |
+| `BYMAX_HEALTH_TRANSITION_SINK` | `IHealthTransitionSink`                       | no sink; readiness transitions go to Nest's logger instead (binding one stands that line down)    |
+| `BYMAX_UNEXPECTED_ERROR_SINK`  | `IUnexpectedErrorSink`                        | no sink; the cause of a `500 BYMAX_INTERNAL_ERROR` is not recorded anywhere                       |
+| `BYMAX_METRICS_REGISTRY`       | the `prom-client` `Registry`                  | bound when metrics are enabled; on `forRootAsync` always registered, guarded-placeholder when off |
+| `BYMAX_TRACE_CONTEXT`          | `ITraceContextProvider` (`getTraceContext()`) | the module's reader with telemetry on; otherwise a no-op, replaceable only with `forRoot`         |
 
 ## 🚨 Error Envelope
 
@@ -824,7 +830,10 @@ export class RedisHealthIndicator implements IHealthIndicator {
 ```
 
 Register it under the shared `BYMAX_HEALTH_INDICATORS` token from your own
-module, the same override pattern used throughout this README:
+module, the same override pattern used throughout this README. What you bind there, and to
+`BYMAX_HEALTH_TRANSITION_SINK`, is a singleton or a transient provider: a request-scoped one, or one
+that depends on a request-scoped provider, would make the health service itself request-scoped, so
+the boot is refused while health is enabled.
 
 ```typescript
 import { Global, Module } from '@nestjs/common'
@@ -928,6 +937,10 @@ export class RedisHealthIndicator implements IHealthIndicator {
 }
 ```
 
+A marked provider is a singleton with no request-scoped dependency. A request-scoped or transient
+one, or one that depends on a request-scoped provider, has no instance to call, so the boot is refused
+with the class and the scope on the error.
+
 ```typescript
 BymaxCoreModule.forRoot({ health: { autoDiscover: true } })
 ```
@@ -963,7 +976,9 @@ A boot error about something you declared has a message that is this package's o
 | Property               | On the error about                                                                     | Holds                                         |
 | ---------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------- |
 | `contributor`          | an OpenAPI or metrics contributor that failed or does not fit the contract             | its class name                                |
-| `provider`             | a provider marked as a health indicator that does not implement it                     | its class name or token                       |
+| `provider`             | a marked provider that is not a singleton, or an indicator without the contract        | its class name or token                       |
+| `scope`                | a non-singleton marked provider, or a request-scoped filter or health binding          | the scope, such as `transient`                |
+| `providers`            | a request-scoped filter or health binding                                              | the tokens whose binding is request-scoped    |
 | `handlerKey`           | two route handlers that answer to one key                                              | the key, `<ControllerClassName>.<methodName>` |
 | `handlerKeys`          | a fragment that addresses handlers the application does not have                       | the keys it addressed                         |
 | `knownHandlers`        | the same error                                                                         | the keys the application has                  |
@@ -1069,6 +1084,10 @@ export class QueueMetrics implements IMetricsContributor {
   }
 }
 ```
+
+A marked provider is a singleton with no request-scoped dependency. A request-scoped or transient
+one, or one that depends on a request-scoped provider, has no instance to call, so the boot is refused
+with the class and the scope on the error.
 
 Enable metrics and the contributor runs — there is no second flag:
 
@@ -1355,6 +1374,10 @@ export class AuthOpenApi implements IOpenApiContributor {
   }
 }
 ```
+
+A marked provider is a singleton with no request-scoped dependency. A request-scoped or transient
+one, or one that depends on a request-scoped provider, has no instance to call, so `applyBymaxOpenApi` throws
+with the class and the scope on the error.
 
 Nothing is wired by the application: enabling the document runs the scan, and a library that is
 never imported contributes nothing.
@@ -2023,7 +2046,7 @@ in the sections above.
   `metrics.authToken`; guards, sessions and roles are yours.
 - **It keeps no request data.** Timing samples go to the sink you register.
 - **It does not cover GraphQL or RPC execution contexts.** The error envelope and request timing
-  pass those through untouched.
+  pass those through untouched, and `@HandlerSignal()` is `undefined` there.
 - **It does not cover Fastify** for the body-depth guard, `applyHttpFloors`, or the fixed messages
   of refusals raised before routing. Request timing and the envelope's path handling are
   asserted end to end on both Express and Fastify.

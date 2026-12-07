@@ -14,10 +14,17 @@ import type {
   ExceptionFilter,
   MiddlewareConsumer,
   NestModule,
+  OnModuleInit,
   Provider,
   Type
 } from '@nestjs/common'
-import { APP_FILTER, APP_INTERCEPTOR, DiscoveryModule, HttpAdapterHost } from '@nestjs/core'
+import {
+  APP_FILTER,
+  APP_INTERCEPTOR,
+  DiscoveryModule,
+  HttpAdapterHost,
+  ModuleRef
+} from '@nestjs/core'
 
 import { BymaxBodyDepthMiddleware } from './body-depth/body-depth.middleware'
 import { DEFAULT_HEALTH_PATH, DEFAULT_METRICS_PATH, normalizeCoreOptions } from './core.options'
@@ -34,9 +41,11 @@ import {
 import { buildDefaultProviders, buildTraceContextProvider } from './defaults.providers'
 import type { ICorrelationIdProvider } from './envelope/correlation.interfaces'
 import { BymaxExceptionFilter } from './envelope/exception.filter'
+import { assertStaticFilterBindings, buildFilterBindingsProvider } from './envelope/filter.scope'
 import type { IUnexpectedErrorSink } from './envelope/unexpected-error.sink'
 import { BymaxHandlerTimeoutInterceptor } from './handler-timeout/handler-timeout.interceptor'
 import { createHealthController } from './health/health.controller'
+import { assertStaticHealthService } from './health/health.scope'
 import { HealthService } from './health/health.service'
 import { MetricsContributionRunner } from './metrics/metrics.contribution'
 import { createMetricsController } from './metrics/metrics.controller'
@@ -103,6 +112,7 @@ function buildSyncProviders(resolved: ResolvedCoreOptions): Provider[] {
   const providers: Provider[] = []
   if (resolved.envelope.enabled) {
     providers.push({ provide: APP_FILTER, useClass: BymaxExceptionFilter })
+    providers.push(buildFilterBindingsProvider())
   }
   if (resolved.timing.enabled) {
     providers.push(BymaxTimingMiddleware)
@@ -244,7 +254,7 @@ export function augmentModule(
  * `BymaxCoreModule`, the application foundation module for NestJS 11.
  */
 @Module({})
-export class BymaxCoreModule extends BymaxCoreModuleBase implements NestModule {
+export class BymaxCoreModule extends BymaxCoreModuleBase implements NestModule, OnModuleInit {
   /**
    * @param options - The resolved snapshot, read to decide whether the timing
    *   middleware is applied at all.
@@ -256,9 +266,23 @@ export class BymaxCoreModule extends BymaxCoreModuleBase implements NestModule {
     // DI resolves to `undefined` in the published build. `@Optional()` because
     // a module compiled without an application — as a unit test does — has no
     // adapter to resolve, and the bridge treats its absence as "not Fastify".
-    @Optional() @Inject(HttpAdapterHost) private readonly adapterHost?: HttpAdapterHost
+    @Optional() @Inject(HttpAdapterHost) private readonly adapterHost?: HttpAdapterHost,
+    @Optional() @Inject(ModuleRef) private readonly moduleRef?: ModuleRef
   ) {
     super()
+  }
+
+  /** Refuses request-scoped bindings, which only a static provider can still detect. */
+  onModuleInit(): void {
+    if (this.moduleRef === undefined) {
+      return
+    }
+    if (this.resolved.envelope.enabled) {
+      assertStaticFilterBindings(this.moduleRef)
+    }
+    if (this.resolved.health.enabled) {
+      assertStaticHealthService(this.moduleRef)
+    }
   }
 
   /**
@@ -426,6 +450,7 @@ export class BymaxCoreModule extends BymaxCoreModuleBase implements NestModule {
       // when shutdown begins and does nothing without a deadline.
       BymaxShutdownDeadline,
       HealthService,
+      buildFilterBindingsProvider(),
       buildMetricsRegistryProvider(),
       buildMetricsTimingSinkProvider(),
       buildHealthStatusRecorderProvider(),

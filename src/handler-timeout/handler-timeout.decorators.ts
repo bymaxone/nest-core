@@ -49,10 +49,15 @@ export function NoHandlerTimeout(): CustomDecorator {
 /**
  * The signal of the request's handler, aborted when the handler timeout expires and when the client
  * goes away, so a handler can stop work done for nobody by passing it to a driver or an `await`.
- * `undefined` when neither the handler timeout nor a request deadline applies to the route.
+ * `undefined` when neither the handler timeout nor a request deadline applies to the route, and
+ * outside an HTTP route.
  */
 export const HandlerSignal = createParamDecorator(
   (_data: unknown, context: ExecutionContext): AbortSignal | undefined => {
+    // Elsewhere the first argument is no request, and a GraphQL root resolver's is `undefined`.
+    if (context.getType() !== 'http') {
+      return undefined
+    }
     return handlerSignalOf(context.switchToHttp().getRequest<object>())
   }
 )
