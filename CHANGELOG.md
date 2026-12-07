@@ -12,6 +12,8 @@ heading here.
 
 ## [Unreleased]
 
+## [1.7.4] - 2026-12-07
+
 ### Changed
 
 - **Breaking within 1.x: a request-scoped binding of `BYMAX_CORRELATION_PROVIDER`, `BYMAX_UNEXPECTED_ERROR_SINK` or `BYMAX_TRACE_CONTEXT` now fails the boot while the envelope is enabled.** This includes a binding that depends on a request-scoped provider. `BYMAX_TRACE_CONTEXT` is read from the application only on `forRoot` with telemetry disabled. Where Nest itself did not refuse it, such a host booted and served its successful responses, but the exception filter was never built: with `forRoot` every error answered the platform's own `500`, and with `forRootAsync` errors answered Nest's default body instead of the envelope.
@@ -2138,7 +2140,8 @@ have regressed from. They are kept because the reasoning is worth having.
 [1.6.18]: https://github.com/bymaxone/nest-core/compare/v1.6.17...v1.6.18
 [1.6.17]: https://github.com/bymaxone/nest-core/compare/v1.6.16...v1.6.17
 [1.6.16]: https://github.com/bymaxone/nest-core/compare/v1.6.15...v1.6.16
-[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.7.3...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.7.4...HEAD
+[1.7.4]: https://github.com/bymaxone/nest-core/compare/v1.7.3...v1.7.4
 [1.7.3]: https://github.com/bymaxone/nest-core/compare/v1.7.2...v1.7.3
 [1.7.2]: https://github.com/bymaxone/nest-core/compare/v1.7.1...v1.7.2
 [1.7.1]: https://github.com/bymaxone/nest-core/compare/v1.7.0...v1.7.1
