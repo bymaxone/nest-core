@@ -256,8 +256,8 @@ describe('check-file-length', () => {
       expect(run(root, '--base', 'HEAD').status).toBe(0)
     })
 
-    it('accepts any baseline when the base revision has none yet', () => {
-      // The pull request that introduces the baseline has nothing to compare with.
+    /** A repository whose base commit has no baseline file, with `files` and `baseline` added after it. */
+    function sinceBare(files: Record<string, number>, baseline: unknown): string {
       const root = mkdtempSync(join(tmpdir(), 'file-length-spec-'))
       roots.push(root)
       spawnSync('git', ['init', '-q'], { cwd: root, env: ENV })
@@ -265,10 +265,29 @@ describe('check-file-length', () => {
       spawnSync('git', ['add', '-A'], { cwd: root, env: ENV })
       commitBase(root)
       mkdirSync(join(root, 'scripts'))
-      setBaseline(root, { files: { 'src/old.ts': 900 } })
+      setBaseline(root, baseline)
       mkdirSync(join(root, 'src'))
-      writeFileSync(join(root, 'src', 'old.ts'), lines(900))
+      for (const [path, count] of Object.entries(files)) {
+        writeFileSync(join(root, path), lines(count))
+      }
       spawnSync('git', ['add', '-A'], { cwd: root, env: ENV })
+      return root
+    }
+
+    it('fails every listed entry when the base revision has no baseline file', () => {
+      // An absent baseline reads as an empty one, so a change cannot list the offender it brings.
+      const root = sinceBare({ 'src/old.ts': 900 }, { files: { 'src/old.ts': 900 } })
+
+      const result = run(root, '--base', 'HEAD')
+
+      expect(result.status).toBe(1)
+      expect(result.output).toContain(
+        'src/old.ts is on the baseline but the base revision does not have it'
+      )
+    })
+
+    it('passes an empty baseline when the base revision has no baseline file', () => {
+      const root = sinceBare({ 'src/a.ts': 3 }, { files: {} })
 
       expect(run(root, '--base', 'HEAD').status).toBe(0)
     })
