@@ -23,6 +23,7 @@ import {
   BYMAX_UNEXPECTED_ERROR_SINK
 } from '../core.tokens'
 import { BymaxHealthIndicator } from '../health/health.marker'
+import { buildFilterBindingsProvider } from './filter.scope'
 
 jest.mock('@nestjs/core', () => jest.requireActual<object>('nestjs-core-floor'))
 
@@ -203,4 +204,11 @@ it('checks nothing without a ModuleRef', () => {
   const module = new BymaxCoreModule(normalizeCoreOptions({ health: { enabled: true } }))
 
   expect(() => module.onModuleInit()).not.toThrow()
+})
+
+/** An empty or shared registry key would let any other provider answer for the stand-in. */
+it('registers the stand-in under its own registry key', () => {
+  expect(buildFilterBindingsProvider()).toMatchObject({
+    provide: Symbol.for('@bymax-one/nest-core:filter-bindings')
+  })
 })

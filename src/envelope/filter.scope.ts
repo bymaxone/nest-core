@@ -25,7 +25,7 @@ const HOST_TOKENS = [BYMAX_CORRELATION_PROVIDER, BYMAX_UNEXPECTED_ERROR_SINK, BY
 export function buildFilterBindingsProvider(): Provider {
   return {
     provide: BYMAX_FILTER_BINDINGS,
-    useFactory: () => true,
+    useFactory: () => undefined,
     inject: HOST_TOKENS.map((token) => ({ token, optional: true }))
   }
 }
