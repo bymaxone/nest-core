@@ -105,7 +105,13 @@ async function boot(core: DynamicModule, host: DynamicModule): Promise<INestAppl
   return app
 }
 
-const REFUSAL = /is not a singleton/
+const REFUSAL =
+  '[BymaxCoreModule] a marked provider is not a singleton, so no instance of it exists to call. ' +
+  'Make it a singleton, with no request-scoped dependency.'
+const SCOPED_SERVICE =
+  '[BymaxCoreModule] HealthService is request-scoped, because a binding it injects is ' +
+  'request-scoped or depends on a request-scoped provider. Bind a singleton to ' +
+  'BYMAX_HEALTH_INDICATORS and BYMAX_HEALTH_TRANSITION_SINK.'
 
 const PATHS = [
   {
@@ -149,8 +155,7 @@ describe.each(PATHS)('$path', ({ provider, run }) => {
   ] as const)('refuses a marked %s provider by name and scope', async (shape, scope) => {
     const refused = run(shape)
 
-    await expect(refused).rejects.toThrow(REFUSAL)
-    await expect(refused).rejects.toMatchObject({ provider, scope })
+    await expect(refused).rejects.toMatchObject({ message: REFUSAL, provider, scope })
   })
 })
 
@@ -187,14 +192,14 @@ describe.each(REGISTRATIONS)('explicit bindings the health service injects, $pat
 
   /** A request-scoped binding makes the health service itself request-scoped. */
   it.each([
-    ['indicator', 'request', BYMAX_HEALTH_INDICATORS],
-    ['indicator', 'inherited', BYMAX_HEALTH_INDICATORS],
-    ['transition sink', 'request', BYMAX_HEALTH_TRANSITION_SINK]
-  ] as const)('refuses a binding of an %s that is %s', async (_what, shape, token) => {
+    ['an indicator', 'request', BYMAX_HEALTH_INDICATORS],
+    ['an indicator', 'inherited', BYMAX_HEALTH_INDICATORS],
+    ['a transition sink', 'request', BYMAX_HEALTH_TRANSITION_SINK]
+  ] as const)('refuses a binding of %s that is %s', async (_what, shape, token) => {
     const refused = boot(core(), bound(token, shape))
 
-    await expect(refused).rejects.toThrow(/HealthService is request-scoped/)
-    await expect(refused).rejects.toMatchObject({ providers: [String(token)], scope: 'request' })
+    const error = { message: SCOPED_SERVICE, providers: [String(token)], scope: 'request' }
+    await expect(refused).rejects.toMatchObject(error)
   })
 })
 
