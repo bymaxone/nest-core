@@ -12,6 +12,13 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const ROOT = resolve(__dirname, '..')
+/**
+ * The environment without `GIT_*`: a hook exports `GIT_DIR`, and `ls-files` would then read another
+ * repository's index. Passed to the child: deleting from Jest's `process.env` does not reach it.
+ */
+const ENV = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))
+)
 /** What reaches a `Promise` static, or a public `then`, `catch` or `finally` that a host can replace. */
 const REACH = new RegExp(
   [
@@ -43,7 +50,7 @@ function code(source: string): string {
 
 /** Tracked non-spec TypeScript under `src`. */
 function sources(): string[] {
-  return execFileSync('git', ['ls-files', 'src'], { cwd: ROOT, encoding: 'utf8' })
+  return execFileSync('git', ['ls-files', 'src'], { cwd: ROOT, env: ENV, encoding: 'utf8' })
     .split('\n')
     .filter(
       (file) =>
@@ -67,9 +74,11 @@ function reached(file: string, source: string): string[] {
 
 describe('Promise statics in src', () => {
   it('are reached nowhere outside the listed sites', () => {
-    const found = sources().flatMap((file) =>
-      reached(file, readFileSync(resolve(ROOT, file), 'utf8'))
-    )
+    const files = sources()
+    // An empty list would satisfy the expectation below without a file being read.
+    expect(files).not.toEqual([])
+
+    const found = files.flatMap((file) => reached(file, readFileSync(resolve(ROOT, file), 'utf8')))
 
     expect(found).toEqual([])
   })

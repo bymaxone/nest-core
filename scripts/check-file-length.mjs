@@ -17,7 +17,7 @@
  * With `--base <ref>` the baseline is also compared with the one at that revision, because the
  * baseline in a change is the change's own file and could otherwise admit the offender it adds: an
  * entry the base did not have, or one above the base's length, fails. A base revision without a
- * baseline file imposes nothing, which is the change that introduces it.
+ * baseline file is read as an empty one, so every listed entry fails against it.
  *
  * Plain Node with no dependencies: copy this file and `file-length-baseline.json` as they are.
  *
@@ -84,7 +84,7 @@ function parseBaseline(text, path) {
   return table
 }
 
-/** The baseline table at a git revision, or `null` when that revision has no baseline file. */
+/** The baseline table at a git revision, empty when that revision has no baseline file. */
 function baselineAt(root, ref, path) {
   try {
     execFileSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], {
@@ -98,7 +98,7 @@ function baselineAt(root, ref, path) {
   try {
     execFileSync('git', ['cat-file', '-e', spec], { cwd: root, stdio: 'ignore' })
   } catch {
-    return null
+    return new Map()
   }
   return parseBaseline(execFileSync('git', ['show', spec], { cwd: root, encoding: 'utf8' }), spec)
 }

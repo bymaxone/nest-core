@@ -15,6 +15,9 @@ import { basename, dirname, join, resolve } from 'node:path'
 // Long enough for a slow runner to start a fixture; only the rows that hang wait for it.
 const LIMIT_MS = 5000
 process.env.CONST_TABLES_TIMEOUT_MS = String(LIMIT_MS)
+// A git hook exports GIT_DIR and others, and a fixture's git command would then write to that
+// repository. Every child of this file inherits this environment.
+for (const name of Object.keys(process.env)) if (name.startsWith('GIT_')) delete process.env[name]
 
 const target = process.env.CONST_TABLES_SCRIPT
   ? pathToFileURL(resolve(process.env.CONST_TABLES_SCRIPT)).href
