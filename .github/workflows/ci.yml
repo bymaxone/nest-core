@@ -26,14 +26,17 @@ jobs:
   ci:
     uses: bymaxone/.github/.github/workflows/node-lib-ci.yml@v1
     with:
+      node-version: '26'
       run-format-check: true
       run-build: false # build + integrity + size verified in the `verify` job below
       unit-command: pnpm test:cov:all
       # Typecheck and the unit command again with each of these at the lowest version its peer range
       # declares: the lockfile resolves higher, so nothing else runs that version.
-      peer-floor: '@opentelemetry/api helmet prom-client'
+      peer-floor: '@nestjs/common @nestjs/core @nestjs/swagger @opentelemetry/api helmet @prometheus-io/client'
       run-mutation: true
       mutation-inventory: enforce
+      # The unit suite imports ES modules, which Jest loads only with this flag.
+      mutation-inventory-node-options: --experimental-vm-modules
       mutation-dispatch: true
       mutation-source-globs: '^(src/)'
       # The per-push run is incremental and finishes in minutes.
@@ -67,6 +70,8 @@ jobs:
           # The length check compares a pull request's baseline with its base branch's.
           fetch-depth: 0
       - uses: bymaxone/.github/.github/actions/setup-node-pnpm@v1
+        with:
+          node-version: '26'
       - name: Mutation directives parse and carry their reason
         run: pnpm check:mutants
       - name: The secret scanner runs the release its pin names
@@ -104,8 +109,8 @@ jobs:
       - name: Build all subpaths
         run: pnpm build
       - name: Verify build output integrity
-        # Confirms every declared subpath produced both ESM and CJS bundles plus
-        # type declarations. A missing artifact here indicates a tsup
+        # Confirms every declared subpath produced its ESM bundle and its type
+        # declarations. A missing artifact here indicates a tsup
         # misconfiguration that would ship a broken package to npm.
         #
         # The list is derived from the `exports` map rather than written out
@@ -117,7 +122,7 @@ jobs:
             const entries = Object.entries(require('./package.json').exports)
               .filter(([subpath]) => subpath !== './package.json');
             const missing = entries.flatMap(([subpath, entry]) =>
-              [entry.import.types, entry.import.default, entry.require.types, entry.require.default]
+              [entry.types, entry.default]
                 .filter((file) => !existsSync(file))
                 .map((file) => subpath + ' -> ' + file)
             );
@@ -125,17 +130,17 @@ jobs:
               console.error('Missing build output:\n  ' + missing.join('\n  '));
               process.exit(1);
             }
-            console.log(entries.length + ' subpaths produced ESM + CJS + .d.ts + .d.cts');
+            console.log(entries.length + ' subpaths produced ESM + .d.ts');
           "
       - name: Verify published type resolution
         # A source-level typecheck compiles `src`, so it cannot catch a broken
         # `exports` map: a consumer resolving through the packed tarball may
-        # still land on declarations for the wrong module format. `attw` packs
+        # still land on no declarations, or on ones that do not match the module. `attw` packs
         # the tarball and resolves every entry point as each mode would.
         run: pnpm check:exports
       - name: Consumer load
         # attw proves the declarations resolve; it never runs the JavaScript.
-        # This loads every subpath from the packed tarball in ESM and CommonJS.
+        # This loads every subpath from the packed tarball with `import` and with `require`.
         run: pnpm check:runtime
       - name: Bundle size budget
         run: pnpm size

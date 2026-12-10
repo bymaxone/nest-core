@@ -1,40 +1,16 @@
 import type { Config } from 'jest'
 
 /**
- * Dependencies the suites reach that ship as ES modules only: the Fastify adapter reaches
- * `path-to-regexp` through `@fastify/middie`, and the Fastify e2e specs reach `cookie` through
- * `light-my-request`. Jest's CommonJS runtime cannot `require` an ES module, so ts-jest compiles
- * these to CommonJS.
- *
- * The other way to load them is starting Jest with `--experimental-vm-modules`. The cold mutation
- * runs measured under that flag had 101 out-of-memory runner restarts against 1 without it, and 317
- * Timeouts against 138; `src/object-prototype.ts` alone took 18,654 CPU seconds against 10,959 on
- * the same 227 mutants.
- *
- * An ES-only dependency missing from this list fails its suite with `Must use import to load ES
- * Module`, naming the file to add. The patterns match pnpm's `.pnpm/<name>@<version>` layout.
- */
-const ESM_ONLY_DEPENDENCIES = '(?:path-to-regexp|cookie)'
-
-/** Compiles the ES-only dependencies to CommonJS. Spread into every Jest config's `transform`. */
-export const esmDependencyTransform: NonNullable<Config['transform']> = {
-  [`/node_modules/\\.pnpm/${ESM_ONLY_DEPENDENCIES}@[^/]+/.+\\.js$`]: [
-    'ts-jest',
-    { tsconfig: { allowJs: true, module: 'CommonJS' } }
-  ]
-}
-
-/** Leaves every dependency untransformed except the ES-only ones. */
-export const esmDependencyTransformIgnorePatterns = [
-  `^(?!.*/node_modules/\\.pnpm/${ESM_ONLY_DEPENDENCIES}@).*/node_modules/`
-]
-
-/**
  * Unit-test Jest configuration.
  *
  * Discovers specs co-located with source under `src/` and enforces the 100%
  * coverage floor on every axis. This is the fast, day-to-day suite; the
  * aggregated unit + e2e run lives in `jest.coverage.config.ts`.
+ *
+ * NestJS 12 ships ES modules only, so every script and the Stryker runner start Node with
+ * `--experimental-vm-modules`. Cold mutation runs under the flag have shown far more out-of-memory
+ * runner restarts and Timeouts than runs without it (101 restarts against 1, 317 Timeouts against
+ * 138), so read a rise in either as the flag's cost before reading it as a weaker suite.
  */
 const config: Config = {
   preset: 'ts-jest',
@@ -65,10 +41,8 @@ const config: Config = {
       {
         tsconfig: '<rootDir>/../tsconfig.jest.json'
       }
-    ],
-    ...esmDependencyTransform
+    ]
   },
-  transformIgnorePatterns: esmDependencyTransformIgnorePatterns,
   // Specs, shared test scaffolding and declaration files are not production code.
   collectCoverageFrom: [
     '**/*.ts',

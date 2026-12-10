@@ -349,7 +349,7 @@ export interface MetricsOptions {
   path?: string
   /** Static labels added to every metric. Default: `{}`. */
   defaultLabels?: Record<string, string>
-  /** Collect `prom-client` default process metrics. Default: `true`. */
+  /** Collect `@prometheus-io/client` default process metrics. Default: `true`. */
   collectDefaultMetrics?: boolean
   /**
    * A bearer token the scrape endpoint requires. When set, a request must carry
@@ -378,7 +378,7 @@ export interface MetricsOptions {
    * 2147483647. Default: `5000`.
    *
    * Concurrent scrapes share one collection. One still running after this long is left to finish,
-   * because `prom-client` cannot cancel a collector, and every scrape answers `503` at once until it
+   * because `@prometheus-io/client` cannot cancel a collector, and every scrape answers `503` at once until it
    * settles. A contributor whose `collect()` never settles therefore makes `/metrics` answer `503`
    * for ever, which is visible, instead of holding every scrape open.
    *

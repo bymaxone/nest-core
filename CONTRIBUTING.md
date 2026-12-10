@@ -46,14 +46,14 @@ All of the following must pass:
 - **Lint**, ESLint (zero `any`, import order, security rules), covering `src/`, `scripts/`, and `test/`
 - **Coverage**, 100% statements / branches / functions / lines on the unit suites
 - **End-to-end**, `pnpm test:e2e`: the fixture application against both registration paths, run with the bounded worker pool in `jest.e2e.config.ts`, never in parallel with the unit suite
-- **Build**, tsup produces ESM + CJS + `.d.ts` for every subpath
+- **Build**, tsup produces ESM + `.d.ts` for every subpath
 - **Size**, every subpath stays within the budget in `scripts/check-size.mjs`
-- **Dogfood**, every subpath resolves in ESM and CJS from the packed tarball
+- **Dogfood**, every subpath resolves with `import` and `require` from the packed tarball
 - **File length**, `pnpm check:file-length`: a tracked source file over 800 lines fails unless `scripts/file-length-baseline.json` lists it, and that list can only shrink; on a pull request it is also compared with the base branch's list
 - **Secret scan**, TruffleHog in CI: a string one of its detectors matches fails it, verified or not, in source, tests and documentation alike, so compose a fixture credential from parts. `pnpm check:trufflehog-version` fails when the scanner image the job runs differs from the release its action pin names
-- **Consumer runtime**, `pnpm check:runtime`: the packed tarball is laid out the way npm would, every subpath is loaded in ESM and CJS, the optional peers are asserted to stay unloaded, and a real application is booted across two entries — registered from the package root, then driven through `applyBymaxOpenApi` from the `./openapi` subpath. Nothing that runs against `src/` can see a defect that only exists once the code is bundled, so this gate is the only one that observes what a consumer observes
+- **Consumer runtime**, `pnpm check:runtime`: the packed tarball is laid out the way npm would, every subpath is loaded with `import` and with `require`, the optional peers are asserted to stay unloaded, and a real application is booted across two entries — registered from the package root, then driven through `applyBymaxOpenApi` from the `./openapi` subpath. Nothing that runs against `src/` can see a defect that only exists once the code is bundled, so this gate is the only one that observes what a consumer observes
 
-No script that runs Jest, nor the Stryker test runner, starts Node with `--experimental-vm-modules`. Some dependencies of the suites ship as ES modules only, and every Jest config compiles them to CommonJS through the transform exported by `jest.config.ts`. The cold mutation runs measured under the flag had more out-of-memory runner restarts and Timeouts than those without it; `jest.config.ts` carries the numbers. `pnpm lint` fails when a script that names Jest differs from the ones pinned in `scripts/check-esm-flag.test.mjs`, when `stryker.config.json` passes the flag, or when a Jest config stops compiling those dependencies. A new ES-only dependency fails its suite with `Must use import to load ES Module`; add its name to the list in `jest.config.ts`.
+Every script that runs Jest, and the Stryker test runner, starts Node with `--experimental-vm-modules`: NestJS 12 ships ES modules only, and Jest loads those only under the flag. Cold mutation runs under it have shown more out-of-memory runner restarts and Timeouts; `jest.config.ts` carries the numbers. `pnpm lint` fails when a script that names Jest differs from the ones pinned in `scripts/check-esm-flag.test.mjs`, or when `stryker.config.json` stops passing the flag.
 
 Mutation testing (`pnpm mutation`) is a **release gate**, run manually before
 tagging a version, never on every PR.

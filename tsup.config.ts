@@ -1,6 +1,6 @@
 import { defineConfig } from 'tsup'
 
-// Six published entries built as ESM + CJS + .d.ts. Peers stay external so
+// Seven published entries built as ESM + .d.ts. Peers stay external so
 // the bundle never inlines a consumer-controlled runtime dependency.
 export default defineConfig({
   entry: {
@@ -12,15 +12,13 @@ export default defineConfig({
     'http/index': 'src/http/index.ts',
     'idempotency/index': 'src/idempotency/index.ts'
   },
-  format: ['esm', 'cjs'],
+  format: ['esm'],
   dts: true,
   tsconfig: 'tsconfig.build.json',
   outDir: 'dist',
-  outExtension: ({ format }) => ({
-    js: format === 'esm' ? '.mjs' : '.cjs'
-  }),
-  external: [/^@nestjs\//, 'rxjs', 'reflect-metadata', 'prom-client', 'helmet'],
-  target: 'node24',
+  outExtension: () => ({ js: '.mjs' }),
+  external: [/^@nestjs\//, 'rxjs', 'reflect-metadata', '@prometheus-io/client', 'helmet'],
+  target: 'node26',
   clean: false,
   splitting: false,
   treeshake: true,

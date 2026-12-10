@@ -90,10 +90,12 @@ function shippedExports() {
   shipped = []
   const seen = new Set()
   for (const [subpath, target] of Object.entries(PKG.exports)) {
-    const entry = typeof target === 'object' ? target.import?.types : undefined
+    const entry = typeof target === 'object' ? target.types : undefined
     if (entry === undefined) continue
     const file = join(ROOT, entry)
-    const program = ts.createProgram({ rootNames: [file], options: { skipLibCheck: false } })
+    // The strictness the snippets compile under, or one optional member prints two ways.
+    const options = { skipLibCheck: false, strict: true, exactOptionalPropertyTypes: true }
+    const program = ts.createProgram({ rootNames: [file], options })
     const checker = program.getTypeChecker()
     const source = program.getSourceFile(file)
     const moduleSymbol = source && checker.getSymbolAtLocation(source)
@@ -584,7 +586,7 @@ function checkChangelog() {
   } catch {
     // No network or no remote — the local tags below are then all there is.
   }
-  let released = []
+  let released
   try {
     released = execFileSync('git', ['tag', '--list', 'v*.*.*'], { cwd: ROOT, encoding: 'utf8' })
       .split('\n')
@@ -650,7 +652,6 @@ function scaffoldConsumer() {
         compilerOptions: {
           noEmit: true,
           rootDir: '..',
-          baseUrl: '.',
           paths: {},
           noUnusedLocals: false,
           // A README snippet may name a handler parameter it does not use; that is

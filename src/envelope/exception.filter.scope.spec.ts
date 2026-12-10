@@ -1,15 +1,15 @@
 /**
- * Integration tests for application bindings the exception filter injects, on the peer floor.
+ * Integration tests for application bindings the exception filter injects.
  *
  * Layer: integration.
  * Goal: a request-scoped binding the filter takes from the application fails the boot: a correlation
- * provider or error sink on both registration paths, a trace context where `forRoot` binds none. Later Nest releases refuse such a global filter themselves, so the applications here run on
- * the oldest `@nestjs/core` the package accepts, where only this package refuses it.
- * Mocks: `@nestjs/core` is replaced by the floor release. Real Nest applications otherwise.
+ * provider or error sink on both registration paths, a trace context where `forRoot` binds none.
+ * Nest refuses such a global filter; these rows hold the package to it on the peer floor too.
+ * Mocks: none. Real Nest applications.
  */
-import { Catch, Global, Inject, Injectable, Module, Scope } from '@nestjs/common'
-import type { DynamicModule, ExceptionFilter, INestApplication, Provider } from '@nestjs/common'
-import { APP_FILTER, NestFactory } from '@nestjs/core'
+import { Global, Inject, Injectable, Module, Scope } from '@nestjs/common'
+import type { DynamicModule, INestApplication, Provider } from '@nestjs/common'
+import { NestFactory } from '@nestjs/core'
 import { ExpressAdapter } from '@nestjs/platform-express'
 import request from 'supertest'
 
@@ -23,9 +23,6 @@ import {
   BYMAX_UNEXPECTED_ERROR_SINK
 } from '../core.tokens'
 import { BymaxHealthIndicator } from '../health/health.marker'
-import { buildFilterBindingsProvider } from './filter.scope'
-
-jest.mock('@nestjs/core', () => jest.requireActual<object>('nestjs-core-floor'))
 
 type Shape = 'singleton' | 'request' | 'inherited' | 'aliased'
 
@@ -90,24 +87,8 @@ const REGISTRATIONS = [
   }
 ]
 
-const REFUSAL =
-  '[BymaxCoreModule] the exception filter cannot be built once, because a binding it injects ' +
-  'is request-scoped or depends on a request-scoped provider. Bind a singleton to ' +
-  'BYMAX_CORRELATION_PROVIDER, BYMAX_UNEXPECTED_ERROR_SINK and BYMAX_TRACE_CONTEXT.'
-
-/** The floor release accepts what later ones refuse; without this the rows below prove nothing. */
-it('runs on a Nest that boots a global filter depending on a request-scoped provider', async () => {
-  class Filter implements ExceptionFilter {
-    constructor(readonly dependency: PerRequest) {}
-    catch(): void {}
-  }
-  Catch()(Filter)
-  Inject(PerRequest)(Filter, undefined, 0)
-
-  await expect(
-    boot([], [PerRequest, { provide: APP_FILTER, useClass: Filter }])
-  ).resolves.toBeDefined()
-})
+/** Nest's own refusal of a global filter whose dependencies cannot be built once. */
+const REFUSAL = /APP_FILTER provider .* depends on a request-scoped provider/
 
 describe.each(REGISTRATIONS)('bindings the exception filter injects, $path', ({ core }) => {
   /** Request-scoped itself, through a dependency, or through the provider an alias stands for. */
@@ -118,10 +99,7 @@ describe.each(REGISTRATIONS)('bindings the exception filter injects, $path', ({ 
     ['an error sink', 'request', BYMAX_UNEXPECTED_ERROR_SINK],
     ['an error sink', 'inherited', BYMAX_UNEXPECTED_ERROR_SINK]
   ] as const)('refuses %s that is %s', async (_what, shape, token) => {
-    const refused = boot([core({}), bound(token, shape)])
-
-    const error = { message: REFUSAL, providers: [String(token)], scope: 'request' }
-    await expect(refused).rejects.toMatchObject(error)
+    await expect(boot([core({}), bound(token, shape)])).rejects.toThrow(REFUSAL)
   })
 
   /** A singleton binding is read by the filter, so the envelope carries what it returns. */
@@ -134,16 +112,7 @@ describe.each(REGISTRATIONS)('bindings the exception filter injects, $path', ({ 
     expect(response.body).toMatchObject({ code: 'BYMAX_NOT_FOUND', correlationId: 'abc' })
   })
 
-  /** With the envelope off nothing wants the filter, so its bindings cannot fail the boot. */
-  it('ignores a request-scoped correlation provider while the envelope is disabled', async () => {
-    const options = { envelope: { enabled: false } }
-
-    await expect(
-      boot([core(options), bound(BYMAX_CORRELATION_PROVIDER, 'request')])
-    ).resolves.toBeDefined()
-  })
-
-  /** The health refusal reads the same container API, which the floor implements differently. */
+  /** The health refusal reads the container API, which the floor job runs on its own release. */
   it('refuses a request-scoped health indicator binding', async () => {
     const options = { health: { enabled: true } }
 
@@ -157,10 +126,9 @@ describe.each(REGISTRATIONS)('bindings the exception filter injects, $path', ({ 
 describe('an application trace context on forRoot with telemetry off', () => {
   /** The same rule as the other two bindings. */
   it.each(['request', 'inherited', 'aliased'] as const)('refuses one that is %s', async (shape) => {
-    const refused = boot([BymaxCoreModule.forRoot({}), bound(BYMAX_TRACE_CONTEXT, shape)])
+    const core = BymaxCoreModule.forRoot({})
 
-    const providers = [String(BYMAX_TRACE_CONTEXT)]
-    await expect(refused).rejects.toMatchObject({ message: REFUSAL, providers, scope: 'request' })
+    await expect(boot([core, bound(BYMAX_TRACE_CONTEXT, shape)])).rejects.toThrow(REFUSAL)
   })
 
   /** A singleton binding is the one the filter reads. */
@@ -188,7 +156,7 @@ it('ignores a request-scoped application trace context on forRootAsync', async (
   expect(response.body).not.toHaveProperty('traceId')
 })
 
-/** The discovery refusal reads the floor release's instance wrappers. */
+/** The discovery refusal reads the container's instance wrappers. */
 it('refuses a marked request-scoped provider', async () => {
   class Marked {}
   BymaxHealthIndicator()(Marked)
@@ -206,9 +174,19 @@ it('checks nothing without a ModuleRef', () => {
   expect(() => module.onModuleInit()).not.toThrow()
 })
 
-/** An empty or shared registry key would let any other provider answer for the stand-in. */
-it('registers the stand-in under its own registry key', () => {
-  expect(buildFilterBindingsProvider()).toMatchObject({
-    provide: Symbol.for('@bymax-one/nest-core:filter-bindings')
-  })
+/** With the envelope off `forRoot` registers no filter, so its bindings cannot fail the boot. */
+it('boots forRoot with a request-scoped correlation provider and no envelope', async () => {
+  const core = BymaxCoreModule.forRoot({ envelope: { enabled: false } })
+
+  await expect(boot([core, bound(BYMAX_CORRELATION_PROVIDER, 'request')])).resolves.toBeDefined()
+})
+
+/** `forRootAsync` registers the filter's factory before the options exist, so Nest checks it. */
+it('refuses that provider on forRootAsync with the envelope disabled', async () => {
+  const options = { envelope: { enabled: false } }
+  const core = BymaxCoreModule.forRootAsync({ useFactory: () => options })
+
+  await expect(boot([core, bound(BYMAX_CORRELATION_PROVIDER, 'request')])).rejects.toThrow(
+    /APP_FILTER provider \(useFactory\) depends on a request-scoped provider/
+  )
 })

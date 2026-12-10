@@ -40,7 +40,7 @@ Writing it per service is how services end up answering the same failure differe
 client integration breaks when one of them changes its error body.
 
 It ships `"dependencies": {}`. Everything it touches — NestJS, `rxjs`, `reflect-metadata`, and
-the optional peers behind the features that need them (`prom-client`, `@nestjs/swagger`,
+the optional peers behind the features that need them (`@prometheus-io/client`, `@nestjs/swagger`,
 `@opentelemetry/api`, `helmet`) — is a peer whose version you already control. A feature you
 leave off never loads its peer, which the release gate asserts against the packed tarball.
 
@@ -50,7 +50,7 @@ leave off never loads its peer, which the release gate asserts against the packe
   error handler — and an unknown failure becomes a generic 500 rather than whatever the
   framework happened to serialize.
 - **Features register only when enabled.** Turning metrics off does not leave a disabled
-  provider in the container; it leaves no provider, and `prom-client` is never imported. That
+  provider in the container; it leaves no provider, and `@prometheus-io/client` is never imported. That
   is what lets it stay an optional peer.
 - **Pagination without a provider.** `./pagination` is pure functions on their own subpath —
   no module to import, nothing to inject, usable from a script or a test.
@@ -89,7 +89,7 @@ leave off never loads its peer, which the release gate asserts against the packe
 - ✅ **Slow-request flag** — samples above `slowRequestThresholdMs` are marked, so a sink can
   branch without re-deriving the threshold
 - ✅ **Prometheus endpoint** — opt-in scrape route over `BYMAX_METRICS_REGISTRY`;
-  `prom-client` is imported only when it is enabled
+  `@prometheus-io/client` is imported only when it is enabled
 - ✅ **Contributed metrics** — a provider marked `@BymaxMetricsContributor()` publishes its
   own collectors on that same registry, so an imported library's metrics land in your scrape
 - ✅ **Trace correlation** — reads the active OpenTelemetry span, so timing samples (and,
@@ -113,8 +113,8 @@ leave off never loads its peer, which the release gate asserts against the packe
 ### 🧩 Developer Experience
 
 - ✅ **Subpaths** — each feature a package can import without pulling the module in
-- ✅ **Dual-format output** — ESM + CJS with declarations for each format, verified against
-  the packed tarball on every run
+- ✅ **ESM output** — ES modules with their declarations, verified against the packed tarball on
+  every run
 - ✅ **Independent features** — each is enabled on its own; the providers for the rest are
   never registered
 - ✅ **Typed end to end** — TypeScript `strict` with `exactOptionalPropertyTypes` and
@@ -124,18 +124,18 @@ leave off never loads its peer, which the release gate asserts against the packe
 
 ## 📦 Subpath Exports
 
-| Subpath         | Contents                                                                                                                                                                                                                                                            |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.`             | `BymaxCoreModule`, the error envelope and its code catalog, the request-timing middleware, the DI tokens, and every option type                                                                                                                                     |
-| `./pagination`  | `normalizePageQuery`, `buildPageResult`, `normalizeCursorQuery`, `buildCursorResult`, `encodeCursor`, `decodeCursor` and their types — pure functions, no NestJS provider involved                                                                                  |
-| `./health`      | `IHealthIndicator`, `HealthResponse`, the indicator contracts and the `@BymaxHealthIndicator()` marker, so a package that only implements an indicator does not import the module                                                                                   |
-| `./metrics`     | `IMetricsContributor` and the `@BymaxMetricsContributor()` marker, so a package that only publishes metrics imports neither the module nor its DI tokens. The one subpath whose types name `prom-client`, which anyone implementing the contract already depends on |
-| `./http`        | `applyHttpFloors`, the one bootstrap call for the HTTP-level floors: security headers, compressed request bodies refused, and the header and request timeouts — separate so an application that never calls it never loads `helmet`                                 |
-| `./idempotency` | `@Idempotent()`, the interceptor, the `IIdempotencyStore` port, `InMemoryIdempotencyStore` and the `BYMAX_IDEMPOTENCY_*` codes                                                                                                                                      |
-| `./openapi`     | `applyBymaxOpenApi`, the one bootstrap call that builds and mounts the OpenAPI document — separate so an application that never documents its API never loads the code that does                                                                                    |
+| Subpath         | Contents                                                                                                                                                                                                                                                                      |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.`             | `BymaxCoreModule`, the error envelope and its code catalog, the request-timing middleware, the DI tokens, and every option type                                                                                                                                               |
+| `./pagination`  | `normalizePageQuery`, `buildPageResult`, `normalizeCursorQuery`, `buildCursorResult`, `encodeCursor`, `decodeCursor` and their types — pure functions, no NestJS provider involved                                                                                            |
+| `./health`      | `IHealthIndicator`, `HealthResponse`, the indicator contracts and the `@BymaxHealthIndicator()` marker, so a package that only implements an indicator does not import the module                                                                                             |
+| `./metrics`     | `IMetricsContributor` and the `@BymaxMetricsContributor()` marker, so a package that only publishes metrics imports neither the module nor its DI tokens. The one subpath whose types name `@prometheus-io/client`, which anyone implementing the contract already depends on |
+| `./http`        | `applyHttpFloors`, the one bootstrap call for the HTTP-level floors: security headers, compressed request bodies refused, and the header and request timeouts — separate so an application that never calls it never loads `helmet`                                           |
+| `./idempotency` | `@Idempotent()`, the interceptor, the `IIdempotencyStore` port, `InMemoryIdempotencyStore` and the `BYMAX_IDEMPOTENCY_*` codes                                                                                                                                                |
+| `./openapi`     | `applyBymaxOpenApi`, the one bootstrap call that builds and mounts the OpenAPI document — separate so an application that never documents its API never loads the code that does                                                                                              |
 
-Each subpath ships ESM and CommonJS with its own `.d.ts` and `.d.cts`, so
-`require()` and `import` both resolve the declarations meant for them.
+Each subpath ships as an ES module with its own `.d.ts`. `import` loads it, and so does
+`require()` on the Node versions the package supports.
 
 ### Install
 
@@ -143,13 +143,13 @@ Each subpath ships ESM and CommonJS with its own `.d.ts` and `.d.cts`, so
 pnpm add @bymax-one/nest-core @nestjs/common @nestjs/core reflect-metadata rxjs
 ```
 
-Add `prom-client` if you enable the metrics feature, `@nestjs/swagger` if you
+Add `@prometheus-io/client` if you enable the metrics feature, `@nestjs/swagger` if you
 enable the OpenAPI feature, `@opentelemetry/api` if you enable trace
 correlation, and `helmet` if you call `applyHttpFloors`. Each is an optional peer
 dependency: none is required, or ever loaded, unless you turn its feature on.
 
 ```bash
-pnpm add prom-client
+pnpm add @prometheus-io/client
 pnpm add @opentelemetry/api
 pnpm add helmet
 pnpm add -D @nestjs/swagger
@@ -218,9 +218,9 @@ options object itself, refuses a key it does not document, so a misspelt option 
 nothing. A block must be a plain object: a `Date`, `Map`, `Set` or `RegExp` is refused. An option, or a whole block, given as `undefined` or `null` reads as unset and takes its
 default; the one exception is an option of `helmet`, where `null` is refused.
 
-**`Object.prototype` must be the standard one.** These guards are best-effort protection against accidents and pollution by a dependency; code that runs in the host process is trusted, and `SECURITY.md` states the threat model and the known limit. `BymaxCoreModule.forRoot`, `applyBymaxOpenApi` (only when it goes on to mount the document) and `applyHttpFloors` refuse to boot while `Object.prototype` of the realm holds a string key outside the ones it has by default, or one of those has been replaced: every plain object a dependency reads a name from would inherit it, and no option can shadow it. A host that extends `Object.prototype` cannot boot this package. `zone.js` is one such host: it replaces `Object.prototype.toString`, so a process that loads it, before or after this package, is refused. The error reports a count only (`count`). The guard runs again after the last `await` of `applyBymaxOpenApi` and `applyHttpFloors`, and the metrics scrape answers `503` while the guard refuses (after the bearer check, so a caller without the token learns nothing). Only the default metrics this package creates have their writes contained: a metric your own code registers on the registry is not wrapped, and a write of it that `prom-client` refuses throws where you made it. A name planted after boot does not reach the OpenAPI document, even an enumerable one: the guard refuses it before `@nestjs/swagger` scans, and the document is built at boot and served from its own keys. The guard runs when this package is asked, so it cannot stop a name planted later: a `value` or `writable` planted on `Object.prototype` after boot ends the process inside Node's own `perf_hooks` when the next garbage collection is observed. A bare Node process with only a GC `PerformanceObserver` dies the same way, and no frame of this package or of `prom-client` is on the stack, so this limit is Node's. Freeze `Object.prototype` before anything else runs (`Object.freeze(Object.prototype)`), or set `collectDefaultMetrics: false`; the first also covers a name such as `timeout`, which Node's own `http` module reads from plain objects, so a bare `http.get` throws with it planted and no code of this package involved.
+**`Object.prototype` must be the standard one.** These guards are best-effort protection against accidents and pollution by a dependency; code that runs in the host process is trusted, and `SECURITY.md` states the threat model and the known limit. `BymaxCoreModule.forRoot`, `applyBymaxOpenApi` (only when it goes on to mount the document) and `applyHttpFloors` refuse to boot while `Object.prototype` of the realm holds a string key outside the ones it has by default, or one of those has been replaced: every plain object a dependency reads a name from would inherit it, and no option can shadow it. A host that extends `Object.prototype` cannot boot this package. `zone.js` is one such host: it replaces `Object.prototype.toString`, so a process that loads it, before or after this package, is refused. The error reports a count only (`count`). The guard runs again after the last `await` of `applyBymaxOpenApi` and `applyHttpFloors`, and the metrics scrape answers `503` while the guard refuses (after the bearer check, so a caller without the token learns nothing). Only the default metrics this package creates have their writes contained: a metric your own code registers on the registry is not wrapped, and a write of it that `@prometheus-io/client` refuses throws where you made it. A name planted after boot does not reach the OpenAPI document, even an enumerable one: the guard refuses it before `@nestjs/swagger` scans, and the document is built at boot and served from its own keys. The guard runs when this package is asked, so it cannot stop a name planted later: a `value` or `writable` planted on `Object.prototype` after boot ends the process inside Node's own `perf_hooks` when the next garbage collection is observed. A bare Node process with only a GC `PerformanceObserver` dies the same way, and no frame of this package or of `@prometheus-io/client` is on the stack, so this limit is Node's. Freeze `Object.prototype` before anything else runs (`Object.freeze(Object.prototype)`), or set `collectDefaultMetrics: false`; the first also covers a name such as `timeout`, which Node's own `http` module reads from plain objects, so a bare `http.get` throws with it planted and no code of this package involved.
 
-**Replaced built-ins.** The same guard refuses to boot while a built-in it watches was replaced after the package loaded (the table is in [`src/object-prototype.ts`](https://github.com/bymaxone/nest-core/blob/main/src/object-prototype.ts) in the repository, which the published package does not include). What it watches is what that table captures and nothing wider: the reading of the options at boot calls built-ins it does not watch. Of `Object`, `Reflect`, `Array` and `JSON` it compares the bindings, not their static methods, so a host that replaces `Array.isArray` or `JSON.stringify` and leaves the binding in place is not seen. The CORS, deadline and scrape decisions consult the whole table, and readiness consults only what a promise's settling reads: every other decision calls built-ins as it runs, and once a scrape is admitted `prom-client` builds the exposition with the built-ins it reads itself. Where a request reaches the CORS, deadline or scrape decision, the answer fails closed and does not follow the replacement: the CORS delegate offers no origin (`origin: false`), the request deadline stays armed and no path is excluded from it, and the scrape endpoint answers `503` once its bearer check has passed. The scrape bearer check (`crypto.hash` and `timingSafeEqual`) and the timestamp of the `504` body (`Date`) use what was captured when the package loaded, so replacing them afterwards decides nothing there. The guard does not watch what a host replaces by design: `Date` (the fake timers of `jest` and `sinon` replace it), `Promise` and its `then`, `catch` and `finally` (APM context managers wrap them), timers, `EventEmitter`, `http` and `fetch`. A test suite with fake timers, or an APM agent, therefore boots and serves without a refusal.
+**Replaced built-ins.** The same guard refuses to boot while a built-in it watches was replaced after the package loaded (the table is in [`src/object-prototype.ts`](https://github.com/bymaxone/nest-core/blob/main/src/object-prototype.ts) in the repository, which the published package does not include). What it watches is what that table captures and nothing wider: the reading of the options at boot calls built-ins it does not watch. Of `Object`, `Reflect`, `Array` and `JSON` it compares the bindings, not their static methods, so a host that replaces `Array.isArray` or `JSON.stringify` and leaves the binding in place is not seen. The CORS, deadline and scrape decisions consult the whole table, and readiness consults only what a promise's settling reads: every other decision calls built-ins as it runs, and once a scrape is admitted `@prometheus-io/client` builds the exposition with the built-ins it reads itself. Where a request reaches the CORS, deadline or scrape decision, the answer fails closed and does not follow the replacement: the CORS delegate offers no origin (`origin: false`), the request deadline stays armed and no path is excluded from it, and the scrape endpoint answers `503` once its bearer check has passed. The scrape bearer check (`crypto.hash` and `timingSafeEqual`) and the timestamp of the `504` body (`Date`) use what was captured when the package loaded, so replacing them afterwards decides nothing there. The guard does not watch what a host replaces by design: `Date` (the fake timers of `jest` and `sinon` replace it), `Promise` and its `then`, `catch` and `finally` (APM context managers wrap them), timers, `EventEmitter`, `http` and `fetch`. A test suite with fake timers, or an APM agent, therefore boots and serves without a refusal.
 
 What is handed over is read once, and the limits are fixed. A list an option holds is read by index and is
 refused, never cut short, past `1000` items, and so is a map an option holds (`metrics.defaultLabels`,
@@ -312,7 +312,7 @@ configuration fails fast at the route rather than at boot.
 | `enabled`               | `boolean`                | `false`     | Registers the metrics controller and the registry.                                                                                                                                                 |
 | `path`                  | `string`                 | `'metrics'` | Route serving the Prometheus scrape.                                                                                                                                                               |
 | `defaultLabels`         | `Record<string, string>` | `{}`        | Static labels attached to every metric. A name must be a Prometheus label name and not a reserved one (`__` prefix, `le`, `quantile`, `method`, `route`, `status_code`); a value must be a string. |     |
-| `collectDefaultMetrics` | `boolean`                | `true`      | Collects `prom-client`'s process CPU, memory, and event-loop metrics.                                                                                                                              |
+| `collectDefaultMetrics` | `boolean`                | `true`      | Collects `@prometheus-io/client`'s process CPU, memory, and event-loop metrics.                                                                                                                    |
 | `authToken`             | `string`                 | _(unset)_   | Bearer required to scrape. Unset leaves the endpoint open, which production refuses unless `edgeProtected` is set; empty/whitespace is rejected at boot.                                           |
 | `edgeProtected`         | `boolean`                | _(unset)_   | States that the scrape route is protected at the edge; unset is `false`. Enabling metrics in production with neither `authToken` nor this flag is refused at boot.                                 |
 | `scrapeTimeoutMs`       | `number`                 | `5000`      | How long a scrape waits for the collection; past it every scrape answers `503` until it settles. A positive integer up to `2147483647`.                                                            |
@@ -463,7 +463,7 @@ that reads it from the request's own context, such as `AsyncLocalStorage`.
 | `BYMAX_HEALTH_INDICATORS`      | `IHealthIndicator[]`                          | treated as an empty indicator set                                                                 |
 | `BYMAX_HEALTH_TRANSITION_SINK` | `IHealthTransitionSink`                       | no sink; readiness transitions go to Nest's logger instead (binding one stands that line down)    |
 | `BYMAX_UNEXPECTED_ERROR_SINK`  | `IUnexpectedErrorSink`                        | no sink; the cause of a `500 BYMAX_INTERNAL_ERROR` is not recorded anywhere                       |
-| `BYMAX_METRICS_REGISTRY`       | the `prom-client` `Registry`                  | bound when metrics are enabled; on `forRootAsync` always registered, guarded-placeholder when off |
+| `BYMAX_METRICS_REGISTRY`       | the `@prometheus-io/client` `Registry`        | bound when metrics are enabled; on `forRootAsync` always registered, guarded-placeholder when off |
 | `BYMAX_TRACE_CONTEXT`          | `ITraceContextProvider` (`getTraceContext()`) | the module's reader with telemetry on; otherwise a no-op, replaceable only with `forRoot`         |
 
 ## 🚨 Error Envelope
@@ -1015,24 +1015,25 @@ A boot error about something you declared has a message that is this package's o
 ## 📈 Metrics
 
 Disabled by default. Enabling it registers `GET /metrics`, serving Prometheus
-text format from a dedicated `prom-client` registry:
+text format from a dedicated `@prometheus-io/client` registry:
 
 ```typescript
 BymaxCoreModule.forRoot({ metrics: { enabled: true } })
 ```
 
-`prom-client` is an optional peer, loaded lazily only when `metrics.enabled`
+`@prometheus-io/client` is an optional peer, loaded lazily only when `metrics.enabled`
 is `true`. If you enable metrics without installing it, the module fails fast
 at boot with a descriptive error naming the missing package and the install
 command, rather than a cryptic resolution failure at the first scrape.
 
-npm marks `prom-client` 15.x deprecated in favour of `@prometheus-io/client`. This library stays on
-`prom-client` `^15`: the collectors you register and the `MetricsRegistry` must come from one package.
+The client is `@prometheus-io/client`, the Prometheus project's own package and the successor of
+`prom-client`: the collectors you register and the `MetricsRegistry` must come from one package.
 
-`prom-client`'s default collectors keep a garbage-collection observer and an event-loop histogram for
-the life of the process, and it offers no way to stop them. Neither keeps the process alive, so
-`app.close()` still lets it exit. It matters only to a host that creates many applications in one
-process, a test runner or a hot reload, where each application leaves a small observer behind.
+`@prometheus-io/client`'s default collectors keep a garbage-collection observer, an event-loop
+histogram and a 100 ms event-loop utilization interval for the life of the process, and it offers no
+way to stop them. None keeps the process alive, so `app.close()` still lets it exit. It matters only
+to a host that creates many applications in one process, a test runner or a hot reload, where each
+application leaves a small observer and a timer behind.
 
 The metrics this package registers, besides the default collectors:
 
@@ -1056,7 +1057,7 @@ endpoint is cheap but not free: set `metrics.authToken` or restrict the route at
 
 Scrapes that arrive while a collection runs share it, and a scrape waits at most
 `metrics.scrapeTimeoutMs`. A collection still
-running after that is left to finish, because `prom-client` cannot cancel a collector, and every scrape
+running after that is left to finish, because `@prometheus-io/client` cannot cancel a collector, and every scrape
 answers `503` at once until it settles; no second collection starts meanwhile, and a line in the log
 says so once. A contributor whose `collect()` never settles therefore makes `/metrics` answer `503`
 for ever, which is visible rather than a scrape held open. The deadline starts after the
@@ -1074,7 +1075,7 @@ metrics instead:
 import { Injectable } from '@nestjs/common'
 import { BymaxMetricsContributor } from '@bymax-one/nest-core/metrics'
 import type { IMetricsContributor, MetricsRegistry } from '@bymax-one/nest-core/metrics'
-import { Gauge } from 'prom-client'
+import { Gauge } from '@prometheus-io/client'
 
 @BymaxMetricsContributor()
 @Injectable()
@@ -1095,15 +1096,15 @@ Enable metrics and the contributor runs — there is no second flag:
 BymaxCoreModule.forRoot({ metrics: { enabled: true } })
 ```
 
-| Rule               | Behavior                                                                                                                                                                              |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Marked, not shaped | Only providers carrying the marker are called. A provider that merely has `registerMetrics` is never touched.                                                                         |
-| Called once        | At bootstrap, with the registry the scrape endpoint serves. Never per request, never per scrape.                                                                                      |
-| Stable order       | Contributors run sorted by class name, so a collision fails the same way on every boot.                                                                                               |
-| Named failures     | A registration failure — usually a metric name another library already claimed — fails the boot naming the contributor. `prom-client` names the metric; this names who registered it. |
-| Off with metrics   | With the metrics feature disabled, no contributor runs and `prom-client` is never loaded.                                                                                             |
+| Rule               | Behavior                                                                                                                                                                                        |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Marked, not shaped | Only providers carrying the marker are called. A provider that merely has `registerMetrics` is never touched.                                                                                   |
+| Called once        | At bootstrap, with the registry the scrape endpoint serves. Never per request, never per scrape.                                                                                                |
+| Stable order       | Contributors run sorted by class name, so a collision fails the same way on every boot.                                                                                                         |
+| Named failures     | A registration failure — usually a metric name another library already claimed — fails the boot naming the contributor. `@prometheus-io/client` names the metric; this names who registered it. |
+| Off with metrics   | With the metrics feature disabled, no contributor runs and `@prometheus-io/client` is never loaded.                                                                                             |
 
-**Naming and labels.** Contributors share one registry and one flat namespace, and `prom-client`
+**Naming and labels.** Contributors share one registry and one flat namespace, and `@prometheus-io/client`
 rejects a duplicate name, so a collision between two libraries surfaces at the **consumer's**
 boot, in an application neither library's CI assembles. The conventions are therefore part of
 the contract:
@@ -1769,7 +1770,7 @@ one JSON    one sample     BYMAX_HEALTH_        │             ▼
 shape for   per request    INDICATORS           │      BYMAX_METRICS_
 every       → your sink    (multi-token)        │        REGISTRY
 error           │               │               │             │
-    │           │               ▼               │      prom-client is
+    │           │               ▼               │      @prometheus-io/client is
 versioned   library      a rejecting or         │      imported ONLY
 code        stores       slow indicator         │      while enabled
 catalog     nothing      → `down`, bounded      │
@@ -1788,14 +1789,14 @@ and forgets, and the pagination helpers are functions of their arguments.
 
 ### Design Principles
 
-| Principle                          | Description                                                                                                                                                                                                   |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 🎭 **One shape for every failure** | A client's error handling is independent of which service failed and how. An unknown error becomes a generic 500 with a code, not a leaked stack                                                              |
-| 🔌 **Enabled means registered**    | A feature that is off registers no provider at all, which is what keeps `prom-client`, `@nestjs/swagger`, `@opentelemetry/api` and `helmet` optional peers; the release gate asserts it on the packed tarball |
-| 🧮 **Pure where it can be**        | Pagination is functions on their own subpath — no provider, no module, no container                                                                                                                           |
-| 🧊 **Zero runtime dependencies**   | `dependencies` is `{}`. Every version you install is one you chose                                                                                                                                            |
-| 🩺 **A probe cannot hang**         | The aggregator converts a rejecting or slow indicator to `down` itself                                                                                                                                        |
-| 🧬 **Explicit DI tokens**          | Tokens are registered symbols (`Symbol.for`), so every bundle of this package resolves the same identity, and every injectable constructor parameter is decorated explicitly                                  |
+| Principle                          | Description                                                                                                                                                                                                             |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🎭 **One shape for every failure** | A client's error handling is independent of which service failed and how. An unknown error becomes a generic 500 with a code, not a leaked stack                                                                        |
+| 🔌 **Enabled means registered**    | A feature that is off registers no provider at all, which is what keeps `@prometheus-io/client`, `@nestjs/swagger`, `@opentelemetry/api` and `helmet` optional peers; the release gate asserts it on the packed tarball |
+| 🧮 **Pure where it can be**        | Pagination is functions on their own subpath — no provider, no module, no container                                                                                                                                     |
+| 🧊 **Zero runtime dependencies**   | `dependencies` is `{}`. Every version you install is one you chose                                                                                                                                                      |
+| 🩺 **A probe cannot hang**         | The aggregator converts a rejecting or slow indicator to `down` itself                                                                                                                                                  |
+| 🧬 **Explicit DI tokens**          | Tokens are registered symbols (`Symbol.for`), so every bundle of this package resolves the same identity, and every injectable constructor parameter is decorated explicitly                                            |
 
 ---
 
@@ -1873,7 +1874,7 @@ otherwise.
 | Request accounting  | Every closed request is counted, including the ones a guard rejected (`401`/`403`/`429`) and the ones that matched no route (`404`), so an attack in progress moves the graph                                                 |
 | Route labels        | Taken from the matched template; an unmatched request records the constant `<unmatched>`, never the requested path, so a scan cannot grow the metric registry without bound                                                   |
 | Pagination cursors  | Opaque, not authenticated; treated as client-supplied input on the way back in                                                                                                                                                |
-| Metrics             | Opt-in; `prom-client` never imported while it is off                                                                                                                                                                          |
+| Metrics             | Opt-in; `@prometheus-io/client` never imported while it is off                                                                                                                                                                |
 | OpenAPI             | Opt-in and development-only; refused in production by two independent guards, `@nestjs/swagger` never imported while it is off                                                                                                |
 | Discovered checks   | Matched by an explicit marker, never by shape; off by default, because it lets an imported library fail your readiness probe                                                                                                  |
 | Contributed metrics | Called only when marked; a name collision fails the boot naming the contributor rather than half-populating a scrape                                                                                                          |
@@ -1890,17 +1891,17 @@ otherwise.
 
 ## 🧱 Tech Stack
 
-- **Runtime:** Node.js 24+
-- **Framework:** NestJS 11 (`ConfigurableModuleBuilder`, `APP_FILTER`, `NestModule.configure`)
-- **Peers:** `@nestjs/common ^11`, `@nestjs/core ^11`, `rxjs ^7`, `reflect-metadata ^0.2`
-- **Optional peers:** `prom-client ^15` when metrics are enabled, `@nestjs/swagger ^11` when
-  OpenAPI is enabled, `@opentelemetry/api ^1.9` when trace correlation is enabled, `helmet ^8`
+- **Runtime:** Node.js 26+
+- **Framework:** NestJS 12 (`ConfigurableModuleBuilder`, `APP_FILTER`, `NestModule.configure`)
+- **Peers:** `@nestjs/common ^12.6`, `@nestjs/core ^12.6`, `rxjs ^7`, `reflect-metadata ^0.2`
+- **Optional peers:** `@prometheus-io/client ^0.16.1` when metrics are enabled, `@nestjs/swagger ^12.1` when
+  OpenAPI is enabled, `@opentelemetry/api ^1.10` when trace correlation is enabled, `helmet ^9`
   when `applyHttpFloors` runs — none is imported while its feature is off
 - **Adapters:** Express and Fastify for timing, the filter and health; the body-depth guard and
   `applyHttpFloors` are Express only
-- **Build:** tsup — ESM + CJS per subpath, with `.d.ts` _and_ `.d.cts` declarations
+- **Build:** tsup — ESM per subpath, with `.d.ts` declarations
 - **Tests:** Jest (unit + e2e over real Nest applications, Express **and** Fastify) + Stryker (mutation)
-- **TypeScript:** 5.x strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), zero `any`
+- **TypeScript:** 7 strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), zero `any`
 
 ---
 
@@ -1918,9 +1919,9 @@ installs it, so the suite is held to a bar beyond "the tests pass".
   contributed metrics and trace correlation are all exercised through a booted Nest app, not
   against mocks of it. Timing is asserted on **Express and Fastify**, because the two differ
   underneath in ways that make a passing Express suite say nothing about Fastify
-- ✅ **Published-artifact gates** — `check:exports` resolves the types the way each module
-  system does, `check:runtime` loads every subpath from the packed tarball in ESM and
-  CommonJS, and `check:published` compiles this README's snippets against `dist/`
+- ✅ **Published-artifact gates** — `check:exports` resolves the types as an ESM consumer
+  does, `check:runtime` loads every subpath from the packed tarball with `import` and with
+  `require`, and `check:published` compiles this README's snippets against `dist/`
 - ✅ **Every suppression carries its reason** — no coverage directives anywhere; each
   `// Stryker disable` in the production source names, after the `:` Stryker reads it from,
   why the mutant it silences is behaviour-preserving, and `check:mutants` proves those reasons
@@ -1993,12 +1994,12 @@ in the sections above.
 
 ### `./metrics`
 
-| Export                               | Kind     | Description                                                  |
-| ------------------------------------ | -------- | ------------------------------------------------------------ |
-| `BymaxMetricsContributor`            | function | Class decorator marking a provider as a metrics contributor. |
-| `BYMAX_METRICS_CONTRIBUTOR_METADATA` | constant | The metadata key the marker writes.                          |
-| `IMetricsContributor`                | type     | The contract: `registerMetrics(registry)`.                   |
-| `MetricsRegistry`                    | type     | The `prom-client` registry the scrape endpoint serves.       |
+| Export                               | Kind     | Description                                                      |
+| ------------------------------------ | -------- | ---------------------------------------------------------------- |
+| `BymaxMetricsContributor`            | function | Class decorator marking a provider as a metrics contributor.     |
+| `BYMAX_METRICS_CONTRIBUTOR_METADATA` | constant | The metadata key the marker writes.                              |
+| `IMetricsContributor`                | type     | The contract: `registerMetrics(registry)`.                       |
+| `MetricsRegistry`                    | type     | The `@prometheus-io/client` registry the scrape endpoint serves. |
 
 ### `./http`
 

@@ -6,8 +6,8 @@
  * Every token is minted with `Symbol.for`, never `Symbol()`. This package ships
  * one bundle per published subpath and the bundler inlines shared modules into
  * each of them, so this file exists once per bundle at runtime: a `Symbol()`
- * token would mint a *different* identity in `dist/index.cjs` than in
- * `dist/openapi/index.cjs`, and a provider registered from the package root
+ * token would mint a *different* identity in `dist/index.mjs` than in
+ * `dist/openapi/index.mjs`, and a provider registered from the package root
  * would be unreachable from a subpath that injects "the same" token. That is not
  * hypothetical — it is the 1.3.0 defect that made `applyBymaxOpenApi` throw on
  * every consumer boot. `Symbol.for` resolves through the runtime's global symbol
@@ -90,7 +90,7 @@ export const BYMAX_UNEXPECTED_ERROR_SINK: unique symbol = Symbol.for(
 )
 
 /**
- * Provide the `prom-client` `Registry` backing the metrics endpoint. Bound
+ * Provide the `@prometheus-io/client` `Registry` backing the metrics endpoint. Bound
  * lazily and only when the metrics feature is enabled.
  */
 export const BYMAX_METRICS_REGISTRY: unique symbol = Symbol.for(

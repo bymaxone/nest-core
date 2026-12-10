@@ -8,13 +8,13 @@
  * error, and that the runner does nothing at all while metrics are disabled.
  * Mocks: the provider graph is expressed as plain objects against the structural
  * `ProviderScanner` contract; metadata is read by the real `Reflector`; the
- * registry is a real `prom-client` registry, so a duplicate metric name fails
+ * registry is a real `@prometheus-io/client` registry, so a duplicate metric name fails
  * the way it will in production.
  */
 import { ConsoleLogger, Logger } from '@nestjs/common'
 import type { LoggerService } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
-import { Counter, Registry } from 'prom-client'
+import { Counter, Registry } from '@prometheus-io/client'
 
 import { normalizeCoreOptions } from '../core.options'
 import { NonErrorThrownError } from '../host-error'
@@ -202,7 +202,7 @@ describe('applyContributions', () => {
   /**
    * A colliding metric name names the contributor that failed.
    *
-   * `prom-client` reports the metric name but not who registered it, which in an
+   * `@prometheus-io/client` reports the metric name but not who registered it, which in an
    * application composing several libraries is the hard half of the question.
    */
   it('names the contributor when its registration fails', () => {
@@ -227,7 +227,7 @@ describe('applyContributions', () => {
    * The original failure survives. Edge case: chained cause.
    *
    * The wrapper replaces the message, so without chaining the cause the actual
-   * `prom-client` error — the only thing that says what went wrong — would be
+   * `@prometheus-io/client` error — the only thing that says what went wrong — would be
    * lost.
    */
   it('chains the underlying registration error as the cause', () => {

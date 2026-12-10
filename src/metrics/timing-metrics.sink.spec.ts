@@ -8,8 +8,8 @@
  * that a throwing metric never propagates out of the sink; and that a second
  * bridge over the same registry reuses the metrics instead of failing on a
  * duplicate registration.
- * Mocks: a real `prom-client` registry loaded lazily for the behavioral tests;
- * a hand-built failing `prom-client` module for the swallow-on-failure test.
+ * Mocks: a real `@prometheus-io/client` registry loaded lazily for the behavioral tests;
+ * a hand-built failing `@prometheus-io/client` module for the swallow-on-failure test.
  */
 import { fakeOf } from '../__tests__/nest-fakes'
 import type { ITimingSink, RequestTimingSample } from '../timing/timing.interfaces'
@@ -37,7 +37,7 @@ describe('TimingMetricsSink', () => {
    * bounded label set with a stringified status code.
    */
   it('feeds both HTTP metrics with bounded labels and the duration in seconds', async () => {
-    const promClient = await import('prom-client')
+    const promClient = await import('@prometheus-io/client')
     const registry = new promClient.Registry()
     const sink = new TimingMetricsSink(registry, promClient)
 
@@ -62,7 +62,7 @@ describe('TimingMetricsSink', () => {
    * confirming the counter is incremented once per recorded sample.
    */
   it('increments the counter once per recorded sample', async () => {
-    const promClient = await import('prom-client')
+    const promClient = await import('@prometheus-io/client')
     const registry = new promClient.Registry()
     const sink = new TimingMetricsSink(registry, promClient)
 
@@ -79,11 +79,11 @@ describe('TimingMetricsSink', () => {
    * Idempotent construction over a shared registry.
    *
    * A second bridge built against a registry that already holds the metrics
-   * must reuse them rather than throw `prom-client`'s duplicate-registration
+   * must reuse them rather than throw `@prometheus-io/client`'s duplicate-registration
    * error, so both bridges write to the same series.
    */
   it('reuses existing metrics when a second bridge is built over the same registry', async () => {
-    const promClient = await import('prom-client')
+    const promClient = await import('@prometheus-io/client')
     const registry = new promClient.Registry()
     const first = new TimingMetricsSink(registry, promClient)
 
@@ -105,7 +105,7 @@ describe('TimingMetricsSink', () => {
    * fail fast with a descriptive error instead of a later runtime type failure.
    */
   it('throws when a non-counter metric already holds the counter name', async () => {
-    const promClient = await import('prom-client')
+    const promClient = await import('@prometheus-io/client')
     const registry = new promClient.Registry()
     new promClient.Histogram({
       name: 'http_requests_total',
@@ -125,7 +125,7 @@ describe('TimingMetricsSink', () => {
    * wrong type must be rejected at construction with a descriptive error.
    */
   it('throws when a non-histogram metric already holds the histogram name', async () => {
-    const promClient = await import('prom-client')
+    const promClient = await import('@prometheus-io/client')
     const registry = new promClient.Registry()
     new promClient.Counter({
       name: 'http_request_duration_seconds',

@@ -3,8 +3,8 @@
  * Consumer load gate.
  *
  * Every other gate reads the source or the type declarations. This one packs the
- * tarball, lays it out the way npm would, and loads every subpath from it — in
- * ESM and in CommonJS — asserting the values each one is supposed to export are
+ * tarball, lays it out the way npm would, and loads every subpath from it — with
+ * `import` and with `require` — asserting the values each one is supposed to export are
  * really there.
  *
  * `attw` proves the declarations *resolve*; it never runs the JavaScript. A
@@ -109,7 +109,7 @@ const SUBPATHS = {
  * installed here as devDependencies, so a leaked import still resolves and every
  * other gate stays green. This one fails.
  */
-const LAZY_PEERS = ['prom-client', '@nestjs/swagger', '@opentelemetry/api', 'helmet']
+const LAZY_PEERS = ['@prometheus-io/client', '@nestjs/swagger', '@opentelemetry/api', 'helmet']
 
 const probeBody = `
 const failures = []
@@ -132,45 +132,50 @@ console.log('  ✓ ' + FORMAT + ': ' + Object.keys(SUBPATHS).length + ' subpath(
 
 const specifier = (subpath) => (subpath === '.' ? packageName : packageName + subpath.slice(1))
 
-const esmProbe = `${Object.keys(SUBPATHS)
-  .map((s, i) => `import * as m${i} from '${specifier(s)}'`)
-  .join('\n')}
-const SUBPATHS = ${JSON.stringify(SUBPATHS)}
-const loaded = { ${Object.keys(SUBPATHS)
-  .map((s, i) => `'${s}': m${i}`)
-  .join(', ')} }
-const FORMAT = 'ESM'
-${probeBody}`
+// Preloaded with `--import`: records every module either loader resolves. `require.cache` would not
+// do, since an `import` inside the ES module bundle never appears in it.
+const recorder = `import { registerHooks } from 'node:module'
+globalThis.resolved = []
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    const result = nextResolve(specifier, context)
+    globalThis.resolved.push(result.url)
+    return result
+  }
+})
+`
 
-// Only the CommonJS probe can answer "was this module loaded?" — `require.cache`
-// is the module registry, and ESM exposes no equivalent. One format is enough:
-// both formats are built from the same sources, so a leaked import is in both.
+// `@nestjs/common` is imported statically by the root bundle, so a record without it saw nothing.
 const peerGuard = `
-// Separators are normalized before matching: on Windows the cache keys are
-// backslash-delimited, and a forward-slash-only check would never match — the
-// guard would pass by never firing, which is worse than not having it.
-const cached = Object.keys(require.cache).map((file) => file.split('\\\\').join('/'))
-const leaked = LAZY_PEERS.filter((peer) =>
-  cached.some((file) => file.includes('node_modules/' + peer + '/'))
-)
+const saw = (name) => globalThis.resolved.some((url) => url.includes('node_modules/' + name + '/'))
+const leaked = LAZY_PEERS.filter(saw)
+if (!saw('@nestjs/common')) {
+  console.error('  ✗ ' + FORMAT + ': the resolution recorder saw no peer, so it proves nothing')
+  process.exit(1)
+}
 if (leaked.length) {
   console.error('  ✗ optional peer loaded with its feature disabled: ' + leaked.join(', '))
   process.exit(1)
 }
-console.log('  ✓ CJS: ' + LAZY_PEERS.length + ' optional peer(s) stayed unloaded')
+console.log('  ✓ ' + FORMAT + ': ' + LAZY_PEERS.length + ' optional peer(s) stayed unloaded')
 `
 
-const cjsProbe = `${Object.keys(SUBPATHS)
-  .map((s, i) => `const m${i} = require('${specifier(s)}')`)
+/** The probe that loads every subpath, one statement per subpath from `load`. */
+const loadProbe = (format, load) => `${Object.keys(SUBPATHS)
+  .map((s, i) => load(i, specifier(s)))
   .join('\n')}
 const SUBPATHS = ${JSON.stringify(SUBPATHS)}
 const LAZY_PEERS = ${JSON.stringify(LAZY_PEERS)}
 const loaded = { ${Object.keys(SUBPATHS)
   .map((s, i) => `'${s}': m${i}`)
   .join(', ')} }
-const FORMAT = 'CJS'
+const FORMAT = '${format}'
 ${probeBody}
 ${peerGuard}`
+
+// A dynamic `import` so the recorder is in place before the first subpath is resolved.
+const esmProbe = loadProbe('import', (i, from) => `const m${i} = await import('${from}')`)
+const cjsProbe = loadProbe('require', (i, from) => `const m${i} = require('${from}')`)
 
 /**
  * Cross-entry boot probe: the package root registers the module, the `./openapi`
@@ -185,11 +190,11 @@ ${peerGuard}`
  * down the boot of an application that never asked for a document.
  *
  * The decorator is applied as a plain call rather than with `@` syntax so the
- * probe is valid JavaScript in both module formats with no transpiler involved.
+ * probe is valid JavaScript under `import` and `require` with no transpiler involved.
  */
 /**
  * A name planted on `Object.prototype` after boot, with metrics on: the scrape is answered `503` and the
- * process lives. Without the guard at the scrape, `prom-client` throws from a collector, outside any promise
+ * process lives. Without the guard at the scrape, `@prometheus-io/client` throws from a collector, outside any promise
  * a scrape can catch, and the process dies. Run in a child process against the packed artifact.
  */
 const scrapeProbe = `
@@ -362,7 +367,7 @@ import { Module } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { BymaxCoreModule } from '${specifier('.')}'
 import { applyBymaxOpenApi } from '${specifier('./openapi')}'
-const FORMAT = 'ESM'
+const FORMAT = 'import'
 ${bootBody}`
 
 const cjsBoot = `require('reflect-metadata')
@@ -370,7 +375,7 @@ const { Module } = require('@nestjs/common')
 const { NestFactory } = require('@nestjs/core')
 const { BymaxCoreModule } = require('${specifier('.')}')
 const { applyBymaxOpenApi } = require('${specifier('./openapi')}')
-const FORMAT = 'CJS'
+const FORMAT = 'require'
 // Wrapped because a CommonJS file has no top-level await. The rejection handler
 // is not decoration: without it a throw inside the IIFE would leave the exit
 // code at 0 and the gate would report a pass.
@@ -442,6 +447,7 @@ try {
     join(consumerDir, 'package.json'),
     `${JSON.stringify({ name: 'consumer-runtime-check', private: true, version: '0.0.0', type: 'module' }, null, 2)}\n`
   )
+  writeFileSync(join(consumerDir, 'record.mjs'), recorder)
   writeFileSync(join(consumerDir, 'probe.mjs'), esmProbe)
   writeFileSync(join(consumerDir, 'probe.cjs'), cjsProbe)
   writeFileSync(join(consumerDir, 'boot.mjs'), esmBoot)
@@ -461,7 +467,8 @@ try {
     'planted.cjs'
   ]) {
     try {
-      process.stdout.write(run('node', [probe], { cwd: consumerDir, stdio: 'pipe' }))
+      const args = probe.startsWith('probe.') ? ['--import', './record.mjs', probe] : [probe]
+      process.stdout.write(run('node', args, { cwd: consumerDir, stdio: 'pipe' }))
     } catch (error) {
       process.stdout.write(error.stdout ?? '')
       process.stderr.write(error.stderr ?? '')
@@ -482,4 +489,4 @@ if (failed) {
   process.exit(1)
 }
 
-console.log('✓ Every subpath loads in ESM and CommonJS.')
+console.log('✓ Every subpath loads with `import` and with `require`.')

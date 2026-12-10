@@ -43,6 +43,23 @@ class CodedMiddleware implements NestMiddleware {
   }
 }
 
+/** Throws a 415 with no body-pipeline cause before routing. */
+@Injectable()
+class PlainMediaMiddleware implements NestMiddleware {
+  use(): never {
+    throw new HttpException('tenant media rule', 415)
+  }
+}
+
+/** Hands Express an `http-errors` shaped 401 that marks its message as not for the client. */
+@Injectable()
+class HiddenMiddleware implements NestMiddleware {
+  use(_request: unknown, _response: unknown, next: (error: unknown) => void): void {
+    const hidden = { status: 401, statusCode: 401, expose: false }
+    next(Object.assign(new Error('token table lookup'), hidden))
+  }
+}
+
 /** Routes whose own refusals happen after the route matched. */
 @Controller('p')
 class ProbeController {
@@ -54,6 +71,11 @@ class ProbeController {
   @Get('num/:id')
   num(@Param('id', ParseIntPipe) id: number): number {
     return id
+  }
+
+  @Get('wrapped')
+  wrapped(): never {
+    throw new HttpException('handler media rule', 415, { cause: { type: 'charset.unsupported' } })
   }
 
   @Get('typed')
@@ -107,6 +129,8 @@ class ProbeModule {
   configure(consumer: MiddlewareConsumer): void {
     consumer.apply(PlainMiddleware).forRoutes('mw-plain')
     consumer.apply(CodedMiddleware).forRoutes('mw-coded')
+    consumer.apply(PlainMediaMiddleware).forRoutes('mw-media')
+    consumer.apply(HiddenMiddleware).forRoutes('mw-hidden')
   }
 }
 
@@ -210,6 +234,28 @@ describe('refusals before routing', () => {
     const res = await request(app.getHttpServer()).get('/mw-coded')
     expect(res.status).toBe(400)
     expect(res.body).toMatchObject({ code: 'TENANT_REQUIRED', message: 'tenant header missing' })
+  })
+
+  it('keeps the message of a pre-routing 415 that no body-pipeline error caused', async () => {
+    /* No `cause`, so the text is the application's own. */
+    const res = await request(app.getHttpServer()).get('/mw-media')
+    expect(res.status).toBe(415)
+    expect(res.body.message).toBe('tenant media rule')
+  })
+
+  it('keeps the message of a typed-cause exception raised once a route matched', async () => {
+    /* A handler may wrap a parser error of its own; the route is what tells them apart. */
+    const res = await request(app.getHttpServer()).get('/p/wrapped')
+    expect(res.status).toBe(415)
+    expect(res.body.message).toBe('handler media rule')
+  })
+
+  it('answers the status text for a 4xx a middleware marked as not exposed', async () => {
+    /* The adapter builds the exception from the status, so the error's own text stays private. */
+    const res = await request(app.getHttpServer()).get('/mw-hidden')
+    expect(res.status).toBe(401)
+    expect(res.body.message).toBe('Unauthorized')
+    expect(JSON.stringify(res.body)).not.toContain('token table')
   })
 
   it('keys the fixed message on the body-pipeline type, not on the message text', async () => {

@@ -12,6 +12,25 @@ heading here.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-09
+
+### Changed
+
+- **Breaking within 1.x: the stack moved to its current majors.** Node.js 26 or newer; `@nestjs/common` and `@nestjs/core` `^12.6.0`; the optional peers `@nestjs/swagger` `^12.1.0`, `@opentelemetry/api` `^1.10.0` and `helmet` `^9.0.0`. Each peer names one major.
+- **Breaking within 1.x: the package ships ESM only.** The CommonJS build, `main`, `module` and `typesVersions` are gone, and each subpath exports `types` and `default`. Node 26 still loads it with `require`. A compiler on `moduleResolution: "node10"` no longer finds the types.
+- **Breaking within 1.x: the metrics peer is `@prometheus-io/client` `^0.16.1`, the successor of the deprecated `prom-client`.** `MetricsRegistry` is its `Registry`. In its types `MetricType` is a string union, and `Counter`, `Gauge`, `Histogram` and `Summary` written without a type argument accept no label names. Its error messages name the metric or the labels they refuse.
+- **`GET /metrics` gains two default metrics while `collectDefaultMetrics` is on:** `nodejs_eventloop_utilization_summary` and `nodejs_eventloop_utilization_histogram`, sampled by a 100 ms interval that does not keep the process alive. The other metrics keep their names, types, help texts and labels.
+- **A 4xx error of the `http-errors` shape that reaches the Express error handler with `expose: false` answers its own status with the status text.** It answered `500` and reached `onUnexpectedError`. NestJS 12 wraps it in an `HttpException` before the filter sees it. The fixed messages for requests refused before routing are unchanged.
+- **A request-scoped binding of a token the exception filter injects is refused by NestJS itself,** so the boot error is Nest's and no longer names the token. With `forRootAsync` the boot now fails even while the envelope is disabled.
+
+**Apply to a derived backend:**
+
+1. Run Node 26 or newer, and upgrade NestJS to 12.6 and the optional peers you use to the ranges above.
+2. Replace `prom-client` with `@prometheus-io/client` `^0.16.1` in your dependencies and imports. Your collectors, every library that publishes metrics and this package must resolve the same copy: a collector from `prom-client` registers on `prom-client`'s own default registry, not on this one.
+3. Give a label type to a metric you declare as a bare type, such as `Counter<'route'>`.
+4. Bind a singleton to `BYMAX_CORRELATION_PROVIDER`, `BYMAX_UNEXPECTED_ERROR_SINK` and `BYMAX_TRACE_CONTEXT`, whether or not the envelope is enabled.
+5. If an alert counts `500`s from errors your middleware passes to `next` with `expose: false`, count their own status instead.
+
 ## [1.7.4] - 2026-12-07
 
 ### Changed
@@ -2140,7 +2159,8 @@ have regressed from. They are kept because the reasoning is worth having.
 [1.6.18]: https://github.com/bymaxone/nest-core/compare/v1.6.17...v1.6.18
 [1.6.17]: https://github.com/bymaxone/nest-core/compare/v1.6.16...v1.6.17
 [1.6.16]: https://github.com/bymaxone/nest-core/compare/v1.6.15...v1.6.16
-[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.7.4...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/bymaxone/nest-core/compare/v1.7.4...v1.8.0
 [1.7.4]: https://github.com/bymaxone/nest-core/compare/v1.7.3...v1.7.4
 [1.7.3]: https://github.com/bymaxone/nest-core/compare/v1.7.2...v1.7.3
 [1.7.2]: https://github.com/bymaxone/nest-core/compare/v1.7.1...v1.7.2

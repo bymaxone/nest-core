@@ -1,7 +1,7 @@
 {
   "name": "@bymax-one/nest-core",
-  "version": "1.7.4",
-  "description": "Zero-dependency NestJS 11 application foundation kit: error-envelope exception filter, request-timing middleware, pagination helpers, health endpoints with indicator discovery, an optional Prometheus metrics endpoint with a contribution contract, OpenAPI documents in development, and OpenTelemetry trace correlation.",
+  "version": "1.8.0",
+  "description": "Zero-dependency NestJS 12 application foundation kit: error-envelope exception filter, request-timing middleware, pagination helpers, health endpoints with indicator discovery, an optional Prometheus metrics endpoint with a contribution contract, OpenAPI documents in development, and OpenTelemetry trace correlation.",
   "author": "Bymax One <support@bymax.one>",
   "license": "MIT",
   "homepage": "https://github.com/bymaxone/nest-core#readme",
@@ -20,78 +20,35 @@
     "README.md",
     "CHANGELOG.md"
   ],
-  "main": "./dist/index.cjs",
-  "types": "./dist/index.d.cts",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/index.mjs"
-      },
-      "require": {
-        "types": "./dist/index.d.cts",
-        "default": "./dist/index.cjs"
-      }
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.mjs"
     },
     "./pagination": {
-      "import": {
-        "types": "./dist/pagination/index.d.ts",
-        "default": "./dist/pagination/index.mjs"
-      },
-      "require": {
-        "types": "./dist/pagination/index.d.cts",
-        "default": "./dist/pagination/index.cjs"
-      }
+      "types": "./dist/pagination/index.d.ts",
+      "default": "./dist/pagination/index.mjs"
     },
     "./health": {
-      "import": {
-        "types": "./dist/health/index.d.ts",
-        "default": "./dist/health/index.mjs"
-      },
-      "require": {
-        "types": "./dist/health/index.d.cts",
-        "default": "./dist/health/index.cjs"
-      }
+      "types": "./dist/health/index.d.ts",
+      "default": "./dist/health/index.mjs"
     },
     "./metrics": {
-      "import": {
-        "types": "./dist/metrics/index.d.ts",
-        "default": "./dist/metrics/index.mjs"
-      },
-      "require": {
-        "types": "./dist/metrics/index.d.cts",
-        "default": "./dist/metrics/index.cjs"
-      }
+      "types": "./dist/metrics/index.d.ts",
+      "default": "./dist/metrics/index.mjs"
     },
     "./http": {
-      "import": {
-        "types": "./dist/http/index.d.ts",
-        "default": "./dist/http/index.mjs"
-      },
-      "require": {
-        "types": "./dist/http/index.d.cts",
-        "default": "./dist/http/index.cjs"
-      }
+      "types": "./dist/http/index.d.ts",
+      "default": "./dist/http/index.mjs"
     },
     "./idempotency": {
-      "import": {
-        "types": "./dist/idempotency/index.d.ts",
-        "default": "./dist/idempotency/index.mjs"
-      },
-      "require": {
-        "types": "./dist/idempotency/index.d.cts",
-        "default": "./dist/idempotency/index.cjs"
-      }
+      "types": "./dist/idempotency/index.d.ts",
+      "default": "./dist/idempotency/index.mjs"
     },
     "./openapi": {
-      "import": {
-        "types": "./dist/openapi/index.d.ts",
-        "default": "./dist/openapi/index.mjs"
-      },
-      "require": {
-        "types": "./dist/openapi/index.d.cts",
-        "default": "./dist/openapi/index.cjs"
-      }
+      "types": "./dist/openapi/index.d.ts",
+      "default": "./dist/openapi/index.mjs"
     },
     "./package.json": "./package.json"
   },
@@ -100,7 +57,7 @@
     "check:file-length": "node scripts/check-file-length.mjs",
     "check:function-length": "node scripts/check-function-length.mjs",
     "check:spec-headers": "node scripts/check-spec-headers.mjs",
-    "check:exports": "attw --pack . --profile strict",
+    "check:exports": "attw --pack . --profile esm-only",
     "check:mutants": "node scripts/check-mutation-directives.mjs",
     "check:published": "node scripts/check-published-surface.mjs",
     "check:trufflehog-version": "node scripts/check-trufflehog-version.mjs",
@@ -117,11 +74,11 @@
     "prepublishOnly": "pnpm clean && pnpm typecheck && pnpm lint && pnpm check:mutants && pnpm test:cov:all && pnpm build && pnpm size && pnpm check:published",
     "release": "npm publish --provenance --access public",
     "size": "node scripts/check-dist-fresh.mjs --also tsup.config.ts --also package.json --also tsconfig.json --also tsconfig.build.json && node scripts/check-size.mjs",
-    "test": "jest",
-    "test:cov": "jest --coverage",
-    "test:cov:all": "jest --config jest.coverage.config.ts --coverage",
-    "test:e2e": "jest --config jest.e2e.config.ts",
-    "test:watch": "jest --watch",
+    "test": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js",
+    "test:cov": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --coverage",
+    "test:cov:all": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --config jest.coverage.config.ts --coverage",
+    "test:e2e": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --config jest.e2e.config.ts",
+    "test:watch": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --watch",
     "typecheck": "tsc --noEmit"
   },
   "lint-staged": {
@@ -134,12 +91,12 @@
     ]
   },
   "peerDependencies": {
-    "@nestjs/common": "^11.0.16",
-    "@nestjs/core": "^11.1.18",
-    "@nestjs/swagger": "^11.0.0",
-    "@opentelemetry/api": "^1.9.0",
-    "helmet": "^8.0.0",
-    "prom-client": "^15.0.0",
+    "@nestjs/common": "^12.6.0",
+    "@nestjs/core": "^12.6.0",
+    "@nestjs/swagger": "^12.1.0",
+    "@opentelemetry/api": "^1.10.0",
+    "helmet": "^9.0.0",
+    "@prometheus-io/client": "^0.16.1",
     "reflect-metadata": "^0.2.0",
     "rxjs": "^7.0.0"
   },
@@ -153,56 +110,56 @@
     "helmet": {
       "optional": true
     },
-    "prom-client": {
+    "@prometheus-io/client": {
       "optional": true
     }
   },
   "devDependencies": {
-    "@arethetypeswrong/cli": "^0.18.2",
-    "@commitlint/cli": "^21.2.1",
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.2.0",
-    "@eslint/js": "^9.39.4",
-    "@nestjs/common": "^11.1.20",
-    "@nestjs/core": "^11.1.20",
-    "@nestjs/platform-express": "^11.1.20",
-    "@nestjs/platform-fastify": "^11.2.4",
-    "@nestjs/swagger": "^11.4.6",
-    "@nestjs/testing": "^11.1.20",
-    "@opentelemetry/api": "^1.9.1",
-    "@opentelemetry/context-async-hooks": "^3.0.0",
-    "@stryker-mutator/core": "^9",
-    "@stryker-mutator/jest-runner": "^9",
-    "@stryker-mutator/typescript-checker": "^9",
+    "@eslint/js": "^10.0.1",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/platform-express": "^12.6.3",
+    "@nestjs/platform-fastify": "^12.6.3",
+    "@nestjs/swagger": "^12.1.3",
+    "@nestjs/testing": "^12.6.3",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/context-async-hooks": "^3.1.2",
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/jest-runner": "^10.1.1",
+    "@stryker-mutator/typescript-checker": "^10.1.1",
     "@types/express": "^5.0.6",
     "@types/jest": "^30.0.0",
-    "@types/node": "^24",
-    "@types/supertest": "^7.2.0",
-    "@typescript-eslint/eslint-plugin": "^8.59.3",
-    "@typescript-eslint/parser": "^8.59.3",
+    "@types/node": "^26.6.11",
+    "@types/supertest": "^7.2.1",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
+    "@typescript/native": "npm:typescript@^7.0.2",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
-    "eslint": "^9.39.4",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-import-resolver-typescript": "^4.4.4",
-    "eslint-plugin-import": "^2.32.0",
-    "eslint-plugin-prettier": "^5.5.5",
-    "eslint-plugin-security": "^4.0.0",
-    "fastify": "^5.12.5",
-    "globals": "^17.6.0",
-    "helmet": "^8.3.0",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-import-resolver-typescript": "^4.4.6",
+    "eslint-plugin-import-x": "^4.19.0",
+    "eslint-plugin-prettier": "^5.5.7",
+    "eslint-plugin-security": "^4.2.1",
+    "fastify": "^5.12.8",
+    "globals": "^17.15.0",
+    "helmet": "^9.0.0",
     "husky": "^9.1.7",
-    "jest": "^30.4.2",
-    "lint-staged": "^17.2.0",
-    "nestjs-core-floor": "npm:@nestjs/core@11.1.18",
-    "prettier": "^3.8.3",
-    "prom-client": "^15.1.3",
+    "jest": "^30.5.2",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.2",
+    "@prometheus-io/client": "^0.16.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.0",
-    "supertest": "^7.3.1",
-    "ts-jest": "^29.4.9",
+    "rxjs": "^7.8.2",
+    "supertest": "^7.3.2",
+    "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",
     "tsup": "^9.0.0",
-    "typescript": "^5.9.3"
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
   },
   "keywords": [
     "nestjs",
@@ -222,34 +179,11 @@
   ],
   "packageManager": "pnpm@12.28.0",
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=26.0.0"
   },
   "publishConfig": {
     "access": "public",
     "provenance": true,
     "registry": "https://registry.npmjs.org/"
-  },
-  "module": "./dist/index.mjs",
-  "typesVersions": {
-    "*": {
-      "pagination": [
-        "./dist/pagination/index.d.cts"
-      ],
-      "health": [
-        "./dist/health/index.d.cts"
-      ],
-      "openapi": [
-        "./dist/openapi/index.d.cts"
-      ],
-      "metrics": [
-        "./dist/metrics/index.d.cts"
-      ],
-      "http": [
-        "./dist/http/index.d.cts"
-      ],
-      "idempotency": [
-        "./dist/idempotency/index.d.cts"
-      ]
-    }
   }
 }

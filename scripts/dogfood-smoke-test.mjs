@@ -3,9 +3,9 @@
  * Dogfood smoke test, validates the published package shape before tagging.
  *
  * What this script validates:
- *   1. Build artifacts exist for every subpath (ESM, CJS, .d.ts, .d.cts)
+ *   1. Build artifacts exist for every subpath (ESM, .d.ts)
  *   2. ESM import resolves and exposes every expected named export
- *   3. CJS require resolves and exposes every expected named export
+ *   3. `require` loads the same module and exposes every expected named export
  *   4. The tarball contains only dist/ + meta files (the listing of `PACKAGE_TARBALL`, or an
  *      `npm pack --dry-run` of the working tree without it)
  *   5. Scaffolds a minimal consumer in an OS temp dir (os.tmpdir()), installs the tarball (or,
@@ -83,6 +83,12 @@ const SUBPATHS = [
     exports: ['applyHttpFloors']
   },
   {
+    label: './idempotency',
+    distName: 'idempotency/index',
+    specifier: '@bymax-one/nest-core/idempotency',
+    exports: ['BYMAX_IDEMPOTENCY_STORE', 'InMemoryIdempotencyStore']
+  },
+  {
     label: './metrics',
     distName: 'metrics/index',
     specifier: '@bymax-one/nest-core/metrics',
@@ -112,7 +118,7 @@ function section(title) {
 
 section('1. Build artifacts')
 for (const { distName } of SUBPATHS) {
-  for (const ext of ['mjs', 'cjs', 'd.ts', 'd.cts']) {
+  for (const ext of ['mjs', 'd.ts']) {
     const rel = `dist/${distName}.${ext}`
     const abs = resolve(packageRoot, rel)
     if (!existsSync(abs)) {
@@ -138,19 +144,19 @@ for (const { label, distName, exports: expected } of SUBPATHS) {
   pass(`${label}: ESM import resolved`)
 }
 
-// -- 3. CJS named exports ------------------------------------------------------
+// -- 3. Named exports through require ------------------------------------------
 
-section('3. CJS named exports')
+section('3. require named exports')
 for (const { label, distName, exports: expected } of SUBPATHS) {
-  const mod = req(resolve(packageRoot, `dist/${distName}.cjs`))
+  const mod = req(resolve(packageRoot, `dist/${distName}.mjs`))
   for (const name of expected) {
     if (name in mod) {
-      pass(`${label}: cjs export ${name}`)
+      pass(`${label}: required export ${name}`)
     } else {
-      fail(`${label}: missing cjs export ${name}`)
+      fail(`${label}: missing required export ${name}`)
     }
   }
-  pass(`${label}: CJS require resolved`)
+  pass(`${label}: require resolved`)
 }
 
 // -- 4. Tarball contents -------------------------------------------------------
