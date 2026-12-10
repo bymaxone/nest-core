@@ -4,7 +4,8 @@
  * Layer: integration.
  * Goal: the body pipeline's and the router's own messages quote the request (a JSON excerpt, a
  * header value, the path), so none of them may reach the envelope, while statuses stay and a
- * refusal raised once a route matched keeps its message.
+ * refusal raised once a route matched keeps its message, unless a middleware on that route ran the
+ * body parser and the adapter copied its text.
  * Mocks: none; a real Express Nest app is driven with supertest.
  */
 import {
@@ -23,6 +24,7 @@ import {
 } from '@nestjs/common'
 import type { INestApplication } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
+import { createRequire } from 'node:module'
 import request from 'supertest'
 
 import { BymaxCoreModule } from '../core.module'
@@ -58,6 +60,11 @@ class HiddenMiddleware implements NestMiddleware {
     const hidden = { status: 401, statusCode: 401, expose: false }
     next(Object.assign(new Error('token table lookup'), hidden))
   }
+}
+
+/** The Express the adapter runs, for its real body parser. */
+const express = createRequire(require.resolve('@nestjs/platform-express'))('express') as {
+  json(options: { limit: number }): NestMiddleware['use']
 }
 
 /** Routes whose own refusals happen after the route matched. */
@@ -293,5 +300,58 @@ describe('refusals before routing', () => {
     const none = await request(app.getHttpServer()).get('/p/no-message')
     expect(none.status).toBe(409)
     expect(none.body.message).toBe('Http Exception')
+  })
+})
+
+/** A route whose body is parsed by a middleware, so it has matched when the parser refuses. */
+@Controller('late')
+class LateParserController {
+  @Post()
+  take(): string {
+    return 'taken'
+  }
+}
+
+/** Parses the body of its own route only, with a limit a short body passes. */
+@Module({ controllers: [LateParserController] })
+class LateParserModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(express.json({ limit: 16 })).forRoutes(LateParserController)
+  }
+}
+
+describe('a body parser run by a middleware on a matched route', () => {
+  let app: INestApplication
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [BymaxCoreModule.forRoot(), LateParserModule]
+    }).compile()
+    app = moduleRef.createNestApplication({ bodyParser: false })
+    await app.init()
+  })
+
+  afterAll(async () => {
+    await app?.close()
+  })
+
+  it.each([
+    ['invalid JSON', 'application/json', 'hunter2', 400, 'Malformed request'],
+    [
+      'an oversized body',
+      'application/json',
+      '{"a":"xxxxxxxxxxxxxxxx"}',
+      413,
+      'Request entity too large'
+    ],
+    ['an unknown charset', 'application/json; charset=NOPE', '{}', 415, 'Unsupported media type']
+  ])('returns the fixed message for %s', async (_what, type, body, status, message) => {
+    /* The parser's own text quotes the body or the header the client sent. */
+    const res = await request(app.getHttpServer())
+      .post('/late')
+      .set('content-type', type)
+      .send(body)
+    expect(res.status).toBe(status)
+    expect(res.body.message).toBe(message)
   })
 })

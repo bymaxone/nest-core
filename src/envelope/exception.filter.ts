@@ -295,11 +295,12 @@ function resolveExposedClientError(exception: unknown): ExposedClientError | und
 }
 
 /**
- * The fixed message for an `HttpException` an adapter built from a refusal before routing.
+ * The fixed message for an `HttpException` an adapter built from a refusal of the request.
  *
  * The adapter's message is the original's, which quotes the request. A body-pipeline original is
- * named by the string `type` of the exception's `cause`. Every 400 counts whatever its cause: the
- * router's own refusal of an undecodable path carries no `type`.
+ * named by the string `type` of the exception's `cause`; its copied message is replaced on any
+ * route, since a middleware may parse after routing. Before routing every 400 counts whatever its
+ * cause: the router's own refusal of an undecodable path carries no `type`.
  *
  * @param exception - The HTTP exception being formatted.
  * @param status - Its status.
@@ -315,8 +316,12 @@ function preRoutingMessage(
   if (fixed === undefined) {
     return undefined
   }
-  const cause = exception.cause as { type?: unknown } | null | undefined
-  if (status !== 400 && typeof cause?.type !== 'string') {
+  const cause = exception.cause as { type?: unknown; message?: unknown } | null | undefined
+  const parsed = typeof cause?.type === 'string'
+  if (parsed && cause.message === exception.message) {
+    return fixed
+  }
+  if (status !== 400 && !parsed) {
     return undefined
   }
   return readRequestInfo(request as RequestShape).route === UNMATCHED_ROUTE ? fixed : undefined
