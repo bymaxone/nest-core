@@ -186,3 +186,34 @@ describe('request timing on the Fastify adapter', () => {
     expect(samples).toHaveLength(4)
   })
 })
+
+describe('a server fault Fastify raises', () => {
+  let app: NestFastifyApplication
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [BymaxCoreModule.forRoot()]
+    }).compile()
+    app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter())
+    app
+      .getHttpAdapter()
+      .getInstance()
+      .addHook('onRequest', async () => {
+        throw Object.assign(new Error('pool exhausted'), { name: 'FastifyError', statusCode: 503 })
+      })
+    await app.init()
+    await app.getHttpAdapter().getInstance().ready()
+  })
+
+  afterAll(async () => {
+    await app?.close()
+  })
+
+  it('answers 500 for a 5xx FastifyError, without its text', async () => {
+    /* The adapter leaves it unmapped, so its status does not reach the envelope. */
+    const res = await app.inject({ method: 'GET', url: '/anything' })
+
+    expect(res.statusCode).toBe(500)
+    expect(res.body).not.toContain('pool exhausted')
+  })
+})

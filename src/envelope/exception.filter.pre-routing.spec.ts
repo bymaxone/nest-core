@@ -29,6 +29,15 @@ import request from 'supertest'
 
 import { BymaxCoreModule } from '../core.module'
 
+/** The fields `http-errors` puts on a 400 whose message the client may read. */
+const EXPOSED_400 = { status: 400, statusCode: 400, expose: true }
+
+/** Rethrows a failure that carries a `type` as a 400, under the failure's own message. */
+function rethrow(fields: { statusCode: number; expose?: boolean }): never {
+  const failure = Object.assign(new Error('Your card was declined.'), { type: 'card', ...fields })
+  throw new BadRequestException(failure.message, { cause: failure })
+}
+
 /** Throws a plain 400 before routing, the way a consumer's tenant middleware would. */
 @Injectable()
 class PlainMiddleware implements NestMiddleware {
@@ -62,6 +71,38 @@ class HiddenMiddleware implements NestMiddleware {
   }
 }
 
+/** Hands Express an exposed `http-errors` shaped 400 carrying the application's own text. */
+@Injectable()
+class ExposedMiddleware implements NestMiddleware {
+  use(_request: unknown, _response: unknown, next: (error: unknown) => void): void {
+    next(Object.assign(new Error('Missing tenant header'), EXPOSED_400))
+  }
+}
+
+/** Hands Express an exposed 400 `SyntaxError`, whose text quotes what it parsed. */
+@Injectable()
+class ExposedSyntaxMiddleware implements NestMiddleware {
+  use(_request: unknown, _response: unknown, next: (error: unknown) => void): void {
+    next(Object.assign(new SyntaxError('quoted hunter2'), EXPOSED_400))
+  }
+}
+
+/** Hands Express an exposed 400 `URIError`, whose text quotes what it decoded. */
+@Injectable()
+class ExposedUriMiddleware implements NestMiddleware {
+  use(_request: unknown, _response: unknown, next: (error: unknown) => void): void {
+    next(Object.assign(new URIError('quoted hunter2'), EXPOSED_400))
+  }
+}
+
+/** Hands Express a `SyntaxError` that carries no status, as server code raises one. */
+@Injectable()
+class ServerSyntaxMiddleware implements NestMiddleware {
+  use(_request: unknown, _response: unknown, next: (error: unknown) => void): void {
+    next(new SyntaxError('quoted hunter2'))
+  }
+}
+
 /** The Express the adapter runs, for its real body parser. */
 const express = createRequire(require.resolve('@nestjs/platform-express'))('express') as {
   json(options: { limit: number }): NestMiddleware['use']
@@ -78,6 +119,16 @@ class ProbeController {
   @Get('num/:id')
   num(@Param('id', ParseIntPipe) id: number): number {
     return id
+  }
+
+  @Get('rethrown')
+  rethrown(): never {
+    return rethrow({ statusCode: 400 })
+  }
+
+  @Get('rethrown-other-status')
+  rethrownOtherStatus(): never {
+    return rethrow({ statusCode: 402, expose: true })
   }
 
   @Get('wrapped')
@@ -138,6 +189,10 @@ class ProbeModule {
     consumer.apply(CodedMiddleware).forRoutes('mw-coded')
     consumer.apply(PlainMediaMiddleware).forRoutes('mw-media')
     consumer.apply(HiddenMiddleware).forRoutes('mw-hidden')
+    consumer.apply(ExposedMiddleware).forRoutes('mw-exposed')
+    consumer.apply(ExposedSyntaxMiddleware).forRoutes('mw-exposed-syntax')
+    consumer.apply(ExposedUriMiddleware).forRoutes('mw-exposed-uri')
+    consumer.apply(ServerSyntaxMiddleware).forRoutes('mw-server-syntax')
   }
 }
 
@@ -255,6 +310,40 @@ describe('refusals before routing', () => {
     const res = await request(app.getHttpServer()).get('/p/wrapped')
     expect(res.status).toBe(415)
     expect(res.body.message).toBe('handler media rule')
+  })
+
+  it.each([
+    ['carries no `expose` flag', 'rethrown'],
+    ['names another status', 'rethrown-other-status']
+  ])('keeps the message of a rethrown failure whose cause %s', async (_why, path) => {
+    /* A `type` and a copied message alone do not make the application's failure a parser one. */
+    const res = await request(app.getHttpServer()).get(`/p/${path}`)
+    expect(res.status).toBe(400)
+    expect(res.body.message).toBe('Your card was declined.')
+  })
+
+  it('keeps the message of an exposed 400 a middleware hands on before routing', async () => {
+    /* No `type`, and marked for the client by whoever raised it. */
+    const res = await request(app.getHttpServer()).get('/mw-exposed')
+    expect(res.status).toBe(400)
+    expect(res.body.message).toBe('Missing tenant header')
+  })
+
+  it.each(['mw-exposed-syntax', 'mw-exposed-uri'])(
+    'replaces the message of the exposed parse error from %s',
+    async (path) => {
+      /* The text quotes the input, whatever the error says about exposing it. */
+      const res = await request(app.getHttpServer()).get(`/${path}`)
+      expect(res.status).toBe(400)
+      expect(res.body.message).toBe('Malformed request')
+    }
+  )
+
+  it('answers 500 for a SyntaxError with no status, without its text', async () => {
+    /* The adapter leaves it unmapped: it is a server fault, not a refusal of the request. */
+    const res = await request(app.getHttpServer()).get('/mw-server-syntax')
+    expect(res.status).toBe(500)
+    expect(JSON.stringify(res.body)).not.toContain('hunter2')
   })
 
   it('answers the status text for a 4xx a middleware marked as not exposed', async () => {
