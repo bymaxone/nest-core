@@ -28,9 +28,10 @@
  *
  * A request refused before routing never has its parser text returned, because that
  * text quotes the input: V8's JSON excerpt, a header value, the path. A body-pipeline
- * error carrying a string `type` (rule 4) and a plain 400 `HttpException` raised while
- * the request matched no route (rule 3) get a fixed message per status; the status is
- * kept. Fastify's own error texts are not covered. A middleware that throws a plain
+ * error carrying a string `type` (rule 4, or as the `cause` of the `HttpException` the
+ * adapter wraps it in) and a plain 400 `HttpException` raised while the request matched
+ * no route (rule 3) get a fixed message per status; the status is kept. Fastify's own
+ * error texts are not covered. A middleware that throws a plain
  * `BadRequestException` before routing loses its message to this; it keeps it by
  * throwing with a `code` (rule 1).
  * @layer Filter
@@ -291,6 +292,34 @@ function resolveExposedClientError(exception: unknown): ExposedClientError | und
   const fixed = typeof candidate.type === 'string' ? PRE_ROUTING_MESSAGES.get(status) : undefined
   const message = exception instanceof Error ? exception.message : ''
   return { status, message: fixed ?? (message === '' ? INTERNAL_ERROR_MESSAGE : message) }
+}
+
+/**
+ * The fixed message for an `HttpException` an adapter built from a refusal before routing.
+ *
+ * The adapter's message is the original's, which quotes the request. A body-pipeline original is
+ * named by the string `type` of the exception's `cause`. Every 400 counts whatever its cause: the
+ * router's own refusal of an undecodable path carries no `type`.
+ *
+ * @param exception - The HTTP exception being formatted.
+ * @param status - Its status.
+ * @param request - The platform request.
+ * @returns The fixed message, or `undefined` when the exception keeps its own.
+ */
+function preRoutingMessage(
+  exception: HttpException,
+  status: number,
+  request: unknown
+): string | undefined {
+  const fixed = PRE_ROUTING_MESSAGES.get(status)
+  if (fixed === undefined) {
+    return undefined
+  }
+  const cause = exception.cause as { type?: unknown } | null | undefined
+  if (status !== 400 && typeof cause?.type !== 'string') {
+    return undefined
+  }
+  return readRequestInfo(request as RequestShape).route === UNMATCHED_ROUTE ? fixed : undefined
 }
 
 /**
@@ -659,11 +688,9 @@ export class BymaxExceptionFilter implements ExceptionFilter, OnModuleDestroy {
         toValidationDetails(response.message)
       )
     }
-    // Nest maps the body parser's `SyntaxError` and the router's `URIError` to a plain
-    // `BadRequestException(err.message)`, dropping the original, so the only remaining mark is that
-    // the request matched no route.
-    if (status === 400 && readRequestInfo(request as RequestShape).route === UNMATCHED_ROUTE) {
-      return this.toEnvelope(status, codeForStatus(status), MALFORMED_REQUEST_MESSAGE, context)
+    const refusal = preRoutingMessage(exception, status, request)
+    if (refusal !== undefined) {
+      return this.toEnvelope(status, codeForStatus(status), refusal, context)
     }
     const message = extractHttpMessage(response, exception)
     const rawUrl = String(this.adapterHost.httpAdapter.getRequestUrl(request))

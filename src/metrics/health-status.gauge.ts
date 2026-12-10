@@ -3,11 +3,11 @@
  * dependency answers healthy and `0` while it does not. Fed by the readiness aggregator each time it
  * observes a check, so a check that is up from the first probe reads `1` without a transition. The
  * only label is the check's name, which the application's own indicators declare, so its cardinality
- * is the number of indicators. `prom-client` is passed in by the registry seam and never imported
+ * is the number of indicators. `@prometheus-io/client` is passed in by the registry seam and never imported
  * here.
  * @layer Provider
  */
-import type { Gauge } from 'prom-client'
+import type { Gauge } from '@prometheus-io/client'
 
 import type { ResolvedCoreOptions } from '../core.options'
 import type { IHealthStatusRecorder } from '../health/health.status-recorder'
@@ -23,7 +23,7 @@ export class HealthStatusGauge implements IHealthStatusRecorder {
 
   /**
    * @param registry - The registry the gauge is registered against.
-   * @param promClient - The lazily loaded `prom-client` module.
+   * @param promClient - The lazily loaded `@prometheus-io/client` module.
    */
   constructor(registry: MetricsRegistry, promClient: PromClientModule) {
     this.gauge = new promClient.Gauge({
@@ -35,7 +35,7 @@ export class HealthStatusGauge implements IHealthStatusRecorder {
   }
 
   /**
-   * Set the check's series to `1` when up and `0` when down. A write `prom-client` refuses (it throws on an
+   * Set the check's series to `1` when up and `0` when down. A write `@prometheus-io/client` refuses (it throws on an
    * enumerable name planted on `Object.prototype`) is dropped: the scrape refuses beside that, and the
    * readiness answer must not depend on the gauge.
    */

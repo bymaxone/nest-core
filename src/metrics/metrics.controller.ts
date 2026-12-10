@@ -10,7 +10,7 @@
  * asserts the resolved configuration is consistent with what was registered.
  *
  * The controller is intentionally thin: it delegates to the injected
- * `prom-client` `Registry`, serving its text exposition through the
+ * `@prometheus-io/client` `Registry`, serving its text exposition through the
  * framework-agnostic `HttpAdapterHost` with the registry's own content type, so
  * Express and Fastify behave identically and no metric is ever mutated here.
  * @layer Controller
@@ -115,7 +115,7 @@ function bearerMatches(authorization: unknown, expected: string): boolean {
 /**
  * The checks a scrape passes before anything is read or collected: the controller matches the options, and
  * `Object.prototype` is the standard one (`503` otherwise, the guard's own error as the cause), since what
- * `prom-client` reads of its labels would answer a name planted there.
+ * `@prometheus-io/client` reads of its labels would answer a name planted there.
  */
 function admit(
   options: ResolvedCoreOptions,
@@ -240,7 +240,7 @@ export function createMetricsController(registeredPath: string): Type<object> {
     private readonly parts: ScrapeParts
 
     /**
-     * @param registry - The dedicated `prom-client` registry to scrape.
+     * @param registry - The dedicated `@prometheus-io/client` registry to scrape.
      * @param options - Resolved core options, used to guard consistency at request time.
      * @param adapterHost - The live HTTP adapter, used to reply with the correct content type.
      */
@@ -259,7 +259,7 @@ export function createMetricsController(registeredPath: string): Type<object> {
     /**
      * Scrape endpoint: serve the registry's Prometheus text exposition with the
      * registry's own content type. The controller delegates entirely to
-     * `prom-client` and never mutates a metric.
+     * `@prometheus-io/client` and never mutates a metric.
      *
      * @param response - The native response object, replied to through the
      *   framework-agnostic adapter so the content type is set consistently
