@@ -23,12 +23,19 @@ import { HandlerSignal, NoHandlerTimeout } from './handler-timeout.decorators'
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
+/** Waits for a condition, bounded so that one that never holds fails at the assertion after it. */
+const until = async (holds: () => boolean): Promise<void> => {
+  const limit = Date.now() + 2_000
+  while (!holds() && Date.now() < limit) await sleep(10)
+}
+
 /** What the handlers observed, read back by the cases. */
 const seen: {
   finished: boolean
   abortedAtEnd: boolean | undefined
   abortEvents: number
   tornDown: boolean
+  watchSubscribed: boolean
   watchTornDown: boolean
   /** Lets the held handler go; replaced for every case. */
   release: () => void
@@ -38,6 +45,7 @@ const seen: {
   release: () => undefined,
   ended: Promise.resolve(),
   tornDown: false,
+  watchSubscribed: false,
   watchTornDown: false,
   finished: false,
   abortedAtEnd: undefined,
@@ -109,8 +117,11 @@ class SlowController {
 
   @Post('watch-observable')
   watchObservable(): RxObservable<{ ok: true }> {
-    return new RxObservable(() => () => {
-      seen.watchTornDown = true
+    return new RxObservable(() => {
+      seen.watchSubscribed = true
+      return () => {
+        seen.watchTornDown = true
+      }
     })
   }
 
@@ -220,6 +231,7 @@ beforeEach(() => {
   seen.abortedAtEnd = undefined
   seen.abortEvents = 0
   seen.tornDown = false
+  seen.watchSubscribed = false
   seen.watchTornDown = false
 })
 
@@ -282,7 +294,8 @@ describe('handler timeout, the whole duration', () => {
   })
 
   it('releases an Observable handler when the client goes away', async () => {
-    const listening = await start(5_000)
+    // Longer than the test may run, so only the disconnect can release the handler.
+    const listening = await start(60_000)
     await listening.listen(0, '127.0.0.1')
     try {
       const { port } = (listening.getHttpServer() as Server).address() as AddressInfo
@@ -294,10 +307,10 @@ describe('handler timeout, the whole duration', () => {
       })
       req.on('error', () => undefined)
       req.end()
-      await sleep(150)
+      await until(() => seen.watchSubscribed)
       expect(seen.watchTornDown).toBe(false)
       req.destroy()
-      await sleep(150)
+      await until(() => seen.watchTornDown)
       expect(seen.watchTornDown).toBe(true)
     } finally {
       await listening.close()
