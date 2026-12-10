@@ -13,8 +13,8 @@
  */
 import type { Counter, Histogram } from 'prom-client'
 
-import type { MetricsRegistry, PromClientModule } from './metrics.registry'
 import type { ITimingSink, RequestTimingSample } from '../timing/timing.interfaces'
+import type { MetricsRegistry, PromClientModule } from './metrics.registry'
 
 /** The bounded label set shared by both HTTP metrics. Cardinality is a contract. */
 type HttpMetricLabel = 'method' | 'route' | 'status_code'

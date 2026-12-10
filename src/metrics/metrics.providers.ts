@@ -27,12 +27,12 @@ import type { Provider } from '@nestjs/common'
 import type { ResolvedCoreOptions } from '../core.options'
 import { BYMAX_CORE_OPTIONS, BYMAX_METRICS_REGISTRY, BYMAX_TIMING_SINK } from '../core.tokens'
 import { NoopTimingSink } from '../defaults.providers'
+import { BYMAX_HEALTH_STATUS_RECORDER } from '../health/health.status-recorder'
+import type { ITimingSink } from '../timing/timing.interfaces'
 import { resolveHealthStatusRecorder } from './health-status.gauge'
 import { createMetricsRegistry, loadPromClient } from './metrics.registry'
 import type { MetricsRegistry } from './metrics.registry'
 import { TimingMetricsSink } from './timing-metrics.sink'
-import { BYMAX_HEALTH_STATUS_RECORDER } from '../health/health.status-recorder'
-import type { ITimingSink } from '../timing/timing.interfaces'
 
 /**
  * Build a placeholder that stands in for the metrics registry when metrics

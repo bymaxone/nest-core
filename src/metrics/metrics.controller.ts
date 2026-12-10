@@ -42,9 +42,9 @@ import {
   ownIntrinsicConstructor
 } from '../object-prototype'
 import { assertAsyncFeatureEnabled } from '../passthrough.providers'
+import { writeLog } from '../write-log'
 import type { MetricsRegistry } from './metrics.registry'
 import { ScrapeRun } from './scrape-run'
-import { writeLog } from '../write-log'
 
 /**
  * Guard every request against the resolved options being inconsistent with how

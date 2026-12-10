@@ -10,9 +10,9 @@
 import type { Gauge } from 'prom-client'
 
 import type { ResolvedCoreOptions } from '../core.options'
+import type { IHealthStatusRecorder } from '../health/health.status-recorder'
 import { loadPromClient } from './metrics.registry'
 import type { MetricsRegistry, PromClientModule } from './metrics.registry'
-import type { IHealthStatusRecorder } from '../health/health.status-recorder'
 
 /** The gauge's metric name. */
 export const HEALTH_STATUS_METRIC = 'bymax_core_health_status'
