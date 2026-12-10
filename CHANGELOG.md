@@ -12,7 +12,7 @@ heading here.
 
 ## [Unreleased]
 
-## [1.8.0] - 2026-12-09
+## [1.8.0] - 2026-12-10
 
 ### Changed
 
