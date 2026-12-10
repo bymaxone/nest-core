@@ -7,7 +7,7 @@
  * is parsed before routing or by a middleware on the matched route.
  * Mocks: none; real Express Nest applications are driven with supertest.
  */
-import { Controller, Get, Module, Param, Post } from '@nestjs/common'
+import { Controller, Get, Module, Post } from '@nestjs/common'
 import type { INestApplication, MiddlewareConsumer, NestMiddleware } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { createRequire } from 'node:module'
@@ -28,9 +28,10 @@ class RefusedController {
     return 'taken'
   }
 
+  /** The parameter is what the router fails to decode; nothing reads it. */
   @Get(':id')
-  one(@Param('id') id: string): string {
-    return id
+  one(): string {
+    return 'taken'
   }
 }
 
