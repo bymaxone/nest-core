@@ -212,4 +212,25 @@ describe('the request-deadline middleware', () => {
     jest.advanceTimersByTime(60)
     expect(deep.body).toBeUndefined()
   })
+
+  it('arms a timer that does not hold the process open', () => {
+    jest.useRealTimers()
+    const real = global.setTimeout
+    const timers: NodeJS.Timeout[] = []
+    const spy = jest.spyOn(global, 'setTimeout').mockImplementation(((
+      ...args: Parameters<typeof real>
+    ) => {
+      const timer = real(...args)
+      timers.push(timer)
+      return timer
+    }) as typeof setTimeout)
+    const answer = response()
+
+    requestDeadline({ timeoutMs: 60_000, excludePaths: [] })({ url: '/a' }, answer, () => undefined)
+    spy.mockRestore()
+
+    expect(timers).toHaveLength(1)
+    expect(timers[0]?.hasRef()).toBe(false)
+    answer.listeners['finish']?.()
+  })
 })

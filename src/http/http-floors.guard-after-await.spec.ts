@@ -3,7 +3,8 @@
  *
  * Layer: integration.
  * Goal: a name planted after the guard first ran and before `helmet` is configured (the lazy load of the
- * peer is an `await` between them) is refused, so nothing planted reaches the headers.
+ * peer is an `await` between them) is refused, so nothing planted reaches the headers; one planted before
+ * the call is refused before an option is read.
  * Mocks: `loadHelmet`, which plants the name while it loads the real peer.
  */
 import type { INestApplication } from '@nestjs/common'
@@ -41,7 +42,7 @@ function fakeApp(): INestApplication {
   } as unknown as INestApplication // a double carrying only the members the code under test reads
 }
 
-describe('a name planted while helmet loads', () => {
+describe('a name planted on Object.prototype beside applyHttpFloors', () => {
   afterEach(() => {
     const planted = (globalThis as { __planted?: string }).__planted
     if (planted !== undefined) delete (Object.prototype as Record<string, unknown>)[planted]
@@ -49,7 +50,7 @@ describe('a name planted while helmet loads', () => {
   })
 
   it.each(['contentSecurityPolicy', 'reportOnly', 'hsts'])(
-    'is refused when %s is planted after the first check',
+    'is refused when %s is planted by the helmet load, after the first check',
     async (name) => {
       ;(globalThis as { __planted?: string }).__planted = name
 
@@ -59,4 +60,19 @@ describe('a name planted while helmet loads', () => {
       })
     }
   )
+
+  it('reads no option when the name is there before the call', async () => {
+    const read = jest.fn(() => false)
+    const options = Object.defineProperty({}, 'helmet', { get: read, enumerable: true })
+    ;(globalThis as { __planted?: string }).__planted = 'hsts'
+    Object.defineProperty(Object.prototype, 'hsts', {
+      value: false,
+      enumerable: true,
+      configurable: true,
+      writable: true
+    })
+
+    await expect(applyHttpFloors(fakeApp(), options)).rejects.toMatchObject({ count: 1 })
+    expect(read).not.toHaveBeenCalled()
+  })
 })

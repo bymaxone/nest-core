@@ -5,7 +5,8 @@
  * Goal: a `race`, `all`, `allSettled`, `any`, `resolve` or `reject` replaced after load serves no
  * forged text and hides no timeout: the collection's own text is returned, a collection past its
  * deadline is still answered `503`, a delegating `then` leaves both passing under fake timers, and a
- * replaced `Promise.prototype.constructor` is answered `503` before the registry is asked.
+ * replaced `Promise.prototype.constructor` is answered `503` before the registry is asked, and so is one
+ * that arming the timer replaced, though it is put back before the collection starts.
  * Mocks: a hand-built registry stub and `HttpAdapterHost`; real timers for the statics, fake for `then`.
  */
 import { ServiceUnavailableException } from '@nestjs/common'
@@ -94,6 +95,37 @@ describe('the scrape run beside a replaced Promise', () => {
 
     expect(error).toBeInstanceOf(ServiceUnavailableException)
     expect(asked).not.toHaveBeenCalled()
+  })
+
+  it('answers 503 when arming its timer replaced a built-in that is put back at once', async () => {
+    const registry = {
+      metrics: async () => 'up 1\n',
+      contentType: 'text/plain'
+    } as unknown as MetricsRegistry // a double carrying only the members the code under test reads
+    const adapterHost = {
+      httpAdapter: { setHeader: () => undefined, reply: () => undefined }
+    } as unknown as HttpAdapterHost // a double carrying only the members the code under test reads
+    const Controller = createMetricsController('metrics')
+    const scraper = new Controller(
+      registry,
+      normalizeCoreOptions({ metrics: { enabled: true, path: 'metrics' } }),
+      adapterHost
+    ) as unknown as { scrape(response: unknown): Promise<void> } // the factory returns Type<object>, so the route method is not in the instance type
+    const arm = globalThis.setTimeout
+    const timers = jest.spyOn(globalThis, 'setTimeout').mockImplementationOnce(((
+      expire: () => void,
+      ms: number
+    ) => {
+      replaceConstructor()
+      // Put back before the collection starts, so only a check made at once can see it.
+      queueMicrotask(restorePromise)
+      return arm(expire, ms)
+    }) as typeof setTimeout)
+
+    const error: unknown = await scraper.scrape({}).catch((thrown: unknown) => thrown)
+    timers.mockRestore()
+
+    expect(error).toMatchObject({ message: 'Metrics are unavailable' })
   })
 
   it('keeps a refused collection in flight until it settles and starts no second one', async () => {

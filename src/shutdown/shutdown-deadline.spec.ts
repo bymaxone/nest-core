@@ -63,6 +63,14 @@ describe('shutdown deadline', () => {
     expect(exit).toHaveBeenCalledTimes(1)
   })
 
+  it('is armed by the shutdown hook when that is the first hook to reach it', () => {
+    deadline({ deadlineMs: 5_000 }).onApplicationShutdown()
+
+    jest.advanceTimersByTime(5_000)
+
+    expect(exit).toHaveBeenCalledWith(1)
+  })
+
   it('does not keep the process alive: the timer is unreferenced', () => {
     const real = global.setTimeout
     const timers: { hasRef(): boolean }[] = []

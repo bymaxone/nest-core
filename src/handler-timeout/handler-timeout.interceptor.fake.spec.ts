@@ -368,4 +368,22 @@ describe('handler timeout interceptor, what the handler does around the bound', 
     expect(jest.getTimerCount()).toBe(0)
     expect(response.listeners.size).toBe(0)
   })
+
+  it.each([
+    ['fails', (handled: Subject<string>) => handled.error(new Error('late'))],
+    ['completes', (handled: Subject<string>) => handled.complete()]
+  ])('drops the hold and its close listener when the handler %s after the 504', (_name, ends) => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined)
+    const response = new FakeResponse()
+    response.headersSent = true
+    const handled = new Subject<string>()
+    observe(handled, response)
+    jest.advanceTimersByTime(1_000)
+    expect(jest.getTimerCount()).toBe(1)
+
+    ends(handled)
+
+    expect(jest.getTimerCount()).toBe(0)
+    expect(response.listeners.size).toBe(0)
+  })
 })
