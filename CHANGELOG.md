@@ -21,7 +21,7 @@ heading here.
 - **Breaking within 1.x: the metrics peer is `@prometheus-io/client` `^0.16.1`, the successor of the deprecated `prom-client`.** `MetricsRegistry` is its `Registry`. In its types `MetricType` is a string union, and `Counter`, `Gauge`, `Histogram` and `Summary` written without a type argument accept no label names. Its error messages name the metric or the labels they refuse.
 - **`GET /metrics` gains two default metrics while `collectDefaultMetrics` is on:** `nodejs_eventloop_utilization_summary` and `nodejs_eventloop_utilization_histogram`, sampled by a 100 ms interval that does not keep the process alive. The other metrics keep their names, types, help texts and labels.
 - **A 4xx error of the `http-errors` shape that reaches the Express error handler with `expose: false` answers its own status with the status text.** It answered `500` and reached `onUnexpectedError`. NestJS 12 wraps it in an `HttpException` before the filter sees it. The fixed messages for requests refused before routing are unchanged.
-- **A `SyntaxError` or `URIError` without `status: 400`, and a 5xx `FastifyError`, now answer `500` and reach `onUnexpectedError`.** NestJS 12 leaves them unmapped as server faults; the first answered `400` and the second kept its own status.
+- **A `SyntaxError` or `URIError` with no HTTP status, and a 5xx `FastifyError`, that reach the platform's error handler now answer `500` and reach `onUnexpectedError`.** NestJS 12 leaves them unmapped as server faults; before, the first could answer `400` and the second kept its own status.
 - **A request-scoped binding of a token the exception filter injects is refused by NestJS itself,** so the boot error is Nest's and no longer names the token. With `forRootAsync` the boot now fails even while the envelope is disabled.
 
 **Apply to a derived backend:**
@@ -31,7 +31,7 @@ heading here.
 3. Give a label type to a metric you declare as a bare type, such as `Counter<'route'>`.
 4. Bind a singleton to `BYMAX_CORRELATION_PROVIDER`, `BYMAX_UNEXPECTED_ERROR_SINK` and `BYMAX_TRACE_CONTEXT`, whether or not the envelope is enabled.
 5. If an alert counts `500`s from errors your middleware passes to `next` with `expose: false`, count their own status instead.
-6. Give a parse failure your middleware raises `status: 400` if the client caused it, and expect `500` where you relied on a Fastify 5xx keeping its status.
+6. Give a parse failure your middleware raises `status: 400` and `expose: true` if the client caused it, and expect `500` where you relied on a Fastify 5xx keeping its status.
 
 ## [1.7.4] - 2026-12-07
 
