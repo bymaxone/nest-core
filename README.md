@@ -384,7 +384,7 @@ The options are typed `ShutdownOptions`.
 A handle nothing closes keeps the process alive. With `deadlineMs` set, a shutdown that has not finished by then
 logs one error line and ends the process with exit code `1`, so an orchestrator sees a failed stop and not a
 hung one. The timer is unreferenced: a shutdown that finishes lets the process end on its own and the
-deadline never fires. Measured on Node 24 against the built package: with a handle nothing closes and a
+deadline never fires. Measured on Node 26 against the built package: with a handle nothing closes and a
 300 ms deadline the process logged the line and exited with code `1`; with a clean close and a 10 s
 deadline it exited with code `0` at once. Shutdown starts when Nest's shutdown hooks run (`app.close()`, or a signal after
 `app.enableShutdownHooks()`); without them nothing starts it.
