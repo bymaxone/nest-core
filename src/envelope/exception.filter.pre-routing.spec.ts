@@ -133,7 +133,8 @@ class ProbeController {
 
   @Get('wrapped')
   wrapped(): never {
-    throw new HttpException('handler media rule', 415, { cause: { type: 'charset.unsupported' } })
+    const cause = { type: 'charset.unsupported', message: 'x', expose: true, statusCode: 415 }
+    throw new HttpException('handler media rule', 415, { cause })
   }
 
   @Get('typed')
