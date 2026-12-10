@@ -46,6 +46,8 @@ const seen: {
 
 let heldGate: Promise<void> = Promise.resolve()
 let endHeld: () => void = () => undefined
+let enterWatch: () => void = () => undefined
+let watching: Promise<void> = Promise.resolve()
 
 @Controller('t')
 class SlowController {
@@ -144,12 +146,16 @@ class SlowController {
     )
   }
 
+  /** Runs until the case releases it; `seen.ended` settles when its signal aborts. */
   @Post('watch')
   async watch(@HandlerSignal() signal: AbortSignal | undefined): Promise<{ ok: true }> {
+    const noteAbort = endHeld
     signal?.addEventListener('abort', () => {
       seen.abortEvents += 1
+      noteAbort()
     })
-    await sleep(600)
+    enterWatch()
+    await heldGate
     return { ok: true }
   }
 
@@ -206,6 +212,9 @@ beforeEach(() => {
   })
   seen.ended = new Promise<void>((resolve) => {
     endHeld = resolve
+  })
+  watching = new Promise<void>((resolve) => {
+    enterWatch = resolve
   })
   seen.finished = false
   seen.abortedAtEnd = undefined
@@ -365,18 +374,21 @@ describe('handler timeout, the connection', () => {
    * A client that goes away aborts the signal, so work done for nobody can stop.
    */
   it('aborts the signal when the client disconnects', async () => {
-    const listening = await start(5_000)
+    // Longer than the test may run, so only the disconnect can abort the signal.
+    const listening = await start(60_000)
     await listening.listen(0, '127.0.0.1')
     try {
       const { port } = (listening.getHttpServer() as Server).address() as AddressInfo
       const req = httpRequest({ port, host: '127.0.0.1', path: '/t/watch', method: 'POST' })
       req.on('error', () => undefined)
       req.end()
-      await sleep(150)
+      await watching
       req.destroy()
-      await sleep(150)
+      // Bounded, so that a signal that never aborts fails here and the application still closes.
+      await Promise.race([seen.ended, sleep(2_000)])
       expect(seen.abortEvents).toBe(1)
     } finally {
+      seen.release()
       await listening.close()
     }
   })
