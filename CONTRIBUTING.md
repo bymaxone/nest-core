@@ -48,7 +48,7 @@ All of the following must pass:
 - **End-to-end**, `pnpm test:e2e`: the fixture application against both registration paths, run with the bounded worker pool in `jest.e2e.config.ts`, never in parallel with the unit suite
 - **Build**, tsup produces ESM + `.d.ts` for every subpath
 - **Size**, every subpath stays within the budget in `scripts/check-size.mjs`
-- **Dogfood**, every subpath resolves with `import` and `require` from the packed tarball
+- **Dogfood**, every subpath resolves with `import` and `require`
 - **File length**, `pnpm check:file-length`: a tracked source file over 800 lines fails unless `scripts/file-length-baseline.json` lists it, and that list can only shrink; on a pull request it is also compared with the base branch's list
 - **Secret scan**, TruffleHog in CI: a string one of its detectors matches fails it, verified or not, in source, tests and documentation alike, so compose a fixture credential from parts. `pnpm check:trufflehog-version` fails when the scanner image the job runs differs from the release its action pin names
 - **Consumer runtime**, `pnpm check:runtime`: the packed tarball is laid out the way npm would, every subpath is loaded with `import` and with `require`, the optional peers are asserted to stay unloaded, and a real application is booted across two entries — registered from the package root, then driven through `applyBymaxOpenApi` from the `./openapi` subpath. Nothing that runs against `src/` can see a defect that only exists once the code is bundled, so this gate is the only one that observes what a consumer observes

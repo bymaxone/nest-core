@@ -253,11 +253,10 @@ expected to add its own.
 popular — is proposing to break the package's central promise, and it needs to be raised as a
 question rather than as a finding.
 
-`@nestjs/swagger`, `@opentelemetry/api` and `@prometheus-io/client` are **optional** peers, reached only
-through dynamic `import()` behind their feature flag. A static import of any of the three is a
-finding: it makes an optional peer mandatory for every consumer, including the ones with the feature
-switched off. `pnpm check:runtime` asserts on the packed artifact that all three stay unloaded when
-their features are disabled.
+The peers `package.json` marks **optional** are reached only through dynamic `import()` behind their
+feature flag. A static import of one is a finding: it makes an optional peer mandatory for every
+consumer, including the ones with the feature switched off. `pnpm check:runtime` asserts on the
+packed artifact that they stay unloaded when their features are disabled.
 
 ### `docs/` is English in this repository
 

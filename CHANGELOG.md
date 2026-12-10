@@ -26,7 +26,7 @@ heading here.
 **Apply to a derived backend:**
 
 1. Run Node 26 or newer, and upgrade NestJS to 12.6 and the optional peers you use to the ranges above.
-2. Replace `prom-client` with `@prometheus-io/client` `^0.16.1` in your dependencies and imports. Your collectors, every library that publishes metrics and this package must resolve the same copy: a collector from `prom-client` registers on `prom-client`'s own default registry, not on this one.
+2. Replace `prom-client` with `@prometheus-io/client` `^0.16.1` in your dependencies and imports. Your collectors, every library that publishes metrics and this package must resolve the same copy: a `prom-client` collector that names no registry lands on `prom-client`'s own default registry, not on this one.
 3. Give a label type to a metric you declare as a bare type, such as `Counter<'route'>`.
 4. Bind a singleton to `BYMAX_CORRELATION_PROVIDER`, `BYMAX_UNEXPECTED_ERROR_SINK` and `BYMAX_TRACE_CONTEXT`, whether or not the envelope is enabled.
 5. If an alert counts `500`s from errors your middleware passes to `next` with `expose: false`, count their own status instead.

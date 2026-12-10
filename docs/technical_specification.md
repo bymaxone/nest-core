@@ -701,12 +701,12 @@ Every provider constructor parameter and every factory `inject` entry uses an ex
 
 ### 13.1 Test Gates
 
-| Gate                   | Tool                             | Threshold                                                               |
-| ---------------------- | -------------------------------- | ----------------------------------------------------------------------- |
-| Coverage               | Jest                             | 100% line/branch/function/statement, enforced in both jest configs      |
-| Mutation (pre-release) | Stryker                          | `high: 99, low: 95, break: 100`                                         |
-| Bundle size            | `scripts/check-size.mjs`         | Budgets in KiB brotli per subpath, calibrated to the real artifact      |
-| Packaging              | `scripts/dogfood-smoke-test.mjs` | Every subpath loads with `import` and `require` from the packed tarball |
+| Gate                   | Tool                             | Threshold                                                          |
+| ---------------------- | -------------------------------- | ------------------------------------------------------------------ |
+| Coverage               | Jest                             | 100% line/branch/function/statement, enforced in both jest configs |
+| Mutation (pre-release) | Stryker                          | `high: 99, low: 95, break: 100`                                    |
+| Bundle size            | `scripts/check-size.mjs`         | Budgets in KiB brotli per subpath, calibrated to the real artifact |
+| Packaging              | `scripts/dogfood-smoke-test.mjs` | Every subpath loads with `import` and `require`                    |
 
 Every `it()` carries a block comment stating the scenario and the rule it protects. Provisional bundle budgets at scaffold time: `.` 10 KiB, `./pagination` 3 KiB, `./health` 4 KiB (brotli), to be recalibrated once the first real artifact exists.
 
