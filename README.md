@@ -49,8 +49,7 @@ leave off never loads its peer, which the release gate asserts against the packe
 - **One error shape.** A versioned code catalog and a fixed envelope, so a client writes one
   error handler — and an unknown failure becomes a generic 500 rather than whatever the
   framework happened to serialize.
-- **Features register only when enabled.** Turning metrics off does not leave a disabled
-  provider in the container; it leaves no provider, and `@prometheus-io/client` is never imported. That
+- **Features register only when enabled.** With metrics off, `@prometheus-io/client` is never imported. That
   is what lets it stay an optional peer.
 - **Pagination without a provider.** `./pagination` is pure functions on their own subpath —
   no module to import, nothing to inject, usable from a script or a test.
@@ -1792,7 +1791,7 @@ and forgets, and the pagination helpers are functions of their arguments.
 | Principle                          | Description                                                                                                                                                                                                             |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 🎭 **One shape for every failure** | A client's error handling is independent of which service failed and how. An unknown error becomes a generic 500 with a code, not a leaked stack                                                                        |
-| 🔌 **Enabled means registered**    | A feature that is off registers no provider at all, which is what keeps `@prometheus-io/client`, `@nestjs/swagger`, `@opentelemetry/api` and `helmet` optional peers; the release gate asserts it on the packed tarball |
+| 🔌 **Enabled means registered**    | A feature that is off never gets its peer imported, which is what keeps `@prometheus-io/client`, `@nestjs/swagger`, `@opentelemetry/api` and `helmet` optional peers; the release gate asserts it on the packed tarball |
 | 🧮 **Pure where it can be**        | Pagination is functions on their own subpath — no provider, no module, no container                                                                                                                                     |
 | 🧊 **Zero runtime dependencies**   | `dependencies` is `{}`. Every version you install is one you chose                                                                                                                                                      |
 | 🩺 **A probe cannot hang**         | The aggregator converts a rejecting or slow indicator to `down` itself                                                                                                                                                  |

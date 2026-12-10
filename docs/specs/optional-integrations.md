@@ -41,7 +41,7 @@ A service generated from the backend template should get interactive API documen
 
 ## 2. Background — why now
 
-- **The contract is already proven.** `nest-core` v1.0.1 ships the Prometheus metrics endpoint as an optional peer (`@prometheus-io/client`) behind a lazily-imported factory, a flag that defaults to off, and conditional registration that contributes zero providers when disabled. The pattern is code, not theory — these four features replicate it rather than invent anything.
+- **The contract is already proven.** `nest-core` v1.0.1 ships the Prometheus metrics endpoint as an optional peer (`prom-client`) behind a lazily-imported factory, a flag that defaults to off, and conditional registration that contributes zero providers when disabled. The pattern is code, not theory — these four features replicate it rather than invent anything.
 - **No library in the family documents its own API.** A repository-wide search finds no reference to `@nestjs/swagger` in any of the ten `nest-*` libraries. Every service either hand-rolls its documentation setup or has none, and the two drift apart.
 - **The health-indicator contract has no producers.** `IHealthIndicator` and the `BYMAX_HEALTH_INDICATORS` multi-token exist only in `nest-core`. No sibling library ships a ready indicator; `nest-cache` exposes a reachability probe that nobody consumes, and `nest-queue`'s own documentation points consumers at `@nestjs/terminus` — a competitor to the family's own contract.
 - **Three observability dialects, no bridge.** `nest-core` owns a `@prometheus-io/client` registry, `nest-queue` keeps in-memory counters, and `nest-logger`, `nest-ai-tokens` and `nest-queue` speak OpenTelemetry. `BYMAX_METRICS_REGISTRY` is exported today and consumed by nobody, so a service scraping `/metrics` sees process and HTTP metrics and nothing about the queues, caches or budgets it actually runs on.
@@ -174,7 +174,7 @@ flowchart TB
 
 ## 8. Constraints
 
-- **Platform.** NestJS 12 and Node.js 26 or later. No runtime dependency is added: all three new peers are optional and lazily loaded.
+- **Platform.** NestJS 12 and Node.js 26 or later. No runtime dependency is added: the new peers are optional and lazily loaded.
 - **Compatibility.** A minor release. No existing contract changes: the error envelope, the health response, the pagination shapes and every current option keep their meaning, and a service that upgrades without touching its configuration behaves identically.
 - **Discovery requires the framework's discovery module**, which comes from an already-required peer, but it must be imported by the feature and only when the feature is enabled.
 - **Size budgets.** The new public surface lives in its own subpath so the root barrel's compressed budget is unaffected.

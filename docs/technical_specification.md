@@ -50,14 +50,13 @@ Without a shared foundation, every service reimplements the same bootstrap layer
 
 ### 1.4 Distribution Model
 
-| Aspect         | Detail                                                                                                                                                   |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Registry       | Public npm (`@bymax-one/nest-core`)                                                                                                                      |
-| License        | MIT                                                                                                                                                      |
-| Runtime        | Node.js 26+                                                                                                                                              |
-| Framework      | NestJS 12                                                                                                                                                |
-| Subpaths       | `.` (module + envelope + timing + telemetry) + `./pagination` + `./health` + `./metrics` + `./openapi` + `./http`                                        |
-| Optional peers | `@prometheus-io/client` (metrics), `@nestjs/swagger` (OpenAPI), `@opentelemetry/api` (trace correlation) — each loaded only while its feature is enabled |
+| Aspect         | Detail                                                                              |
+| -------------- | ----------------------------------------------------------------------------------- |
+| Registry       | Public npm (`@bymax-one/nest-core`)                                                 |
+| License        | MIT                                                                                 |
+| Runtime        | Node.js 26+                                                                         |
+| Framework      | NestJS 12                                                                           |
+| Optional peers | Those `package.json` marks optional — each loaded only while its feature is enabled |
 
 ### 1.5 Design Principles
 
@@ -94,7 +93,7 @@ Without a shared foundation, every service reimplements the same bootstrap layer
 │  │                                      └──► metrics bridge │  │
 │  │                                                          │  │
 │  │  HealthController ──► IHealthIndicator[] (token)         │  │
-│  │  MetricsController ──► @prometheus-io/client Registry (lazy)       │  │
+│  │  MetricsController ──► prometheus Registry (lazy)        │  │
 │  │                                                          │  │
 │  │  ./pagination ──► pure helpers, no providers             │  │
 │  └──────────────────────────────────────────────────────────┘  │
