@@ -195,7 +195,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/gate"
           cp "$RUNNER_TEMP/package/$TARBALL" "$RUNNER_TEMP/gate/$TARBALL"
           export PACKAGE_TARBALL="$RUNNER_TEMP/gate/$TARBALL"
-          pnpm exec attw "$PACKAGE_TARBALL" --profile strict
+          pnpm exec attw "$PACKAGE_TARBALL" --profile esm-only
           pnpm check:runtime
           node scripts/dogfood-smoke-test.mjs
           extracted="$RUNNER_TEMP/gate/extracted"

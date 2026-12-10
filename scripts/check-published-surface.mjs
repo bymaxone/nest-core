@@ -51,7 +51,7 @@ import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { redeclarationDrift } from './readme-interface-drift.mjs'
+import { redeclarationDrift, SHIPPED_OPTIONS } from './readme-interface-drift.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PKG = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
@@ -93,9 +93,7 @@ function shippedExports() {
     const entry = typeof target === 'object' ? target.types : undefined
     if (entry === undefined) continue
     const file = join(ROOT, entry)
-    // The strictness the snippets compile under, or one optional member prints two ways.
-    const options = { skipLibCheck: false, strict: true, exactOptionalPropertyTypes: true }
-    const program = ts.createProgram({ rootNames: [file], options })
+    const program = ts.createProgram({ rootNames: [file], options: SHIPPED_OPTIONS })
     const checker = program.getTypeChecker()
     const source = program.getSourceFile(file)
     const moduleSymbol = source && checker.getSymbolAtLocation(source)

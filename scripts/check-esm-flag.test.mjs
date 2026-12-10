@@ -1,6 +1,7 @@
 /**
- * Pins every `package.json` script that names Jest, and asserts that the Stryker test runner is
- * started with `--experimental-vm-modules`.
+ * Pins every `package.json` script that names Jest, asserts that the Stryker test runner is
+ * started with `--experimental-vm-modules`, and holds the release workflow to the type-resolution
+ * profile of `check:exports`.
  *
  * Layer: repository tooling, run by `lint`.
  *
@@ -44,4 +45,10 @@ test('the scripts that name Jest are exactly the pinned, flagged ones', () => {
 test('the Stryker test runner is started with the flag', () => {
   const { testRunnerNodeArgs = [] } = readJson('stryker.config.json')
   assert.ok(testRunnerNodeArgs.includes(FLAG), `testRunnerNodeArgs lacks ${FLAG}`)
+})
+
+test('the release resolves the tarball with the profile check:exports uses', () => {
+  const profile = (text) => [...text.matchAll(/\battw\b.*--profile (\S+)/g)].map((m) => m[1])
+  const release = readFileSync(new URL('../.github/workflows/release.yml', import.meta.url), 'utf8')
+  assert.deepEqual(profile(release), profile(readJson('package.json').scripts['check:exports']))
 })
