@@ -11,6 +11,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Get,
   HttpException,
@@ -174,6 +175,16 @@ class ProbeController {
   @Get('no-message')
   noMessage(): never {
     throw new HttpException({ error: 'Conflict' }, 409)
+  }
+
+  @Get('unreadable-cause')
+  unreadableCause(): never {
+    const cause = {
+      get type(): never {
+        throw new Error('the cause was read')
+      }
+    }
+    throw new ConflictException('already taken', { cause })
   }
 
   @Get('bad')
@@ -370,6 +381,13 @@ describe('refusals before routing', () => {
     const res = await request(app.getHttpServer()).get('/p/typed-other')
     expect(res.status).toBe(422)
     expect(res.body.message).toBe('own text')
+  })
+
+  it('does not read the cause of a status with no fixed message', async () => {
+    /* Reading this cause throws, so inspecting it would cost the client the 409 envelope. */
+    const res = await request(app.getHttpServer()).get('/p/unreadable-cause')
+    expect(res.status).toBe(409)
+    expect(res.body.message).toBe('already taken')
   })
 
   it('falls back to the exception message when the response carries a non-string message', async () => {
