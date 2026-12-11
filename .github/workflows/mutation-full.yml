@@ -35,12 +35,12 @@ jobs:
     with:
       # The ceiling is per shard job, under the 360 minutes GitHub allows. A run the ceiling cancels
       # leaves no score and no baseline for the week. Each static mutant reruns the whole suite, so the
-      # file count says little about a shard's time. The planner weights the split by the durations of
-      # the last run and can divide a long file by line ranges. Hosted runners differ in speed.
-      # Measured with 8 shards: the slowest took 264 minutes (run 48762898897), and 1.5 times that is
-      # over the job limit. With 12 shards the same work puts about 176 minutes in the slowest, by
-      # proportion and not measured; 300 holds until a 12-shard run is measured.
-      timeout-minutes: 300
+      # file count says little about a shard's time. The planner divides a long file by line ranges only
+      # when the report it weighs with comes from the same Stryker config and versions, so after a
+      # change to either the file stays whole. Hosted runners differ in speed. Measured with 8 shards:
+      # the slowest took 264 minutes (run 48762898897). 350 covers a 12-shard run with
+      # src/object-prototype.ts whole, estimated at 230 to 320 minutes and not measured.
+      timeout-minutes: 350
       # A unit test the cold run did not run fails the job: it would never be held to killing a
       # mutant, and the score cannot notice. The tooling specs that reach no source are listed in
       # scripts/mutation-inventory.exempt.json.
