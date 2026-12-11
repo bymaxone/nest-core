@@ -68,145 +68,183 @@ async function eventually<T>(check: () => Promise<T | undefined>, deadlineMs: nu
   }
 }
 
-const describeOptIn = process.env['BYMAX_E2E_PROMETHEUS'] === '1' ? describe : describe.skip
+/** What the suite starts: the application, the store container and the traffic generator. */
+interface Stack {
+  readonly app: INestApplication
+  readonly directory: string
+  readonly container: string
+  readonly series: MetricsSeriesService
+  readonly traffic: NodeJS.Timeout
+}
 
-describeOptIn('metrics administration over a real Prometheus', () => {
-  let app: INestApplication
-  let directory: string
-  let container: string | undefined
-  let series: MetricsSeriesService
-  let traffic: NodeJS.Timeout
-
-  beforeAll(async () => {
-    const storePort = await freePort()
-    @Module({
-      imports: [
-        BymaxCoreModule.forRoot({ metrics: { enabled: true }, timing: { enabled: true } }),
-        MetricsAdminModule.forRootAsync({
-          useFactory: () => ({
-            storeUrl: `http://127.0.0.1:${storePort}`,
-            scrapeIntervalSeconds: 1
-          })
+/** Boots an application that exposes `/metrics` data and reads it back through the library. */
+async function startApplication(storePort: number): Promise<INestApplication> {
+  @Module({
+    imports: [
+      BymaxCoreModule.forRoot({ metrics: { enabled: true }, timing: { enabled: true } }),
+      MetricsAdminModule.forRootAsync({
+        useFactory: () => ({
+          storeUrl: `http://127.0.0.1:${storePort}`,
+          scrapeIntervalSeconds: 1
         })
-      ],
-      controllers: [TrafficController]
-    })
-    class Host {}
-    const compiled = await Test.createTestingModule({ imports: [Host] }).compile()
-    app = compiled.createNestApplication()
-    await app.listen(0, '0.0.0.0')
-    const port = (app.getHttpServer().address() as AddressInfo).port
+      })
+    ],
+    controllers: [TrafficController]
+  })
+  class Host {}
+  const compiled = await Test.createTestingModule({ imports: [Host] }).compile()
+  const app = compiled.createNestApplication()
+  await app.listen(0, '0.0.0.0')
+  return app
+}
 
-    directory = mkdtempSync(join(tmpdir(), 'metrics-admin-e2e-'))
-    writeFileSync(
-      join(directory, 'prometheus.yml'),
-      [
-        'global: { scrape_interval: 1s, scrape_timeout: 1s }',
-        'scrape_configs:',
-        '  - job_name: nest-core-e2e',
-        `    static_configs: [{ targets: ['host.docker.internal:${port}'] }]`,
-        ''
-      ].join('\n')
-    )
-    container = docker(
-      'run',
-      '-d',
-      '--rm',
-      '--add-host',
-      'host.docker.internal:host-gateway',
-      '-p',
-      `127.0.0.1:${storePort}:9090`,
-      '-v',
-      `${join(directory, 'prometheus.yml')}:/etc/prometheus/prometheus.yml:ro`,
-      IMAGE
-    )
-    series = app.get(MetricsSeriesService)
-    traffic = setInterval(() => {
-      void fetch(`http://127.0.0.1:${port}/ping`).catch(() => undefined)
-    }, 100)
+/** Starts the pinned Prometheus, configured to scrape the application on `appPort`. */
+function startStore(directory: string, appPort: number, storePort: number): string {
+  const config = join(directory, 'prometheus.yml')
+  writeFileSync(
+    config,
+    [
+      'global: { scrape_interval: 1s, scrape_timeout: 1s }',
+      'scrape_configs:',
+      '  - job_name: nest-core-e2e',
+      `    static_configs: [{ targets: ['host.docker.internal:${appPort}'] }]`,
+      ''
+    ].join('\n')
+  )
+  return docker(
+    ...['run', '-d', '--rm', '--add-host', 'host.docker.internal:host-gateway'],
+    ...['-p', `127.0.0.1:${storePort}:9090`, '-v', `${config}:/etc/prometheus/prometheus.yml:ro`],
+    IMAGE
+  )
+}
+
+/** Brings the whole stack up and waits until the store answers through the library. */
+async function startStack(): Promise<Stack> {
+  const storePort = await freePort()
+  const app = await startApplication(storePort)
+  const appPort = (app.getHttpServer().address() as AddressInfo).port
+  const directory = mkdtempSync(join(tmpdir(), 'metrics-admin-e2e-'))
+  const container = startStore(directory, appPort, storePort)
+  const series = app.get(MetricsSeriesService)
+  const traffic = setInterval(() => {
+    void fetch(`http://127.0.0.1:${appPort}/ping`).catch(() => undefined)
+  }, 100)
+  const stack = { app, directory, container, series, traffic }
+  try {
     await eventually(
       async () => ((await series.describeConfig()).isStoreReachable ? true : undefined),
       60_000
     )
+  } catch (error) {
+    await stopStack(stack)
+    throw error
+  }
+  return stack
+}
+
+/** Stops the traffic, the container (already stopped by the store-down case) and the application. */
+async function stopStack(stack: Stack): Promise<void> {
+  clearInterval(stack.traffic)
+  try {
+    docker('stop', '-t', '1', stack.container)
+  } catch {
+    // the store-down case already stopped it
+  }
+  await stack.app.close()
+  rmSync(stack.directory, { recursive: true, force: true })
+}
+
+/** The window the reads use: the last minute. */
+const lastMinute = (): { from: number; to: number; stepSeconds: number } => ({
+  from: Date.now() - 60_000,
+  to: Date.now(),
+  stepSeconds: 1
+})
+
+/** Reads the request counter until the store has scraped traffic, then checks it is a rate. */
+async function expectCounterAsRate(series: MetricsSeriesService): Promise<void> {
+  const result = await eventually(async () => {
+    const read = await series.querySeries({ metric: 'http_requests_total', ...lastMinute() })
+    return read.series.some((entry) => entry.points.some(([, value]) => value > 0))
+      ? read
+      : undefined
+  }, 90_000)
+
+  expect(result.unit).toBe('per_second')
+  expect(result.isComplete).toBe(true)
+  for (const entry of result.series) {
+    for (const [at, value] of entry.points) {
+      expect(Number.isFinite(at) && Number.isFinite(value) && value >= 0).toBe(true)
+    }
+  }
+}
+
+/** Reads the duration histogram at the 0.99 quantile once the store has buckets for it. */
+async function expectHistogramAsQuantile(series: MetricsSeriesService): Promise<void> {
+  const result = await eventually(async () => {
+    const read = await series.querySeries({
+      metric: 'http_request_duration_seconds',
+      quantile: 0.99,
+      ...lastMinute()
+    })
+    return read.series.some((entry) => entry.points.length > 0) ? read : undefined
+  }, 90_000)
+
+  expect(result.unit).toBe('seconds')
+  for (const entry of result.series) {
+    for (const [, value] of entry.points) expect(value).toBeGreaterThanOrEqual(0)
+  }
+}
+
+/** Reads a window from before the store existed: no points, and no error. */
+async function expectEmptyWindow(series: MetricsSeriesService): Promise<void> {
+  const to = Date.now() - 3_600_000
+
+  const result = await series.querySeries({
+    metric: 'http_requests_total',
+    from: to - 60_000,
+    to,
+    stepSeconds: 10
+  })
+
+  expect(result.series.flatMap((entry) => entry.points)).toEqual([])
+}
+
+/** Stops the store, then checks the read and the report both say it is gone. */
+async function expectStoreDown(stack: Stack): Promise<void> {
+  docker('stop', '-t', '1', stack.container)
+
+  await expect(
+    stack.series.querySeries({ metric: 'http_requests_total', ...lastMinute() })
+  ).rejects.toMatchObject({ response: { code: CORE_STORE_UNAVAILABLE } })
+  await expect(stack.series.describeConfig()).resolves.toMatchObject({
+    isStoreConfigured: true,
+    isStoreReachable: false
+  })
+}
+
+const describeOptIn = process.env['BYMAX_E2E_PROMETHEUS'] === '1' ? describe : describe.skip
+
+describeOptIn('metrics administration over a real Prometheus', () => {
+  let stack: Stack
+
+  beforeAll(async () => {
+    stack = await startStack()
   }, 120_000)
 
   afterAll(async () => {
-    clearInterval(traffic)
-    if (container !== undefined) {
-      try {
-        docker('stop', '-t', '1', container)
-      } catch {
-        // already stopped by the store-down case
-      }
-    }
-    await app?.close()
-    if (directory !== undefined) rmSync(directory, { recursive: true, force: true })
+    if (stack !== undefined) await stopStack(stack)
   }, 60_000)
 
-  /** The window the reads below use: the last minute. */
-  const lastMinute = (): { from: number; to: number; stepSeconds: number } => ({
-    from: Date.now() - 60_000,
-    to: Date.now(),
-    stepSeconds: 1
-  })
+  it('serves a counter as a per-second rate', () => expectCounterAsRate(stack.series), 120_000)
 
-  it('serves a counter as a per-second rate', async () => {
-    const result = await eventually(async () => {
-      const read = await series.querySeries({ metric: 'http_requests_total', ...lastMinute() })
-      return read.series.some((entry) => entry.points.some(([, value]) => value > 0))
-        ? read
-        : undefined
-    }, 90_000)
+  it('serves a histogram as a quantile', () => expectHistogramAsQuantile(stack.series), 120_000)
 
-    expect(result.unit).toBe('per_second')
-    expect(result.isComplete).toBe(true)
-    for (const entry of result.series) {
-      for (const [at, value] of entry.points) {
-        expect(Number.isFinite(at) && Number.isFinite(value) && value >= 0).toBe(true)
-      }
-    }
-  }, 120_000)
+  it(
+    'answers a window before the store existed with an empty series',
+    () => expectEmptyWindow(stack.series),
+    30_000
+  )
 
-  it('serves a histogram as a quantile', async () => {
-    const result = await eventually(async () => {
-      const read = await series.querySeries({
-        metric: 'http_request_duration_seconds',
-        quantile: 0.99,
-        ...lastMinute()
-      })
-      return read.series.some((entry) => entry.points.length > 0) ? read : undefined
-    }, 90_000)
-
-    expect(result.unit).toBe('seconds')
-    for (const entry of result.series) {
-      for (const [, value] of entry.points) expect(value).toBeGreaterThanOrEqual(0)
-    }
-  }, 120_000)
-
-  it('answers a window before the store existed with an empty series', async () => {
-    const to = Date.now() - 3_600_000
-
-    const result = await series.querySeries({
-      metric: 'http_requests_total',
-      from: to - 60_000,
-      to,
-      stepSeconds: 10
-    })
-
-    expect(result.series.flatMap((entry) => entry.points)).toEqual([])
-  }, 30_000)
-
-  it('answers core.store_unavailable once the store is gone', async () => {
-    docker('stop', '-t', '1', container as string)
-
-    await expect(
-      series.querySeries({ metric: 'http_requests_total', ...lastMinute() })
-    ).rejects.toMatchObject({
-      response: { code: CORE_STORE_UNAVAILABLE }
-    })
-    await expect(series.describeConfig()).resolves.toMatchObject({
-      isStoreConfigured: true,
-      isStoreReachable: false
-    })
-  }, 60_000)
+  it('answers core.store_unavailable once the store is gone', () => expectStoreDown(stack), 60_000)
 })
