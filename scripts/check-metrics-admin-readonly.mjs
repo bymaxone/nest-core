@@ -24,6 +24,14 @@
  *      `Request`, `sendBeacon` and `Worker` fail, and so do `apply`, `bind`, `__proto__` and
  *      `Reflect.apply` / `Reflect.construct`, which call a member by reference.
  *
+ *   6. `globalThis` appears only as `globalThis.fetch`, `process` only as `process.version`, and
+ *      `getBuiltinModule`, `binding` and `dlopen` are never named: each is a way to reach `fetch`
+ *      or an HTTP module by a spelling rule 1 and rule 4 cannot read. A `method` key, quoted or
+ *      assigned after the fact, must be the literal `GET` wherever it appears.
+ *   7. The only request paths are the two GET endpoints of the query API. Any string that starts
+ *      with `/`, or names `/api/` or `/-/`, must be one of them, and `this.get` takes only one of
+ *      them as a literal, so a write, delete or admin endpoint cannot be spelled out.
+ *
  * The gate reads syntax, not types: it is a tripwire for the routes it lists, not a proof. What
  * keeps a write out is that the one request site is a literal GET, and this makes that visible.
  *
@@ -61,7 +69,23 @@ const DENIED_IDENTIFIERS = new Set([
 ])
 
 /** Members that call a function by reference, so its arguments are out of sight. */
-const DENIED_MEMBERS = new Set(['__proto__', 'apply', 'bind'])
+const DENIED_MEMBERS = new Set([
+  '__proto__',
+  'apply',
+  'bind',
+  'binding',
+  'dlopen',
+  'getBuiltinModule'
+])
+
+/** The only request paths the subpath may spell, both read-only GET endpoints. */
+const ALLOWED_PATHS = new Set(['/api/v1/query_range', '/api/v1/status/buildinfo'])
+
+/** The one member each ambient global may be read through. */
+const AMBIENT_MEMBERS = new Map([
+  ['globalThis', 'fetch'],
+  ['process', 'version']
+])
 
 /** Strips the wrappers that do not change what a callee is. */
 function unwrap(node) {
@@ -163,6 +187,87 @@ function moduleViolation(specifier) {
   return `brings in "${specifier}", which the read-only subpath may not use`
 }
 
+/** The text of a property key written as a name, a string or a computed string, or undefined. */
+function keyText(name) {
+  if (ts.isIdentifier(name) || ts.isStringLiteralLike(name)) return name.text
+  if (ts.isComputedPropertyName(name) && ts.isStringLiteralLike(unwrap(name.expression)))
+    return unwrap(name.expression).text
+  return undefined
+}
+
+/** Whether a node is the literal string `GET`. */
+function isGetLiteral(node) {
+  const value = unwrap(node)
+  return ts.isStringLiteralLike(value) && value.text === 'GET'
+}
+
+/** Why a node sets a `method` other than the literal GET, or null. */
+function methodViolation(node) {
+  if (
+    ts.isPropertyAssignment(node) &&
+    keyText(node.name) === 'method' &&
+    !isGetLiteral(node.initializer)
+  )
+    return "sets a method other than the literal 'GET'"
+  if (ts.isShorthandPropertyAssignment(node) && node.name.text === 'method')
+    return "sets a method other than the literal 'GET'"
+  if (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+    (ts.isPropertyAccessExpression(node.left) || ts.isElementAccessExpression(node.left)) &&
+    nameOf(node.left) === 'method' &&
+    !isGetLiteral(node.right)
+  )
+    return "assigns a method other than the literal 'GET'"
+  return null
+}
+
+/** Why an ambient global is used in a way the gate cannot read, or null. */
+function ambientViolation(node) {
+  if (!ts.isIdentifier(node) || !AMBIENT_MEMBERS.has(node.text)) return null
+  const parent = node.parent
+  if (ts.isPropertyAccessExpression(parent) && parent.name === node) return null
+  if (ts.isTypeReferenceNode(parent) || ts.isTypeQueryNode(parent)) return null
+  const allowed = AMBIENT_MEMBERS.get(node.text)
+  const isMember =
+    ts.isPropertyAccessExpression(parent) &&
+    parent.expression === node &&
+    parent.name.text === allowed
+  return isMember ? null : `uses ${node.text} other than as ${node.text}.${allowed}`
+}
+
+/** Why a string spells a path outside the two read-only endpoints, or null. */
+function pathViolation(node) {
+  const isText =
+    ts.isStringLiteral(node) ||
+    ts.isNoSubstitutionTemplateLiteral(node) ||
+    ts.isTemplateHead(node) ||
+    ts.isTemplateMiddle(node) ||
+    ts.isTemplateTail(node)
+  if (!isText || ts.isImportDeclaration(node.parent) || ts.isExportDeclaration(node.parent))
+    return null
+  const text = node.text
+  const looksLikePath = text.startsWith('/') || text.includes('/api/') || text.includes('/-/')
+  return looksLikePath && !ALLOWED_PATHS.has(text)
+    ? `spells the path "${text}", which is not a read-only endpoint`
+    : null
+}
+
+/** Why a `this.get` call does not name one of the two read-only paths literally, or null. */
+function getCallViolation(node) {
+  const callee = unwrap(node.expression)
+  if (
+    !ts.isPropertyAccessExpression(callee) ||
+    callee.name.text !== 'get' ||
+    callee.expression.kind !== ts.SyntaxKind.ThisKeyword
+  )
+    return null
+  const path = node.arguments[0]
+  return path !== undefined && ts.isStringLiteralLike(path) && ALLOWED_PATHS.has(path.text)
+    ? null
+    : 'calls this.get with a path that is not one of the two read-only endpoints'
+}
+
 /** Collects every violation in one source file. */
 function check(source, file) {
   const found = []
@@ -240,13 +345,20 @@ function check(source, file) {
     if (ts.isPropertyAccessExpression(node) && DENIED_MEMBERS.has(node.name.text)) {
       add(node, `uses ${node.name.text}, which calls a member by reference`)
     }
+    for (const reason of [
+      methodViolation(node),
+      ambientViolation(node),
+      pathViolation(node),
+      ts.isCallExpression(node) ? getCallViolation(node) : null
+    ]) {
+      if (reason !== null) add(node, reason)
+    }
     if (
-      ts.isPropertyAssignment(node) &&
-      ts.isIdentifier(node.name) &&
-      node.name.text === 'method' &&
-      !(ts.isStringLiteralLike(unwrap(node.initializer)) && unwrap(node.initializer).text === 'GET')
+      ts.isElementAccessExpression(node) &&
+      ts.isStringLiteralLike(node.argumentExpression) &&
+      DENIED_MEMBERS.has(node.argumentExpression.text)
     ) {
-      add(node, "sets a method other than the literal 'GET'")
+      add(node, `uses ${node.argumentExpression.text}, which calls a member by reference`)
     }
     if (ts.isIdentifier(node) && node.text === 'fetch' && !isNonValueFetch(node)) {
       const own =

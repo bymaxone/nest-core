@@ -13,7 +13,7 @@ import { MetricsCatalogueService } from './metrics-catalogue.service'
 import type { CatalogueMetric } from './metrics-catalogue.service'
 import { byClause, escapeLabelValue, labelName, metricName, selectorOf } from './promql'
 import { foldToTopN } from './series-result'
-import type { SeriesEntry, SeriesResult } from './series-result'
+import type { FoldMode, SeriesEntry, SeriesResult } from './series-result'
 import { StoreClient } from './store-client'
 import type { StoreSeries } from './store-client'
 
@@ -54,10 +54,19 @@ export interface MetricsAdminConfigReport {
   readonly maxPoints: number
   readonly maxWindowMs: number
   readonly retentionHours: number
+  readonly timeoutMs: number
+  readonly maxResponseBytes: number
+  readonly maxTopN: number
   readonly nodeVersion: string
 }
 
 const MAX_GROUP_BY = 4
+
+/** Sums add up in the remainder; a quantile or maximum never exceeds its largest. */
+function foldMode(metric: CatalogueMetric, aggregation: GaugeAggregation): FoldMode {
+  if (metric.type === 'counter') return 'sum'
+  return metric.type === 'gauge' && aggregation === 'sum' ? 'sum' : 'max'
+}
 
 /** Whether a metric's seconds counter is served as cores. */
 function isSecondsCounter(metric: CatalogueMetric): boolean {
@@ -85,6 +94,9 @@ export class MetricsSeriesService {
       maxPoints: this.options.maxPoints,
       maxWindowMs: this.options.maxWindowMs,
       retentionHours: this.options.retentionHours,
+      timeoutMs: this.options.timeoutMs,
+      maxResponseBytes: this.options.maxResponseBytes,
+      maxTopN: this.options.maxTopN,
       nodeVersion: process.version
     }
   }
@@ -103,7 +115,7 @@ export class MetricsSeriesService {
     const topN = this.topN(query.topN)
     const quantile = this.quantile(metric, query.quantile)
     const aggregation = this.aggregation(metric, query.aggregation)
-    const window = `${Math.max(query.stepSeconds, 4 * this.options.scrapeIntervalSeconds)}s`
+    const window = `${this.rateWindowSeconds(query.stepSeconds)}s`
     const text = this.build(metric, {
       groupBy,
       selector: selectorOf(equalities),
@@ -124,11 +136,7 @@ export class MetricsSeriesService {
     } catch (cause) {
       throw storeUnavailable(cause)
     }
-    const folded = foldToTopN(
-      entries,
-      topN,
-      metric.type === 'counter' || aggregation === 'sum' ? 'sum' : 'max'
-    )
+    const folded = foldToTopN(entries, topN, foldMode(metric, aggregation))
     return { series: folded.series, unit: this.unit(metric), topN, isComplete: folded.isComplete }
   }
 
@@ -150,9 +158,18 @@ export class MetricsSeriesService {
     }
     if (to - from > this.options.maxWindowMs)
       throw limitExceeded('to', 'makes the window wider than maxWindowMs')
+    if (stepSeconds * 1000 > to - from) {
+      throw limitExceeded('stepSeconds', 'is longer than the window')
+    }
     if ((to - from) / 1000 / stepSeconds + 1 > this.options.maxPoints) {
       throw limitExceeded('stepSeconds', 'would return more points than maxPoints')
     }
+  }
+
+  /** Four scrapes or one step, never past `maxWindowMs`. */
+  private rateWindowSeconds(stepSeconds: number): number {
+    const wanted = Math.max(stepSeconds, 4 * this.options.scrapeIntervalSeconds)
+    return Math.min(wanted, Math.ceil(this.options.maxWindowMs / 1000))
   }
 
   private groupBy(
@@ -266,11 +283,16 @@ export class MetricsSeriesService {
     const label =
       groupBy.length === 0
         ? metric.name
-        : groupBy.map((name) => `${name}=${series.metric[name] ?? ''}`).join(',')
+        : groupBy
+            .map(
+              (name) => `${name}=${Object.hasOwn(series.metric, name) ? series.metric[name] : ''}`
+            )
+            .join(',')
     const points = series.values.flatMap(([seconds, text]): [number, number][] => {
       if (['NaN', '+Inf', '-Inf', 'Inf'].includes(text)) return []
       const value = Number(text)
       if (text.trim() === '' || Number.isNaN(value)) throw new Error('sample is not a number')
+      if (!Number.isFinite(value)) return []
       return [[Math.round(seconds * 1000), value]]
     })
     points.sort((a, b) => a[0] - b[0])

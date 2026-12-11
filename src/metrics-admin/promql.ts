@@ -10,9 +10,15 @@ import { isLabelName, MAX_LABEL_VALUE_LENGTH } from './metrics-admin.options'
 /** A metric name as Prometheus writes it. */
 const METRIC_NAME = /^[a-zA-Z_:][a-zA-Z0-9_:]*$/
 
-/** Control characters other than the three that have an escape. */
-// eslint-disable-next-line no-control-regex -- the point is to match control characters
-const UNESCAPABLE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/
+/** Whether `value` holds a control character no escape covers (tab, line feed and carriage return have one). */
+function hasUnescapable(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index)
+    if ((code <= 0x1f && code !== 0x09 && code !== 0x0a && code !== 0x0d) || code === 0x7f)
+      return true
+  }
+  return false
+}
 
 /**
  * A label value as a PromQL string literal body: backslash, double quote and the three whitespace
@@ -27,7 +33,7 @@ export function escapeLabelValue(parameter: string, value: unknown): string {
   if (typeof value !== 'string' || value.length === 0 || value.length > MAX_LABEL_VALUE_LENGTH) {
     throw invalidQuery(parameter, `must be a string of 1 to ${MAX_LABEL_VALUE_LENGTH} characters`)
   }
-  if (UNESCAPABLE.test(value)) throw invalidQuery(parameter, 'must not contain control characters')
+  if (hasUnescapable(value)) throw invalidQuery(parameter, 'must not contain control characters')
   return value
     .replaceAll('\\', '\\\\')
     .replaceAll('"', '\\"')

@@ -29,6 +29,21 @@ describe('promql helpers', () => {
     }
   )
 
+  const withCode = (code: number): string => `a${String.fromCharCode(code)}b`
+  const escapable = new Set([0x09, 0x0a, 0x0d])
+
+  it('refuses every control character without an escape and none else around them', () => {
+    for (let code = 0; code <= 0x9f; code += 1) {
+      const attempt = (): string => escapeLabelValue('filters', withCode(code))
+      if (code <= 0x1f && !escapable.has(code)) expect(attempt).toThrow()
+      else if (code === 0x7f) expect(attempt).toThrow()
+      else expect(attempt).not.toThrow()
+    }
+    for (const code of [0x2028, 0x2029]) {
+      expect(() => escapeLabelValue('filters', withCode(code))).not.toThrow()
+    }
+  })
+
   it('checks metric and label names against their grammar', () => {
     expect(metricName('http_requests_total')).toBe('http_requests_total')
     expect(() => metricName('a}b')).toThrow(expect.objectContaining({ code: 'core.invalid_query' }))

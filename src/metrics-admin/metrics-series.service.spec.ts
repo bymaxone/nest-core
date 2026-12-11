@@ -3,7 +3,10 @@
  * request, the injection resistance of every caller parameter, and the shaping of the result.
  * @layer application
  */
-import { seriesService, matrix } from './__tests__/fake-store'
+import { fakeFetch, seriesService, matrix } from './__tests__/fake-store'
+import { resolveMetricsAdminOptions } from './metrics-admin.options'
+import { MetricsCatalogueService } from './metrics-catalogue.service'
+import { MetricsSeriesService } from './metrics-series.service'
 import type { SeriesQuery } from './metrics-series.service'
 
 const T0 = 1_700_000_000_000
@@ -190,6 +193,27 @@ describe('querySeries: bounds and validation before any request', () => {
     expect(seen).toHaveLength(1)
   })
 
+  it('refuses a step longer than the window, so the rate window cannot outgrow it', async () => {
+    const { service, seen } = seriesService({}, ok)
+    for (const stepSeconds of [1_000_000_000, 61]) {
+      await expect(
+        service.querySeries(base({ stepSeconds, to: T0 + 60_000 }))
+      ).rejects.toMatchObject({ code: 'core.limit_exceeded' })
+    }
+    await expect(service.querySeries(base({ stepSeconds: 60 }))).resolves.toBeDefined()
+    expect(seen).toHaveLength(1)
+  })
+
+  it('never reads a rate window wider than maxWindowMs', async () => {
+    const { service, seen } = seriesService(
+      { scrapeIntervalSeconds: 3600, maxWindowMs: 3_600_000 },
+      ok
+    )
+    await service.querySeries(base({ stepSeconds: 15 }))
+    expect(queryOf(seen)).toContain('[3600s]')
+    expect(queryOf(seen)).not.toContain('14400s')
+  })
+
   it('refuses a malformed group-by', async () => {
     await refused({ groupBy: 'queue' as unknown as string[] }, 'core.invalid_query')
     await refused({ groupBy: ['queue', 'queue'] }, 'core.invalid_query')
@@ -280,6 +304,46 @@ describe('querySeries: the result', () => {
     )
   })
 
+  it.each(['Infinity', '-Infinity', '1e999', '-1e999'])(
+    'drops the sample %s as a non-finite number',
+    async (text) => {
+      const { service } = seriesService(
+        {},
+        () =>
+          new Response(
+            matrix([
+              {
+                metric: {},
+                values: [
+                  [1700000000, text],
+                  [1700000015, '2']
+                ]
+              }
+            ])
+          )
+      )
+      const result = await service.querySeries(base())
+      expect(result.series[0]?.points).toEqual([[1_700_000_015_000, 2]])
+    }
+  )
+
+  it('reads a group label from the series itself, never from the prototype chain', async () => {
+    const registry = {
+      getMetricsAsArray: () => [
+        { name: 'app_x_total', help: 'X.', type: 'counter', labelNames: ['toString'] }
+      ]
+    } as unknown as ConstructorParameters<typeof MetricsCatalogueService>[0]
+    const { fetch: fake } = fakeFetch(
+      () => new Response(matrix([{ metric: { other: '1' }, values: [[1700000000, '1']] }]))
+    )
+    const service = new MetricsSeriesService(
+      resolveMetricsAdminOptions({ storeUrl: 'http://prom.test:9090', fetch: fake }),
+      new MetricsCatalogueService(registry)
+    )
+    const result = await service.querySeries(base({ metric: 'app_x_total', groupBy: ['toString'] }))
+    expect(result.series[0]?.label).toBe('toString=')
+  })
+
   it('labels an ungrouped series by the metric name and a missing group value by empty', async () => {
     const { service } = seriesService(
       {},
@@ -304,24 +368,38 @@ describe('querySeries: the result', () => {
     expect(result.series[1]).toMatchObject({ isRemainder: true, points: [[1_700_000_000_000, 3]] })
   })
 
-  it('folds quantiles and gauge maxima by maximum', async () => {
-    const series = ['a', 'b'].map((queue, index) => ({
+  /** Three series of one point each, values as given, grouped by queue. */
+  const threeSeries = (values: readonly string[]) =>
+    ['a', 'b', 'c'].map((queue, index) => ({
       metric: { queue },
-      values: [[1700000000, String(index + 1)]] as [number, string][]
+      values: [[1700000000, values[index] ?? '0']] as [number, string][]
     }))
-    const { service } = seriesService({}, () => new Response(matrix(series)))
-    const histogram = await service.querySeries(
-      base({ metric: 'app_wait_seconds', groupBy: ['queue'], topN: 1 })
+
+  it.each([
+    ['a histogram quantile', { metric: 'app_wait_seconds' }, 0.5],
+    ['a summary quantile', { metric: 'app_size_bytes' }, 0.5],
+    ['a gauge maximum', { metric: 'app_depth_requests', aggregation: 'max' as const }, 0.5],
+    ['a gauge average', { metric: 'app_depth_requests', aggregation: 'avg' as const }, 0.5]
+  ])('folds %s by the largest folded value, never their sum', async (_label, extra, expected) => {
+    const { service } = seriesService(
+      {},
+      () => new Response(matrix(threeSeries(['0.9', '0.5', '0.4'])))
     )
-    expect(histogram.series[1]?.points).toEqual([[1_700_000_000_000, 1]])
-    const gauge = await service.querySeries(
-      base({ metric: 'app_depth_requests', groupBy: ['queue'], topN: 1, aggregation: 'max' })
+    const result = await service.querySeries(base({ ...extra, groupBy: ['queue'], topN: 1 }))
+    expect(result.series[1]?.points).toEqual([[1_700_000_000_000, expected]])
+  })
+
+  it.each([
+    ['a counter', { metric: 'app_jobs_total' }],
+    ['a gauge sum', { metric: 'app_depth_requests', aggregation: 'sum' as const }],
+    ['a gauge by default', { metric: 'app_depth_requests' }]
+  ])('folds %s by the sum of the folded values', async (_label, extra) => {
+    const { service } = seriesService(
+      {},
+      () => new Response(matrix(threeSeries(['0.9', '0.5', '0.4'])))
     )
-    expect(gauge.series[1]?.points).toEqual([[1_700_000_000_000, 1]])
-    const summed = await service.querySeries(
-      base({ metric: 'app_depth_requests', groupBy: ['queue'], topN: 1, aggregation: 'sum' })
-    )
-    expect(summed.series[1]?.points).toEqual([[1_700_000_000_000, 1]])
+    const result = await service.querySeries(base({ ...extra, groupBy: ['queue'], topN: 1 }))
+    expect(result.series[1]?.points).toEqual([[1_700_000_000_000, 0.9]])
   })
 
   it('answers an empty window with no series and no error', async () => {
@@ -363,6 +441,9 @@ describe('describeConfig', () => {
       maxPoints: 1500,
       maxWindowMs: 86_400_000,
       retentionHours: 360,
+      timeoutMs: 10_000,
+      maxResponseBytes: 4 * 1024 * 1024,
+      maxTopN: 20,
       nodeVersion: process.version
     })
     expect(JSON.stringify(report)).not.toContain('s3cr3t')

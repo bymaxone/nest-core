@@ -1814,8 +1814,8 @@ core module owns, so enable that one too.
   equalities to keep; a name outside the catalogue is refused. Series past `topN` fold into one remainder series
   (its entry has `isRemainder` set), and `isComplete` is `false` when any did.
   A window with no samples gives an empty series, not an error.
-- `describeConfig()` returns `isStoreConfigured`, `isStoreReachable`, `maxPoints`, `maxWindowMs`, `retentionHours` and
-  `nodeVersion`: bounds and reachability, never the URL or the header.
+- `describeConfig()` returns `isStoreConfigured`, `isStoreReachable`, `maxPoints`, `maxWindowMs`, `retentionHours`,
+  `timeoutMs`, `maxResponseBytes`, `maxTopN` and `nodeVersion`: bounds and reachability, never the URL or the header.
 
 **Options**
 
@@ -1833,6 +1833,11 @@ core module owns, so enable that one too.
 | `topN`, `maxTopN`       | `8`, `20` | Series kept when a caller names none, and the most a caller may ask for.                                                                                                   |
 | `fetch`                 | global    | A `fetch` to use instead of the global one.                                                                                                                                |
 | `isGlobal`              | `false`   | Register the module globally.                                                                                                                                              |
+
+**Security model.** `metrics.authToken` protects the scrape endpoint of the core module and has nothing to do with
+these services: it is no protection for the routes you mount over them. A step longer than the window is refused, and
+the rate window never exceeds `maxWindowMs`. Without a `selector`, a Prometheus shared with other services mixes every
+service that publishes the same metric names into one result; set `selector` to pin your own.
 
 **Errors.** Every failure is a `MetricsAdminError` (an `HttpException`) whose body is `{ code, message }`, with the
 original error on `cause`. A message holds no URL, header or response body.
@@ -2158,8 +2163,9 @@ in the sections above.
   span your instrumentation already opened.
 - **It validates no request body.** There is no validation pipe here; `bodyDepth` only bounds
   nesting, ahead of yours.
-- **It authenticates and authorizes nothing.** The one credential it knows is the optional
-  `metrics.authToken`; guards, sessions and roles are yours.
+- **It authenticates and authorizes nothing.** The credentials it knows are the optional
+  `metrics.authToken`, which guards the scrape route only, and the `authorization` header it sends to the
+  metrics store; guards, sessions and roles are yours.
 - **It keeps no request data.** Timing samples go to the sink you register.
 - **It does not cover GraphQL or RPC execution contexts.** The error envelope and request timing
   pass those through untouched, and `@HandlerSignal()` is `undefined` there.
@@ -2168,7 +2174,8 @@ in the sections above.
   asserted end to end on both Express and Fastify.
 - **It never serves the OpenAPI document in production,** whatever the configuration says.
 - **It mounts no metrics-administration route and authorizes no caller.** `./metrics-admin` is services only; the
-  routes, the guard and the audience are yours, and it only ever sends `GET` to the store.
+  routes, the guard and the audience are yours, and it only ever sends `GET` to the store. It accepts no query
+  language: no PromQL, LogQL or TraceQL text crosses its boundary.
 
 ## 🤝 Contributing
 

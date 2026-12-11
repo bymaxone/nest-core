@@ -406,6 +406,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // value, the store client with its streamed byte cap, the catalogue and the series service. About 5640 B of it is code and
 // about 610 B the docblocks the unminified bundle ships. No module of the root bundle entered it beyond the shared option
 // helpers and the error type. Root unchanged.
+// `./metrics-admin`, 6450 B (measured 6446 B) from 6250: the step is refused when longer than the window, the rate
+// window is capped at `maxWindowMs`, the remainder folds by metric type, a control-character scan replaces a regex that
+// needed a lint suppression, non-finite samples are dropped, the legend reads own labels only, and the config report
+// gains three bounds. Code only; the docblocks were cut to one line each.
 const BUDGETS = [
   { name: '. (root)', path: 'dist/index.mjs', brotli: 29.8 * 1024 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
@@ -414,7 +418,7 @@ const BUDGETS = [
   { name: './metrics', path: 'dist/metrics/index.mjs', brotli: 0.5 * 1024 },
   { name: './http', path: 'dist/http/index.mjs', brotli: 9402 },
   { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7338 },
-  { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 6250 }
+  { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 6450 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

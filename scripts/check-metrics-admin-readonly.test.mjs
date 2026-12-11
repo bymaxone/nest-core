@@ -197,6 +197,60 @@ describe('metrics-admin read-only gate: what fails', () => {
     })
   }
 
+  // Scenario: spellings that reach a write without the callee being named `fetch`, or without the
+  // method being a plain `method:` key.
+  // Rule: each fails, since the gate cannot show the method is GET.
+  for (const [label, snippet] of [
+    [
+      'a Reflect.get of fetch with a quoted method key',
+      "await Reflect.get(globalThis, 'fetch')('x', { 'method': 'POST' })"
+    ],
+    ['a quoted method key', "const init = { 'method': 'POST' }"],
+    ['a computed method key', "const init = { ['method']: 'DELETE' }"],
+    ['a shorthand method', "const method = 'DELETE'\n  const init = { method }"],
+    [
+      'a computed fetch name with a method assigned after',
+      "const f = globalThis[o.name]\n  const init: any = {}\n  init.method = 'DELETE'\n  await f('x', init)"
+    ],
+    ['an element assignment of method', "const init: any = {}\n  init['method'] = 'PUT'"],
+    ['getBuiltinModule', "process.getBuiltinModule('node:http').request('x')"],
+    ['getBuiltinModule by a quoted name', "process['getBuiltinModule']('node:https')"],
+    ['process.binding', "process.binding('tcp_wrap')"],
+    ['a bare globalThis', 'const g = globalThis\n  return g'],
+    ['a bare process', 'const p = process\n  return p']
+  ]) {
+    it(`fails ${label}`, () => {
+      const result = run(body(snippet))
+      assert.notEqual(result.status, 0, result.output)
+    })
+  }
+
+  // Scenario: a path that is not one of the two read-only endpoints, spelled any way.
+  // Rule: each fails and names the path; the two endpoints pass.
+  for (const [label, snippet] of [
+    ['a delete endpoint', "return this.get('/api/v1/admin/tsdb/delete_series', {})"],
+    ['a lifecycle endpoint', "const path = '/-/quit'"],
+    ['a series endpoint', "const path = '/api/v1/series'"],
+    ['a template path', 'const path = `/api/v1/admin/${o.x}`'],
+    ['a get with a variable path', 'return this.get(o.path, {})'],
+    ['a get with an unlisted path', "return this.get('/api/v1/labels', {})"]
+  ]) {
+    it(`fails ${label}`, () => {
+      const result = run(body(snippet))
+      assert.notEqual(result.status, 0, result.output)
+      assert.match(result.output, /read-only endpoint|not a read-only/)
+    })
+  }
+
+  it('passes the two read-only endpoints and the allowed ambient reads', () => {
+    const result = run(
+      body(
+        "const v = process.version\n  await this.get('/api/v1/query_range', {})\n  return this.get('/api/v1/status/buildinfo', {}, v)"
+      )
+    )
+    assert.equal(result.status, 0, result.output)
+  })
+
   // Scenario: a method property that is not GET on any object, even one not passed to fetch yet.
   // Rule: fails, since it can be passed on later.
   it('fails a method property that is not GET anywhere', () => {
