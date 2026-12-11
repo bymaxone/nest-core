@@ -31,7 +31,9 @@
  *   7. The only request paths are the two GET endpoints of the query API. Any string that starts
  *      with `/`, or names `/api/` or `/-/`, must be one of them, and `this.get` takes only one of
  *      them as a literal, so a write, delete or admin endpoint cannot be spelled out. No string
- *      is an absolute URL: the host comes from the options and nowhere else.
+ *      is an absolute URL: the host comes from the options and nowhere else. A `fetch` takes only
+ *      the identifier `url`, the only `new URL` outside the options file is
+ *      `new URL(`${storeUrl}${path}`)`, and `url` or its host parts are never assigned.
  *
  * The gate reads syntax, not types: it is a tripwire for the routes it lists, not a proof. What
  * keeps a write out is that the one request site is a literal GET, and this makes that visible.
@@ -163,6 +165,67 @@ function initViolation(call) {
     return "calls fetch without the literal method: 'GET'"
   }
   if (propertyOf(init, 'body') !== undefined) return 'sends a body with fetch'
+  return null
+}
+
+/** Properties of a `URL` that move the request to another host. */
+const URL_DESTINATION_MEMBERS = new Set([
+  'hash',
+  'host',
+  'hostname',
+  'href',
+  'origin',
+  'pathname',
+  'port',
+  'protocol',
+  'search',
+  'username',
+  'password'
+])
+
+/** Why a node lets the request destination come from anywhere but `storeUrl`, or null. */
+function destinationViolation(node, file) {
+  if (ts.isCallExpression(node) && isFetchCall(node)) {
+    const first = node.arguments[0] === undefined ? undefined : unwrap(node.arguments[0])
+    return first !== undefined && ts.isIdentifier(first) && first.text === 'url'
+      ? null
+      : 'calls fetch with something other than the `url` built from storeUrl'
+  }
+  if (ts.isNewExpression(node) && unwrap(node.expression).getText() === 'URL') {
+    if (file.endsWith(OPTIONS_FILE)) return null
+    const [only, ...rest] = node.arguments ?? []
+    const template = only === undefined ? undefined : unwrap(only)
+    const fromStore =
+      rest.length === 0 &&
+      template !== undefined &&
+      ts.isTemplateExpression(template) &&
+      template.head.text === '' &&
+      ts.isIdentifier(template.templateSpans[0]?.expression) &&
+      template.templateSpans[0].expression.text === 'storeUrl'
+    return fromStore ? null : 'builds a URL that does not start from storeUrl'
+  }
+  if (
+    !file.endsWith(OPTIONS_FILE) &&
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+    node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
+  ) {
+    const left = unwrap(node.left)
+    const target =
+      ts.isPropertyAccessExpression(left) || ts.isElementAccessExpression(left)
+        ? left.expression
+        : left
+    const member = ts.isPropertyAccessExpression(left)
+      ? left.name.text
+      : ts.isElementAccessExpression(left) && ts.isStringLiteralLike(left.argumentExpression)
+        ? left.argumentExpression.text
+        : undefined
+    const moves =
+      ts.isIdentifier(left) || (member !== undefined && URL_DESTINATION_MEMBERS.has(member))
+    return ts.isIdentifier(target) && target.text === 'url' && moves
+      ? 'reassigns the url or one of its host parts'
+      : null
+  }
   return null
 }
 
@@ -352,6 +415,7 @@ function check(source, file) {
       methodViolation(node),
       ambientViolation(node),
       pathViolation(node),
+      destinationViolation(node, file),
       ts.isCallExpression(node) ? getCallViolation(node) : null
     ]) {
       if (reason !== null) add(node, reason)
