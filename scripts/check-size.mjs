@@ -402,6 +402,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // 2026-12-07, root 29.8 KiB (measured 30510 B) from 29.68: the refusal of a request-scoped binding the exception filter
 // injects (`envelope/filter.scope.ts`, and `request-scope.ts` shared with the health check, the two modules added).
 // Code only, 145 B over the build without it.
+// `./metrics-admin`, 6250 B (measured 6247 B), a new subpath: option validation, the PromQL builder that escapes every
+// value, the store client with its streamed byte cap, the catalogue and the series service. About 5640 B of it is code and
+// about 610 B the docblocks the unminified bundle ships. No module of the root bundle entered it beyond the shared option
+// helpers and the error type. Root unchanged.
 const BUDGETS = [
   { name: '. (root)', path: 'dist/index.mjs', brotli: 29.8 * 1024 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
@@ -409,7 +413,8 @@ const BUDGETS = [
   { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11.52 * 1024 },
   { name: './metrics', path: 'dist/metrics/index.mjs', brotli: 0.5 * 1024 },
   { name: './http', path: 'dist/http/index.mjs', brotli: 9402 },
-  { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7338 }
+  { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7338 },
+  { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 6250 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

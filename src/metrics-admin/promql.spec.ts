@@ -1,0 +1,55 @@
+/**
+ * Tests for the PromQL builder helpers: every caller-supplied value is escaped or refused, and every
+ * name is checked against its grammar.
+ * @layer domain
+ */
+import { byClause, escapeLabelValue, labelName, metricName, selectorOf } from './promql'
+
+describe('promql helpers', () => {
+  it.each([
+    ['a"b', 'a\\"b'],
+    ['a\\b', 'a\\\\b'],
+    ['a}b', 'a}b'],
+    ['a|b', 'a|b'],
+    ['a`b', 'a`b'],
+    ['a\nb', 'a\\nb'],
+    ['a\rb', 'a\\rb'],
+    ['a\tb', 'a\\tb'],
+    ['"} or vector(1) #', '\\"} or vector(1) #']
+  ])('escapes %j so it cannot end the string literal', (raw, escaped) => {
+    expect(escapeLabelValue('filters', raw)).toBe(escaped)
+  })
+
+  it.each([[''], ['a'.repeat(257)], [1], [null], ['a\u0000b'], ['a\u007fb']])(
+    'refuses %j as a label value',
+    (value) => {
+      expect(() => escapeLabelValue('filters', value)).toThrow(
+        expect.objectContaining({ code: 'core.invalid_query', parameter: 'filters' })
+      )
+    }
+  )
+
+  it('checks metric and label names against their grammar', () => {
+    expect(metricName('http_requests_total')).toBe('http_requests_total')
+    expect(() => metricName('a}b')).toThrow(expect.objectContaining({ code: 'core.invalid_query' }))
+    expect(labelName('groupBy', 'route')).toBe('route')
+    expect(() => labelName('groupBy', 'a-b')).toThrow(
+      expect.objectContaining({ code: 'core.invalid_query' })
+    )
+    expect(() => labelName('groupBy', '__name__')).toThrow(
+      expect.objectContaining({ code: 'core.invalid_query' })
+    )
+  })
+
+  it('writes selectors and by-clauses', () => {
+    expect(selectorOf([])).toBe('')
+    expect(
+      selectorOf([
+        ['a', 'x'],
+        ['b', 'y"z']
+      ])
+    ).toBe('{a="x",b="y\\"z"}')
+    expect(byClause([])).toBe('')
+    expect(byClause(['a', 'b'])).toBe(' by (a, b)')
+  })
+})

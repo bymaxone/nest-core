@@ -1,0 +1,382 @@
+/**
+ * Tests for the series service: the query each metric type becomes, the bounds checked before any
+ * request, the injection resistance of every caller parameter, and the shaping of the result.
+ * @layer application
+ */
+import { seriesService, matrix } from './__tests__/fake-store'
+import type { SeriesQuery } from './metrics-series.service'
+
+const T0 = 1_700_000_000_000
+const base = (extra: Partial<SeriesQuery> = {}): SeriesQuery => ({
+  metric: 'app_jobs_total',
+  from: T0,
+  to: T0 + 60_000,
+  stepSeconds: 15,
+  ...extra
+})
+const ok = (): Response => new Response(matrix([]))
+const queryOf = (seen: { url: URL }[]): string => seen[0]?.url.searchParams.get('query') ?? ''
+const code = (c: string): unknown => expect.objectContaining({ code: c })
+
+describe('querySeries: the query each type becomes', () => {
+  it('rates a counter and serves it per second', async () => {
+    const { service, seen } = seriesService({}, ok)
+    const result = await service.querySeries(
+      base({ groupBy: ['queue'], filters: { result: 'ok' } })
+    )
+    expect(queryOf(seen)).toBe('sum by (queue) (rate(app_jobs_total{result="ok"}[60s]))')
+    expect(result).toEqual({ series: [], unit: 'per_second', topN: 8, isComplete: true })
+  })
+
+  it('serves a counter of seconds as cores and omits an empty by-clause', async () => {
+    const { service, seen } = seriesService({}, ok)
+    const result = await service.querySeries(base({ metric: 'app_cpu_seconds_total' }))
+    expect(queryOf(seen)).toBe('sum (rate(app_cpu_seconds_total[60s]))')
+    expect(result.unit).toBe('cores')
+  })
+
+  it('derives the rate window from the larger of the step and four scrapes', async () => {
+    const { service, seen } = seriesService({ scrapeIntervalSeconds: 30 }, ok)
+    await service.querySeries(base({ stepSeconds: 15 }))
+    expect(queryOf(seen)).toContain('[120s]')
+    await service.querySeries(base({ stepSeconds: 300, to: T0 + 3_600_000 }))
+    expect(seen[1]?.url.searchParams.get('query')).toContain('[300s]')
+  })
+
+  it.each([
+    [undefined, 'sum by (queue) (app_depth_requests)'],
+    ['sum', 'sum by (queue) (app_depth_requests)'],
+    ['avg', 'avg by (queue) (app_depth_requests)'],
+    ['max', 'max by (queue) (app_depth_requests)']
+  ] as const)('aggregates a gauge with %s', async (aggregation, expected) => {
+    const { service, seen } = seriesService({}, ok)
+    const result = await service.querySeries(
+      base({
+        metric: 'app_depth_requests',
+        groupBy: ['queue'],
+        ...(aggregation === undefined ? {} : { aggregation })
+      })
+    )
+    expect(queryOf(seen)).toBe(expected)
+    expect(result.unit).toBe('count')
+  })
+
+  it('takes a histogram quantile over the buckets, grouping by le', async () => {
+    const { service, seen } = seriesService({}, ok)
+    const result = await service.querySeries(
+      base({
+        metric: 'app_wait_seconds',
+        quantile: 0.95,
+        groupBy: ['queue'],
+        filters: { queue: 'a' }
+      })
+    )
+    expect(queryOf(seen)).toBe(
+      'histogram_quantile(0.95, sum by (le, queue) (rate(app_wait_seconds_bucket{queue="a"}[60s])))'
+    )
+    expect(result.unit).toBe('seconds')
+    await service.querySeries(base({ metric: 'app_wait_seconds' }))
+    expect(seen[1]?.url.searchParams.get('query')).toBe(
+      'histogram_quantile(0.99, sum by (le) (rate(app_wait_seconds_bucket[60s])))'
+    )
+  })
+
+  it('reads the recorded quantile series of a summary', async () => {
+    const { service, seen } = seriesService({}, ok)
+    await service.querySeries(base({ metric: 'app_size_bytes', quantile: 0.5 }))
+    expect(queryOf(seen)).toBe('max (app_size_bytes{quantile="0.5"})')
+    await service.querySeries(
+      base({ metric: 'app_size_bytes', filters: { queue: 'q' }, groupBy: ['queue'] })
+    )
+    expect(seen[1]?.url.searchParams.get('query')).toBe(
+      'max by (queue) (app_size_bytes{queue="q",quantile="0.99"})'
+    )
+  })
+
+  it('appends the fixed selector first, and escapes its values', async () => {
+    const { service, seen } = seriesService({ selector: { service: 'a"b', env: 'prod' } }, ok)
+    await service.querySeries(base({ filters: { queue: 'q' } }))
+    expect(queryOf(seen)).toBe(
+      'sum (rate(app_jobs_total{service="a\\"b",env="prod",queue="q"}[60s]))'
+    )
+  })
+
+  it('sends the window in seconds and the step', async () => {
+    const { service, seen } = seriesService({}, ok)
+    await service.querySeries(base())
+    expect(Object.fromEntries(seen[0]?.url.searchParams ?? [])).toMatchObject({
+      start: '1700000000',
+      end: '1700000060',
+      step: '15'
+    })
+  })
+})
+
+describe('querySeries: injection', () => {
+  const hostile = [
+    'a"b',
+    'a\\b',
+    'a}b',
+    'a|b',
+    'a\nb',
+    'a`b',
+    '"} or vector(1) #',
+    '\\"} or up{x="'
+  ]
+
+  it.each(hostile)('keeps a filter value %j inside its string literal', async (value) => {
+    const { service, seen } = seriesService({}, ok)
+    await service.querySeries(base({ filters: { queue: value } }))
+    const query = queryOf(seen)
+    const escaped = value.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n')
+    expect(query).toBe(`sum (rate(app_jobs_total{queue="${escaped}"}[60s]))`)
+  })
+
+  it.each(hostile)(
+    'refuses %j as a metric, a group-by label, a filter name or a quantile',
+    async (value) => {
+      const { service, seen } = seriesService({}, ok)
+      for (const query of [
+        base({ metric: value }),
+        base({ groupBy: [value] }),
+        base({ filters: { [value]: 'x' } }),
+        base({ quantile: value as unknown as number }),
+        base({ aggregation: value as unknown as 'sum' })
+      ]) {
+        await expect(service.querySeries(query)).rejects.toEqual(code('core.invalid_query'))
+      }
+      expect(seen).toHaveLength(0)
+    }
+  )
+
+  it('never lets a caller override or reach the fixed selector', async () => {
+    const { service, seen } = seriesService({ selector: { queue: 'mine' } }, ok)
+    await expect(service.querySeries(base({ filters: { queue: 'other' } }))).rejects.toEqual(
+      code('core.invalid_query')
+    )
+    expect(seen).toHaveLength(0)
+  })
+})
+
+describe('querySeries: bounds and validation before any request', () => {
+  const refused = async (extra: Partial<SeriesQuery>, c: string, options = {}): Promise<void> => {
+    const { service, seen } = seriesService(options, ok)
+    await expect(service.querySeries(base(extra))).rejects.toEqual(code(c))
+    expect(seen).toHaveLength(0)
+  }
+
+  it('refuses a window that is not ordered epoch milliseconds', async () => {
+    await refused({ to: T0 }, 'core.invalid_query')
+    await refused({ from: T0 + 1, to: T0 }, 'core.invalid_query')
+    await refused({ from: 1.5 }, 'core.invalid_query')
+    await refused({ to: Number.NaN }, 'core.invalid_query')
+  })
+
+  it('refuses a step that is not a positive integer', async () => {
+    await refused({ stepSeconds: 0 }, 'core.invalid_query')
+    await refused({ stepSeconds: 1.5 }, 'core.invalid_query')
+  })
+
+  it('refuses a window wider than maxWindowMs, and a step that would return too many points', async () => {
+    await refused({ to: T0 + 3_600_001 }, 'core.limit_exceeded', { maxWindowMs: 3_600_000 })
+    await refused({ to: T0 + 3_600_000, stepSeconds: 1 }, 'core.limit_exceeded', {
+      maxPoints: 3600
+    })
+  })
+
+  it('accepts a window that returns exactly maxPoints points', async () => {
+    const { service, seen } = seriesService({ maxPoints: 61 }, ok)
+    await service.querySeries(base({ stepSeconds: 1 }))
+    expect(seen).toHaveLength(1)
+  })
+
+  it('refuses a malformed group-by', async () => {
+    await refused({ groupBy: 'queue' as unknown as string[] }, 'core.invalid_query')
+    await refused({ groupBy: ['queue', 'queue'] }, 'core.invalid_query')
+    await refused({ groupBy: ['a', 'b', 'c', 'd', 'e'] }, 'core.invalid_query')
+    await refused({ groupBy: ['nope'] }, 'core.invalid_query')
+    await refused({ groupBy: [1 as unknown as string] }, 'core.invalid_query')
+  })
+
+  it('refuses a histogram group-by of le and a summary group-by of quantile', async () => {
+    await refused({ metric: 'app_wait_seconds', groupBy: ['le'] }, 'core.invalid_query')
+    await refused({ metric: 'app_size_bytes', groupBy: ['quantile'] }, 'core.invalid_query')
+  })
+
+  it('refuses a filter on a label the metric lacks, and a bad filter value', async () => {
+    await refused({ filters: { nope: 'x' } }, 'core.invalid_query')
+    await refused({ filters: { queue: '' } }, 'core.invalid_query')
+    await refused({ filters: { queue: 'x'.repeat(257) } }, 'core.invalid_query')
+    await refused({ filters: { queue: 'a\u0000b' } }, 'core.invalid_query')
+  })
+
+  it('refuses a metric that is not in the catalogue, or not a string', async () => {
+    await refused({ metric: 'up' }, 'core.invalid_query')
+    await refused({ metric: 7 as unknown as string }, 'core.invalid_query')
+  })
+
+  it('refuses a quantile or an aggregation on the wrong type, or outside the table', async () => {
+    await refused({ quantile: 0.99 }, 'core.invalid_query')
+    await refused({ metric: 'app_wait_seconds', quantile: 0.97 }, 'core.invalid_query')
+    await refused({ aggregation: 'sum' }, 'core.invalid_query')
+    await refused(
+      { metric: 'app_depth_requests', aggregation: 'min' as unknown as 'sum' },
+      'core.invalid_query'
+    )
+  })
+
+  it('bounds topN by maxTopN', async () => {
+    await refused({ topN: 0 }, 'core.invalid_query')
+    await refused({ topN: 1.5 }, 'core.invalid_query')
+    await refused({ topN: 21 }, 'core.limit_exceeded')
+    await refused({ topN: 6 }, 'core.limit_exceeded', { maxTopN: 5, topN: 5 })
+  })
+
+  it('refuses with core.not_configured when no store URL is set', async () => {
+    const { service } = seriesService({ noStore: true }, ok)
+    // an explicit undefined overrides the default URL of the helper
+    await expect(service.querySeries(base())).rejects.toEqual(code('core.not_configured'))
+  })
+})
+
+describe('querySeries: the result', () => {
+  const two = (): Response =>
+    new Response(
+      matrix([
+        {
+          metric: { queue: 'b' },
+          values: [
+            [1700000015, '2'],
+            [1700000000, '1']
+          ]
+        },
+        {
+          metric: { queue: 'a' },
+          values: [
+            [1700000000.5, 'NaN'],
+            [1700000015, '+Inf'],
+            [1700000030, '-Inf'],
+            [1700000045, '3.5']
+          ]
+        }
+      ])
+    )
+
+  it('converts to epoch milliseconds once, sorted ascending, and drops NaN and infinities', async () => {
+    const { service } = seriesService({}, two)
+    const result = await service.querySeries(base({ groupBy: ['queue'] }))
+    expect(result.series).toEqual(
+      [
+        {
+          label: 'queue=b',
+          isRemainder: false,
+          points: [
+            [1_700_000_000_000, 1],
+            [1_700_000_015_000, 2]
+          ]
+        },
+        { label: 'queue=a', isRemainder: false, points: [[1_700_000_045_000, 3.5]] }
+      ].sort((x, y) => (x.label < y.label ? 1 : -1))
+    )
+  })
+
+  it('labels an ungrouped series by the metric name and a missing group value by empty', async () => {
+    const { service } = seriesService(
+      {},
+      () => new Response(matrix([{ metric: {}, values: [[1700000000, '1']] }]))
+    )
+    expect((await service.querySeries(base())).series[0]?.label).toBe('app_jobs_total')
+    expect((await service.querySeries(base({ groupBy: ['queue'] }))).series[0]?.label).toBe(
+      'queue='
+    )
+  })
+
+  it('folds past topN into a remainder, flags the result and keeps the sums', async () => {
+    const series = ['a', 'b', 'c'].map((queue, index) => ({
+      metric: { queue },
+      values: [[1700000000, String(index + 1)]] as [number, string][]
+    }))
+    const { service } = seriesService({}, () => new Response(matrix(series)))
+    const result = await service.querySeries(base({ groupBy: ['queue'], topN: 1 }))
+    expect(result.isComplete).toBe(false)
+    expect(result.topN).toBe(1)
+    expect(result.series.map((s) => s.label)).toEqual(['queue=c', 'other'])
+    expect(result.series[1]).toMatchObject({ isRemainder: true, points: [[1_700_000_000_000, 3]] })
+  })
+
+  it('folds quantiles and gauge maxima by maximum', async () => {
+    const series = ['a', 'b'].map((queue, index) => ({
+      metric: { queue },
+      values: [[1700000000, String(index + 1)]] as [number, string][]
+    }))
+    const { service } = seriesService({}, () => new Response(matrix(series)))
+    const histogram = await service.querySeries(
+      base({ metric: 'app_wait_seconds', groupBy: ['queue'], topN: 1 })
+    )
+    expect(histogram.series[1]?.points).toEqual([[1_700_000_000_000, 1]])
+    const gauge = await service.querySeries(
+      base({ metric: 'app_depth_requests', groupBy: ['queue'], topN: 1, aggregation: 'max' })
+    )
+    expect(gauge.series[1]?.points).toEqual([[1_700_000_000_000, 1]])
+    const summed = await service.querySeries(
+      base({ metric: 'app_depth_requests', groupBy: ['queue'], topN: 1, aggregation: 'sum' })
+    )
+    expect(summed.series[1]?.points).toEqual([[1_700_000_000_000, 1]])
+  })
+
+  it('answers an empty window with no series and no error', async () => {
+    const { service } = seriesService({}, ok)
+    await expect(service.querySeries(base())).resolves.toMatchObject({
+      series: [],
+      isComplete: true
+    })
+  })
+
+  it('maps a sample that is not a number to store_unavailable', async () => {
+    for (const text of ['abc', ' ', '']) {
+      const { service } = seriesService(
+        {},
+        () => new Response(matrix([{ metric: {}, values: [[1700000000, text]] }]))
+      )
+      await expect(service.querySeries(base())).rejects.toEqual(code('core.store_unavailable'))
+    }
+  })
+
+  it('passes the caller signal to the store', async () => {
+    const { service, seen } = seriesService({}, ok)
+    const controller = new AbortController()
+    await service.querySeries(base({ signal: controller.signal }))
+    expect(seen[0]?.init.signal).toBeInstanceOf(AbortSignal)
+  })
+})
+
+describe('describeConfig', () => {
+  it('reports bounds and reachability and nothing secret', async () => {
+    const { service } = seriesService(
+      { authorization: 'Bearer s3cr3t', selector: { service: 'x' } },
+      () => new Response(JSON.stringify({ status: 'success', data: {} }))
+    )
+    const report = await service.describeConfig()
+    expect(report).toEqual({
+      isStoreConfigured: true,
+      isStoreReachable: true,
+      maxPoints: 1500,
+      maxWindowMs: 86_400_000,
+      retentionHours: 360,
+      nodeVersion: process.version
+    })
+    expect(JSON.stringify(report)).not.toContain('s3cr3t')
+    expect(JSON.stringify(report)).not.toContain('prom.test')
+  })
+
+  it('says so when the store is down or not configured, without probing', async () => {
+    const down = seriesService({}, () => new Response('', { status: 503 }))
+    expect((await down.service.describeConfig()).isStoreReachable).toBe(false)
+    const none = seriesService({ noStore: true }, ok)
+    expect(await none.service.describeConfig()).toMatchObject({
+      isStoreConfigured: false,
+      isStoreReachable: false
+    })
+    expect(none.seen).toHaveLength(0)
+  })
+})
