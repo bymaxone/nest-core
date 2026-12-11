@@ -19,7 +19,7 @@ heading here.
   - Every read is bounded before a request is made: `maxWindowMs`, `maxPoints`, `topN` against `maxTopN`; and while it runs: `timeoutMs` and `maxResponseBytes`, counted as the body streams. Redirects are refused and only `GET` is sent; `pnpm check:metrics-admin-readonly` fails the build otherwise.
   - Failures are `MetricsAdminError` with the dotted codes `core.store_unavailable` (503, which also covers a store `400` or `422`), `core.invalid_query` and `core.limit_exceeded` (400, raised before any request) and `core.not_configured` (503). A message holds no URL, header or response body.
   - The optional `authorization` header is never logged, returned or placed in an error; `selector` pins label equalities that a caller cannot override.
-  - Registry metrics only: a metric whose name carries no recognised unit suffix is listed without a usable unit, and a test fails on any default-collector metric that resolves none.
+  - Registry metrics only: a metric whose name carries no recognised unit suffix is listed with the unit `count`.
 
 ## [1.8.0] - 2026-12-10
 

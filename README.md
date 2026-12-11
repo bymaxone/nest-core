@@ -1756,7 +1756,7 @@ as a request-id header, carry the new request's id.
 Prometheus-compatible store: `MetricsCatalogueService` lists what this process publishes, and
 `MetricsSeriesService` reads a bounded time series back. There is no controller and no guard here: you mount the
 routes, and you decide who may call them. Everything is read-only, and a gate in this repository fails the build
-if the subpath can issue anything but a `GET`.
+if the subpath calls `fetch` with anything but a literal `GET`.
 
 ```ts
 import { Controller, Get, Inject, Module, Query } from '@nestjs/common'
@@ -1805,8 +1805,8 @@ core module owns, so enable that one too.
 
 - `listMetrics()` returns each metric's `name`, `type`, `help`, `labels` and `unit`. A histogram never advertises
   `le`, and a summary never advertises `quantile`. The unit comes from the name suffix (`seconds`, `bytes`, `ratio`,
-  `info` or `count`); a metric whose name states none is a defect a test in this package fails on, and one you
-  register yourself should end in a suffix it recognises. `find(name)` returns one entry.
+  `info` or `count`); a metric whose name states none is listed as `count`, so one you register yourself should
+  end in a suffix it recognises. `find(name)` returns one entry.
 - `querySeries(query)` builds the query itself. No PromQL crosses the boundary, and every value (metric, label name,
   filter value, quantile) is validated and escaped. A counter is served as a rate (`per_second`, or `cores` for a
   `*_seconds_total`), a gauge is combined with `aggregation` (`sum`, `avg` or `max`), a histogram or a summary is read
@@ -1835,8 +1835,7 @@ core module owns, so enable that one too.
 | `isGlobal`              | `false`   | Register the module globally.                                                                                                                                              |
 
 **Errors.** Every failure is a `MetricsAdminError` (an `HttpException`) whose body is `{ code, message }`, with the
-original error on `cause`. A message holds no URL, header or response body. The envelope filter passes the dotted
-code through unchanged.
+original error on `cause`. A message holds no URL, header or response body.
 
 | Code                     | Status | When                                                                                                                                |
 | ------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -1849,7 +1848,7 @@ These are exported as the constants CORE_STORE_UNAVAILABLE, CORE_INVALID_QUERY, 
 CORE_NOT_CONFIGURED; `MetricsAdminErrorCode` is their union.
 
 **Limits.** The unit is read from the metric name, so a metric whose name carries no recognised suffix is listed
-without a usable unit. Redirects are refused, and only `GET` is ever sent.
+as `count`. Redirects are refused, and only `GET` is ever sent.
 
 ## 🏗️ Architecture
 
