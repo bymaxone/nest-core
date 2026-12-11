@@ -210,7 +210,7 @@ describe('BymaxCoreModule.forRootAsync, metrics controller guard', () => {
    * Metrics off is the default, and the route must not exist.
    *
    * This is the shape almost every consumer runs: metrics disabled so the
-   * optional `prom-client` peer is never loaded. The scrape route is registered
+   * optional `@prometheus-io/client` peer is never loaded. The scrape route is registered
    * regardless, because the async path fixes route metadata before the options
    * resolve, so what a caller finds there is the only thing separating "the
    * feature is off" from "the service is broken". An unauthenticated endpoint

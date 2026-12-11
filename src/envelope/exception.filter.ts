@@ -28,9 +28,10 @@
  *
  * A request refused before routing never has its parser text returned, because that
  * text quotes the input: V8's JSON excerpt, a header value, the path. A body-pipeline
- * error carrying a string `type` (rule 4) and a plain 400 `HttpException` raised while
- * the request matched no route (rule 3) get a fixed message per status; the status is
- * kept. Fastify's own error texts are not covered. A middleware that throws a plain
+ * error carrying a string `type` (rule 4, or as the `cause` of the `HttpException` the
+ * adapter wraps it in) and a plain 400 `HttpException` raised while the request matched
+ * no route (rule 3) get a fixed message per status; the status is kept. Fastify's own
+ * error texts are not covered. A middleware that throws a plain
  * `BadRequestException` before routing loses its message to this; it keeps it by
  * throwing with a `code` (rule 1).
  * @layer Filter
@@ -48,16 +49,16 @@ import {
   BYMAX_UNEXPECTED_ERROR_SINK
 } from '../core.tokens'
 import { NoopCorrelationIdProvider } from '../defaults.providers'
+import type { ITraceContextProvider } from '../telemetry/trace-context'
+import { NoopTraceContextProvider } from '../telemetry/trace-context'
+import { UNMATCHED_ROUTE, readRequestInfo } from '../timing/request-info.accessor'
+import type { RequestShape } from '../timing/request-info.accessor'
 import type { ICorrelationIdProvider } from './correlation.interfaces'
 import { BYMAX_INTERNAL_ERROR, BYMAX_VALIDATION_FAILED, codeForStatus } from './error-codes'
 import { assembleEnvelope } from './error-envelope'
 import type { ErrorDetails, ErrorEnvelope } from './error-envelope'
 import { RepeatWindow } from './repeat-window'
 import type { IUnexpectedErrorSink, UnexpectedErrorReport } from './unexpected-error.sink'
-import type { ITraceContextProvider } from '../telemetry/trace-context'
-import { NoopTraceContextProvider } from '../telemetry/trace-context'
-import { UNMATCHED_ROUTE, readRequestInfo } from '../timing/request-info.accessor'
-import type { RequestShape } from '../timing/request-info.accessor'
 
 /** HTTP status used for the production-safe collapse of any unknown error. */
 const INTERNAL_ERROR_STATUS = 500
@@ -291,6 +292,42 @@ function resolveExposedClientError(exception: unknown): ExposedClientError | und
   const fixed = typeof candidate.type === 'string' ? PRE_ROUTING_MESSAGES.get(status) : undefined
   const message = exception instanceof Error ? exception.message : ''
   return { status, message: fixed ?? (message === '' ? INTERNAL_ERROR_MESSAGE : message) }
+}
+
+/**
+ * The fixed message for an `HttpException` an adapter built from a refusal of the request.
+ *
+ * The adapter copies the original's message, which quotes the request. A parser's `cause` is
+ * exposed, typed and of the same status: replaced on any route, as middleware may parse after
+ * routing. Before routing any 400 is replaced, unless the application exposed an untyped error
+ * that is no parse error.
+ *
+ * @param exception - The HTTP exception being formatted.
+ * @param status - Its status.
+ * @param request - The platform request.
+ * @returns The fixed message, or `undefined` when the exception keeps its own.
+ */
+function preRoutingMessage(
+  exception: HttpException,
+  status: number,
+  request: unknown
+): string | undefined {
+  const fixed = PRE_ROUTING_MESSAGES.get(status)
+  if (fixed === undefined) {
+    return undefined
+  }
+  const cause = exception.cause as
+    { type?: unknown; message?: unknown; expose?: unknown; statusCode?: unknown } | null | undefined
+  const parsed = typeof cause?.type === 'string'
+  const exposed = cause?.expose === true
+  if (parsed && exposed && cause.statusCode === status && cause.message === exception.message) {
+    return fixed
+  }
+  const parseError = cause instanceof SyntaxError || cause instanceof URIError
+  if (!parsed && (status !== 400 || (exposed && !parseError))) {
+    return undefined
+  }
+  return readRequestInfo(request as RequestShape).route === UNMATCHED_ROUTE ? fixed : undefined
 }
 
 /**
@@ -659,11 +696,9 @@ export class BymaxExceptionFilter implements ExceptionFilter, OnModuleDestroy {
         toValidationDetails(response.message)
       )
     }
-    // Nest maps the body parser's `SyntaxError` and the router's `URIError` to a plain
-    // `BadRequestException(err.message)`, dropping the original, so the only remaining mark is that
-    // the request matched no route.
-    if (status === 400 && readRequestInfo(request as RequestShape).route === UNMATCHED_ROUTE) {
-      return this.toEnvelope(status, codeForStatus(status), MALFORMED_REQUEST_MESSAGE, context)
+    const refusal = preRoutingMessage(exception, status, request)
+    if (refusal !== undefined) {
+      return this.toEnvelope(status, codeForStatus(status), refusal, context)
     }
     const message = extractHttpMessage(response, exception)
     const rawUrl = String(this.adapterHost.httpAdapter.getRequestUrl(request))

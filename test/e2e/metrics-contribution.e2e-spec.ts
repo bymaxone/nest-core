@@ -14,7 +14,7 @@
 import { Global, Module } from '@nestjs/common'
 import type { INestApplication } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
-import { Counter } from 'prom-client'
+import { Counter } from '@prometheus-io/client'
 import request from 'supertest'
 
 import { BymaxCoreModule } from '@bymax-one/nest-core'

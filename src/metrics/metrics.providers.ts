@@ -1,12 +1,12 @@
 /**
  * @fileoverview Provider builders wiring the optional metrics feature into
  * `BymaxCoreModule` on both registration paths. Every builder keeps
- * `prom-client` behind the lazy registry factory: the registry provider loads
+ * `@prometheus-io/client` behind the lazy registry factory: the registry provider loads
  * the peer only when metrics resolve enabled, and the timing-sink provider
  * composes the metrics bridge only when timing and metrics are both enabled.
  *
  * On the sync path these providers are added only when the feature is enabled,
- * so a disabled configuration never touches `prom-client`. On the async path,
+ * so a disabled configuration never touches `@prometheus-io/client`. On the async path,
  * where options are unknown at module-definition time, the providers are always
  * registered and gate themselves at resolution: the registry resolves to a
  * guarded placeholder when disabled, so the `BYMAX_METRICS_REGISTRY` token
@@ -27,19 +27,19 @@ import type { Provider } from '@nestjs/common'
 import type { ResolvedCoreOptions } from '../core.options'
 import { BYMAX_CORE_OPTIONS, BYMAX_METRICS_REGISTRY, BYMAX_TIMING_SINK } from '../core.tokens'
 import { NoopTimingSink } from '../defaults.providers'
+import { BYMAX_HEALTH_STATUS_RECORDER } from '../health/health.status-recorder'
+import type { ITimingSink } from '../timing/timing.interfaces'
 import { resolveHealthStatusRecorder } from './health-status.gauge'
 import { createMetricsRegistry, loadPromClient } from './metrics.registry'
 import type { MetricsRegistry } from './metrics.registry'
 import { TimingMetricsSink } from './timing-metrics.sink'
-import { BYMAX_HEALTH_STATUS_RECORDER } from '../health/health.status-recorder'
-import type { ITimingSink } from '../timing/timing.interfaces'
 
 /**
  * Build a placeholder that stands in for the metrics registry when metrics
  * resolve disabled on the async path. The metrics controller's guard throws
  * before any scrape when metrics are disabled, so this value is never
  * dereferenced in practice; it exists only so `BYMAX_METRICS_REGISTRY` resolves
- * without loading the optional peer `prom-client`. An accidental scrape throws
+ * without loading the optional peer `@prometheus-io/client`. An accidental scrape throws
  * descriptively rather than silently loading the peer.
  *
  * @returns A registry-typed placeholder whose scrape throws.
@@ -64,7 +64,7 @@ function createDisabledRegistryPlaceholder(): MetricsRegistry {
 
 /**
  * Resolve the value bound to `BYMAX_METRICS_REGISTRY`. When metrics are enabled,
- * the lazy factory loads `prom-client` and builds the dedicated registry; when
+ * the lazy factory loads `@prometheus-io/client` and builds the dedicated registry; when
  * disabled, a guarded placeholder is returned so the token resolves on the async
  * path without loading the optional peer.
  *

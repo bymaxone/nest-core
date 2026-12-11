@@ -10,7 +10,7 @@
 import { ConsoleLogger, Logger } from '@nestjs/common'
 import type { LoggerService } from '@nestjs/common'
 import { DiscoveryService, Reflector } from '@nestjs/core'
-import { Registry } from 'prom-client'
+import { Registry } from '@prometheus-io/client'
 
 import { normalizeCoreOptions } from './core.options'
 import { BymaxMetricsContributor } from './metrics/metrics.contract'

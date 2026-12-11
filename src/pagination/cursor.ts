@@ -10,8 +10,8 @@
  */
 import { BadRequestException } from '@nestjs/common'
 
-import { clampLimit, type PaginationLimitOptions } from './internal'
 import { BYMAX_VALIDATION_FAILED } from '../envelope/error-codes'
+import { clampLimit, type PaginationLimitOptions } from './internal'
 
 /** The base64url alphabet: url-safe base64 with no padding. */
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/

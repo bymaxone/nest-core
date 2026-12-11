@@ -4,7 +4,7 @@
  *
  * Layer: unit / integration.
  * Goal: prove that disabled metrics register no controller, expose no registry
- * provider, and never load the optional peer `prom-client` (the governing
+ * provider, and never load the optional peer `@prometheus-io/client` (the governing
  * zero-cost invariant); that an enabled sync or async configuration serves the
  * two default HTTP metrics with bounded labels and the applied default labels
  * after a request flows; and that the provider resolvers gate correctly (guarded
@@ -94,10 +94,10 @@ describe('metrics registration, disabled', () => {
    * Zero cost when disabled: no registry provider, peer never loaded.
    *
    * Booting a disabled configuration must neither resolve a metrics registry
-   * provider nor load the optional peer `prom-client`, proving a consumer who
+   * provider nor load the optional peer `@prometheus-io/client`, proving a consumer who
    * leaves metrics off pays nothing.
    */
-  it('resolves no registry provider and never loads prom-client when disabled', async () => {
+  it('resolves no registry provider and never loads @prometheus-io/client when disabled', async () => {
     const loadSpy = jest.spyOn(registryModule, 'loadPromClient')
 
     app = await bootSyncApp({})
@@ -211,7 +211,7 @@ describe('resolveMetricsRegistry', () => {
    * Disabled resolution yields a guarded placeholder.
    *
    * When metrics are disabled the resolver must return a placeholder that never
-   * loaded `prom-client` and throws descriptively on any access, so a stray
+   * loaded `@prometheus-io/client` and throws descriptively on any access, so a stray
    * dereference fails loudly rather than loading the optional peer.
    */
   it('returns a guarded placeholder that throws on access when disabled', async () => {

@@ -4,8 +4,8 @@
  * imports neither the module nor the DI tokens; the registry factory, the
  * controller, the contribution runner and the timing bridge are internal.
  *
- * This is the one subpath whose types name `prom-client`. Implementing the
- * contract means constructing `prom-client` collectors, so anyone importing here
+ * This is the one subpath whose types name `@prometheus-io/client`. Implementing the
+ * contract means constructing `@prometheus-io/client` collectors, so anyone importing here
  * already depends on the peer; every other subpath stays free of it.
  * @layer public-api
  */

@@ -22,6 +22,9 @@ import { BymaxCoreModule } from '../core.module'
 /** What the interceptor outside the bound and the handler saw end. */
 const ended = { enclosing: false, handler: false }
 
+/** Set once a handler is running, which is when a disconnect has something to end. */
+let running = false
+
 /** A global interceptor, registered ahead of the handler timeout, that records its own teardown. */
 class Enclosing implements NestInterceptor {
   intercept(_context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -37,8 +40,11 @@ class Enclosing implements NestInterceptor {
 class GoneController {
   @Post('hang')
   hang(): Observable<unknown> {
-    return new Observable(() => () => {
-      ended.handler = true
+    return new Observable(() => {
+      running = true
+      return () => {
+        ended.handler = true
+      }
     })
   }
 }
@@ -47,6 +53,7 @@ class GoneController {
 class GonePromiseController {
   @Post('hang')
   hang(): Promise<unknown> {
+    running = true
     return new Promise(() => undefined)
   }
 }
@@ -56,14 +63,20 @@ class GoneModule {}
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
+/** Waits for a condition, bounded so that one that never holds fails at the assertion after it. */
+const until = async (holds: () => boolean): Promise<void> => {
+  const limit = Date.now() + 2_000
+  while (!holds() && Date.now() < limit) await sleep(10)
+}
+
 describe('handler timeout, a client that disconnects before the bound', () => {
   /**
-   * The bound is 5 s and the client leaves after 200 ms, so only the disconnect can end either side.
+   * The bound is longer than the test may run, so only the disconnect can end either side.
    */
   it('runs the teardown of the handler and the finalize of an interceptor outside the bound', async () => {
     const ref = await Test.createTestingModule({
       imports: [
-        BymaxCoreModule.forRoot({ handlerTimeout: { enabled: true, timeoutMs: 5_000 } }),
+        BymaxCoreModule.forRoot({ handlerTimeout: { enabled: true, timeoutMs: 60_000 } }),
         GoneModule
       ]
     }).compile()
@@ -76,10 +89,10 @@ describe('handler timeout, a client that disconnects before the bound', () => {
       const req = httpRequest({ port, host: '127.0.0.1', path: '/gone/hang', method: 'POST' })
       req.on('error', () => undefined)
       req.end()
-      await sleep(200)
+      await until(() => running)
       expect(ended).toEqual({ enclosing: false, handler: false })
       req.destroy()
-      await sleep(300)
+      await until(() => ended.enclosing && ended.handler)
       expect(ended).toEqual({ enclosing: true, handler: true })
     } finally {
       await app.close()
@@ -87,14 +100,15 @@ describe('handler timeout, a client that disconnects before the bound', () => {
   })
 
   /**
-   * A promise that never settles is released by the disconnect too, well inside the 400 ms bound
-   * that would otherwise end it.
+   * A promise that never settles is released by the disconnect too, under a bound longer than the
+   * test may run.
    */
   it('finalizes an interceptor outside the bound when a promise handler that never settles loses its client', async () => {
     ended.enclosing = false
+    running = false
     const ref = await Test.createTestingModule({
       imports: [
-        BymaxCoreModule.forRoot({ handlerTimeout: { enabled: true, timeoutMs: 400 } }),
+        BymaxCoreModule.forRoot({ handlerTimeout: { enabled: true, timeoutMs: 60_000 } }),
         GoneModule
       ]
     }).compile()
@@ -112,10 +126,10 @@ describe('handler timeout, a client that disconnects before the bound', () => {
       })
       req.on('error', () => undefined)
       req.end()
-      await sleep(100)
+      await until(() => running)
       expect(ended.enclosing).toBe(false)
       req.destroy()
-      await sleep(200)
+      await until(() => ended.enclosing)
       expect(ended.enclosing).toBe(true)
     } finally {
       await app.close()

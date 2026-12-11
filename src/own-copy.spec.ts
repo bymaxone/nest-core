@@ -33,6 +33,15 @@ describe('ownCopy', () => {
     expect(copy.c.d).not.toBe(source.c.d)
   })
 
+  it('copies a list held in two places once, and puts the one copy in both', () => {
+    const shared = [1]
+
+    const copy = ownCopy({ a: shared, b: shared }) as { a: number[]; b: number[] }
+
+    expect(copy.a).not.toBe(shared)
+    expect(copy.b).toBe(copy.a)
+  })
+
   it('copies a null-prototype object as a plain one', () => {
     const source = Object.assign(Object.create(null) as object, { key: 'value' })
 

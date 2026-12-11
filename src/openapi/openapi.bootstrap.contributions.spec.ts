@@ -30,6 +30,18 @@ const DISCARDED_WARNING = {
     'or a contributor that sorted earlier — read the document before deciding what to remove.'
 }
 
+/** A library describing one of the application's handlers. */
+@BymaxOpenApiContributor()
+class ListSummaryOpenApi implements IOpenApiContributor {
+  /** Contributes a summary for `ExampleController.list`. */
+  contributeOpenApi(): OpenApiFragment {
+    return {
+      contractVersion: BYMAX_OPENAPI_CONTRACT_VERSION,
+      operations: { 'ExampleController.list': { summary: 'Described by the library' } }
+    }
+  }
+}
+
 /** A library contributing one scheme under a name the application already declares. */
 @BymaxOpenApiContributor()
 class CollidingOpenApi implements IOpenApiContributor {
@@ -132,6 +144,20 @@ describe('applyBymaxOpenApi — contributed component collisions', () => {
     } else {
       process.env['NODE_ENV'] = originalNodeEnv
     }
+  })
+
+  /**
+   * The key a contributor writes is matched to the operation the real scan produced for it.
+   */
+  it('serves a contributed operation on the handler its key names', async () => {
+    process.env['NODE_ENV'] = 'test'
+    app = await bootApp({ openapi: { enabled: true } }, [ExampleController], [ListSummaryOpenApi])
+    await applyBymaxOpenApi(app)
+    await app.init()
+
+    const response = await request(app.getHttpServer()).get('/docs-json')
+
+    expect(response.body.paths['/examples'].get.summary).toBe('Described by the library')
   })
 
   /**

@@ -6,15 +6,15 @@
  * bounded label set, `method`, `route`, and `status_code` only, where `route`
  * is the sample's route template rather than the full URL with its query string.
  * Cardinality is bounded: an unmatched request has no template and records the
- * constant `<unmatched>`, never the requested path. `prom-client` is never
+ * constant `<unmatched>`, never the requested path. `@prometheus-io/client` is never
  * imported at the top level here: the loaded module is passed in by the
  * registry factory seam, keeping the optional-peer boundary intact.
  * @layer Provider
  */
-import type { Counter, Histogram } from 'prom-client'
+import type { Counter, Histogram } from '@prometheus-io/client'
 
-import type { MetricsRegistry, PromClientModule } from './metrics.registry'
 import type { ITimingSink, RequestTimingSample } from '../timing/timing.interfaces'
+import type { MetricsRegistry, PromClientModule } from './metrics.registry'
 
 /** The bounded label set shared by both HTTP metrics. Cardinality is a contract. */
 type HttpMetricLabel = 'method' | 'route' | 'status_code'
@@ -35,9 +35,9 @@ const MILLISECONDS_PER_SECOND = 1000
  * Return the existing `http_requests_total` counter on the registry, or create
  * it. Reusing an already-registered metric keeps construction idempotent, so a
  * second bridge over the same registry never triggers a duplicate-registration
- * error from `prom-client`.
+ * error from `@prometheus-io/client`.
  *
- * @param promClient - The lazily loaded `prom-client` module.
+ * @param promClient - The lazily loaded `@prometheus-io/client` module.
  * @param registry - The registry the counter is registered against.
  * @returns The shared request counter.
  */
@@ -65,10 +65,10 @@ function getOrCreateCounter(
 
 /**
  * Return the existing `http_request_duration_seconds` histogram on the
- * registry, or create it with `prom-client`'s default buckets. Reusing an
+ * registry, or create it with `@prometheus-io/client`'s default buckets. Reusing an
  * already-registered metric keeps construction idempotent.
  *
- * @param promClient - The lazily loaded `prom-client` module.
+ * @param promClient - The lazily loaded `@prometheus-io/client` module.
  * @param registry - The registry the histogram is registered against.
  * @returns The shared request-duration histogram.
  */
@@ -107,7 +107,7 @@ export class TimingMetricsSink implements ITimingSink {
 
   /**
    * @param registry - The dedicated metrics registry the samples feed.
-   * @param promClient - The lazily loaded `prom-client` module supplying the
+   * @param promClient - The lazily loaded `@prometheus-io/client` module supplying the
    *   `Counter` and `Histogram` constructors, passed in so this bridge never
    *   imports the optional peer at the top level.
    */

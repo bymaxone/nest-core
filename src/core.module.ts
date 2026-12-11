@@ -41,7 +41,6 @@ import {
 import { buildDefaultProviders, buildTraceContextProvider } from './defaults.providers'
 import type { ICorrelationIdProvider } from './envelope/correlation.interfaces'
 import { BymaxExceptionFilter } from './envelope/exception.filter'
-import { assertStaticFilterBindings, buildFilterBindingsProvider } from './envelope/filter.scope'
 import type { IUnexpectedErrorSink } from './envelope/unexpected-error.sink'
 import { BymaxHandlerTimeoutInterceptor } from './handler-timeout/handler-timeout.interceptor'
 import { createHealthController } from './health/health.controller'
@@ -99,7 +98,7 @@ export const {
  * same condition; `HealthService` is registered only when the health feature is
  * enabled, matching its controller counterpart in {@link buildControllers}. The
  * metrics registry provider is added only when metrics are enabled, so a
- * disabled configuration never loads `prom-client`; the metrics timing-sink
+ * disabled configuration never loads `@prometheus-io/client`; the metrics timing-sink
  * bridge is added only when timing and metrics are both enabled, so HTTP
  * samples feed the default HTTP metrics (otherwise the middleware falls back to
  * its own in-code no-op, or to a consumer's own `BYMAX_TIMING_SINK` binding,
@@ -112,7 +111,6 @@ function buildSyncProviders(resolved: ResolvedCoreOptions): Provider[] {
   const providers: Provider[] = []
   if (resolved.envelope.enabled) {
     providers.push({ provide: APP_FILTER, useClass: BymaxExceptionFilter })
-    providers.push(buildFilterBindingsProvider())
   }
   if (resolved.timing.enabled) {
     providers.push(BymaxTimingMiddleware)
@@ -251,7 +249,7 @@ export function augmentModule(
 }
 
 /**
- * `BymaxCoreModule`, the application foundation module for NestJS 11.
+ * `BymaxCoreModule`, the application foundation module for NestJS 12.
  */
 @Module({})
 export class BymaxCoreModule extends BymaxCoreModuleBase implements NestModule, OnModuleInit {
@@ -276,9 +274,6 @@ export class BymaxCoreModule extends BymaxCoreModuleBase implements NestModule, 
   onModuleInit(): void {
     if (this.moduleRef === undefined) {
       return
-    }
-    if (this.resolved.envelope.enabled) {
-      assertStaticFilterBindings(this.moduleRef)
     }
     if (this.resolved.health.enabled) {
       assertStaticHealthService(this.moduleRef)
@@ -424,7 +419,7 @@ export class BymaxCoreModule extends BymaxCoreModuleBase implements NestModule, 
    * The metrics controller follows the same mechanism at the default metrics
    * path; the `BYMAX_METRICS_REGISTRY` factory gates on the resolved options and
    * resolves to a guarded placeholder when metrics are disabled, so the optional
-   * peer `prom-client` is never loaded unless metrics are actually enabled.
+   * peer `@prometheus-io/client` is never loaded unless metrics are actually enabled.
    *
    * @param options - Async options (factory + inject + imports, or class).
    * @returns The configured `DynamicModule`.
@@ -450,7 +445,6 @@ export class BymaxCoreModule extends BymaxCoreModuleBase implements NestModule, 
       // when shutdown begins and does nothing without a deadline.
       BymaxShutdownDeadline,
       HealthService,
-      buildFilterBindingsProvider(),
       buildMetricsRegistryProvider(),
       buildMetricsTimingSinkProvider(),
       buildHealthStatusRecorderProvider(),

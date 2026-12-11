@@ -4,12 +4,14 @@
  * Layer: integration.
  * Goal: the body pipeline's and the router's own messages quote the request (a JSON excerpt, a
  * header value, the path), so none of them may reach the envelope, while statuses stay and a
- * refusal raised once a route matched keeps its message.
+ * refusal raised once a route matched keeps its message, unless a middleware on that route ran the
+ * body parser and the adapter copied its text.
  * Mocks: none; a real Express Nest app is driven with supertest.
  */
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Get,
   HttpException,
@@ -23,9 +25,19 @@ import {
 } from '@nestjs/common'
 import type { INestApplication } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
+import { createRequire } from 'node:module'
 import request from 'supertest'
 
 import { BymaxCoreModule } from '../core.module'
+
+/** The fields `http-errors` puts on a 400 whose message the client may read. */
+const EXPOSED_400 = { status: 400, statusCode: 400, expose: true }
+
+/** Rethrows a failure that carries a `type` as a 400, under the failure's own message. */
+function rethrow(fields: { statusCode: number; expose?: boolean }): never {
+  const failure = Object.assign(new Error('Your card was declined.'), { type: 'card', ...fields })
+  throw new BadRequestException(failure.message, { cause: failure })
+}
 
 /** Throws a plain 400 before routing, the way a consumer's tenant middleware would. */
 @Injectable()
@@ -43,6 +55,60 @@ class CodedMiddleware implements NestMiddleware {
   }
 }
 
+/** Throws a 415 with no body-pipeline cause before routing. */
+@Injectable()
+class PlainMediaMiddleware implements NestMiddleware {
+  use(): never {
+    throw new HttpException('tenant media rule', 415)
+  }
+}
+
+/** Hands Express an `http-errors` shaped 401 that marks its message as not for the client. */
+@Injectable()
+class HiddenMiddleware implements NestMiddleware {
+  use(_request: unknown, _response: unknown, next: (error: unknown) => void): void {
+    const hidden = { status: 401, statusCode: 401, expose: false }
+    next(Object.assign(new Error('token table lookup'), hidden))
+  }
+}
+
+/** Hands Express an exposed `http-errors` shaped 400 carrying the application's own text. */
+@Injectable()
+class ExposedMiddleware implements NestMiddleware {
+  use(_request: unknown, _response: unknown, next: (error: unknown) => void): void {
+    next(Object.assign(new Error('Missing tenant header'), EXPOSED_400))
+  }
+}
+
+/** Hands Express an exposed 400 `SyntaxError`, whose text quotes what it parsed. */
+@Injectable()
+class ExposedSyntaxMiddleware implements NestMiddleware {
+  use(_request: unknown, _response: unknown, next: (error: unknown) => void): void {
+    next(Object.assign(new SyntaxError('quoted hunter2'), EXPOSED_400))
+  }
+}
+
+/** Hands Express an exposed 400 `URIError`, whose text quotes what it decoded. */
+@Injectable()
+class ExposedUriMiddleware implements NestMiddleware {
+  use(_request: unknown, _response: unknown, next: (error: unknown) => void): void {
+    next(Object.assign(new URIError('quoted hunter2'), EXPOSED_400))
+  }
+}
+
+/** Hands Express a `SyntaxError` that carries no status, as server code raises one. */
+@Injectable()
+class ServerSyntaxMiddleware implements NestMiddleware {
+  use(_request: unknown, _response: unknown, next: (error: unknown) => void): void {
+    next(new SyntaxError('quoted hunter2'))
+  }
+}
+
+/** The Express the adapter runs, for its real body parser. */
+const express = createRequire(require.resolve('@nestjs/platform-express'))('express') as {
+  json(options: { limit: number }): NestMiddleware['use']
+}
+
 /** Routes whose own refusals happen after the route matched. */
 @Controller('p')
 class ProbeController {
@@ -54,6 +120,22 @@ class ProbeController {
   @Get('num/:id')
   num(@Param('id', ParseIntPipe) id: number): number {
     return id
+  }
+
+  @Get('rethrown')
+  rethrown(): never {
+    return rethrow({ statusCode: 400 })
+  }
+
+  @Get('rethrown-other-status')
+  rethrownOtherStatus(): never {
+    return rethrow({ statusCode: 402, expose: true })
+  }
+
+  @Get('wrapped')
+  wrapped(): never {
+    const cause = { type: 'charset.unsupported', message: 'x', expose: true, statusCode: 415 }
+    throw new HttpException('handler media rule', 415, { cause })
   }
 
   @Get('typed')
@@ -95,6 +177,16 @@ class ProbeController {
     throw new HttpException({ error: 'Conflict' }, 409)
   }
 
+  @Get('unreadable-cause')
+  unreadableCause(): never {
+    const cause = {
+      get type(): never {
+        throw new Error('the cause was read')
+      }
+    }
+    throw new ConflictException('already taken', { cause })
+  }
+
   @Get('bad')
   bad(): never {
     throw new BadRequestException('handler says no')
@@ -107,6 +199,12 @@ class ProbeModule {
   configure(consumer: MiddlewareConsumer): void {
     consumer.apply(PlainMiddleware).forRoutes('mw-plain')
     consumer.apply(CodedMiddleware).forRoutes('mw-coded')
+    consumer.apply(PlainMediaMiddleware).forRoutes('mw-media')
+    consumer.apply(HiddenMiddleware).forRoutes('mw-hidden')
+    consumer.apply(ExposedMiddleware).forRoutes('mw-exposed')
+    consumer.apply(ExposedSyntaxMiddleware).forRoutes('mw-exposed-syntax')
+    consumer.apply(ExposedUriMiddleware).forRoutes('mw-exposed-uri')
+    consumer.apply(ServerSyntaxMiddleware).forRoutes('mw-server-syntax')
   }
 }
 
@@ -212,6 +310,62 @@ describe('refusals before routing', () => {
     expect(res.body).toMatchObject({ code: 'TENANT_REQUIRED', message: 'tenant header missing' })
   })
 
+  it('keeps the message of a pre-routing 415 that no body-pipeline error caused', async () => {
+    /* No `cause`, so the text is the application's own. */
+    const res = await request(app.getHttpServer()).get('/mw-media')
+    expect(res.status).toBe(415)
+    expect(res.body.message).toBe('tenant media rule')
+  })
+
+  it('keeps the message of a typed-cause exception raised once a route matched', async () => {
+    /* A handler may wrap a parser error of its own; the route is what tells them apart. */
+    const res = await request(app.getHttpServer()).get('/p/wrapped')
+    expect(res.status).toBe(415)
+    expect(res.body.message).toBe('handler media rule')
+  })
+
+  it.each([
+    ['carries no `expose` flag', 'rethrown'],
+    ['names another status', 'rethrown-other-status']
+  ])('keeps the message of a rethrown failure whose cause %s', async (_why, path) => {
+    /* A `type` and a copied message alone do not make the application's failure a parser one. */
+    const res = await request(app.getHttpServer()).get(`/p/${path}`)
+    expect(res.status).toBe(400)
+    expect(res.body.message).toBe('Your card was declined.')
+  })
+
+  it('keeps the message of an exposed 400 a middleware hands on before routing', async () => {
+    /* No `type`, and marked for the client by whoever raised it. */
+    const res = await request(app.getHttpServer()).get('/mw-exposed')
+    expect(res.status).toBe(400)
+    expect(res.body.message).toBe('Missing tenant header')
+  })
+
+  it.each(['mw-exposed-syntax', 'mw-exposed-uri'])(
+    'replaces the message of the exposed parse error from %s',
+    async (path) => {
+      /* The text quotes the input, whatever the error says about exposing it. */
+      const res = await request(app.getHttpServer()).get(`/${path}`)
+      expect(res.status).toBe(400)
+      expect(res.body.message).toBe('Malformed request')
+    }
+  )
+
+  it('answers 500 for a SyntaxError with no status, without its text', async () => {
+    /* The adapter leaves it unmapped: it is a server fault, not a refusal of the request. */
+    const res = await request(app.getHttpServer()).get('/mw-server-syntax')
+    expect(res.status).toBe(500)
+    expect(JSON.stringify(res.body)).not.toContain('hunter2')
+  })
+
+  it('answers the status text for a 4xx a middleware marked as not exposed', async () => {
+    /* The adapter builds the exception from the status, so the error's own text stays private. */
+    const res = await request(app.getHttpServer()).get('/mw-hidden')
+    expect(res.status).toBe(401)
+    expect(res.body.message).toBe('Unauthorized')
+    expect(JSON.stringify(res.body)).not.toContain('token table')
+  })
+
   it('keys the fixed message on the body-pipeline type, not on the message text', async () => {
     /* The same error text with and without a `type`: only the typed one is a parser refusal. */
     const typed = await request(app.getHttpServer()).get('/p/typed')
@@ -227,6 +381,13 @@ describe('refusals before routing', () => {
     const res = await request(app.getHttpServer()).get('/p/typed-other')
     expect(res.status).toBe(422)
     expect(res.body.message).toBe('own text')
+  })
+
+  it('does not read the cause of a status with no fixed message', async () => {
+    /* Reading this cause throws, so inspecting it would cost the client the 409 envelope. */
+    const res = await request(app.getHttpServer()).get('/p/unreadable-cause')
+    expect(res.status).toBe(409)
+    expect(res.body.message).toBe('already taken')
   })
 
   it('falls back to the exception message when the response carries a non-string message', async () => {
@@ -247,5 +408,58 @@ describe('refusals before routing', () => {
     const none = await request(app.getHttpServer()).get('/p/no-message')
     expect(none.status).toBe(409)
     expect(none.body.message).toBe('Http Exception')
+  })
+})
+
+/** A route whose body is parsed by a middleware, so it has matched when the parser refuses. */
+@Controller('late')
+class LateParserController {
+  @Post()
+  take(): string {
+    return 'taken'
+  }
+}
+
+/** Parses the body of its own route only, with a limit a short body passes. */
+@Module({ controllers: [LateParserController] })
+class LateParserModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(express.json({ limit: 16 })).forRoutes(LateParserController)
+  }
+}
+
+describe('a body parser run by a middleware on a matched route', () => {
+  let app: INestApplication
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [BymaxCoreModule.forRoot(), LateParserModule]
+    }).compile()
+    app = moduleRef.createNestApplication({ bodyParser: false })
+    await app.init()
+  })
+
+  afterAll(async () => {
+    await app?.close()
+  })
+
+  it.each([
+    ['invalid JSON', 'application/json', 'hunter2', 400, 'Malformed request'],
+    [
+      'an oversized body',
+      'application/json',
+      '{"a":"xxxxxxxxxxxxxxxx"}',
+      413,
+      'Request entity too large'
+    ],
+    ['an unknown charset', 'application/json; charset=NOPE', '{}', 415, 'Unsupported media type']
+  ])('returns the fixed message for %s', async (_what, type, body, status, message) => {
+    /* The parser's own text quotes the body or the header the client sent. */
+    const res = await request(app.getHttpServer())
+      .post('/late')
+      .set('content-type', type)
+      .send(body)
+    expect(res.status).toBe(status)
+    expect(res.body.message).toBe(message)
   })
 })

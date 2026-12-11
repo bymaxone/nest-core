@@ -8,7 +8,14 @@
  * guard's own error is taken for its refusal.
  * Mocks: none; the real built-ins, put back after each row.
  */
-import { hear, afterSettled, isGuardRefusal, pinned, promiseAltered } from './object-prototype'
+import {
+  hear,
+  afterSettled,
+  isGuardRefusal,
+  ownIntrinsicConstructor,
+  pinned,
+  promiseAltered
+} from './object-prototype'
 
 const species = Object.getOwnPropertyDescriptor(Promise, Symbol.species) as PropertyDescriptor
 
@@ -59,6 +66,15 @@ describe('what the promise watch sees', () => {
 
 describe('pinning a promise', () => {
   const foreign = function Foreign() {}
+
+  it('hears a rejected promise it refuses', async () => {
+    const promise = Promise.reject(new Error('refused'))
+    Object.defineProperty(promise, 'then', { value: () => undefined, configurable: true })
+
+    expect(() => ownIntrinsicConstructor(promise)).toThrow()
+    // Jest fails the test here for a rejection nothing listened to.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
 
   it('refuses a native promise whose own constructor is another, without an own then', () => {
     const promise = Promise.resolve()

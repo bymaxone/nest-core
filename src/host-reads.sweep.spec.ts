@@ -11,7 +11,7 @@
  */
 import type { INestApplication } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
-import { Registry } from 'prom-client'
+import { Registry } from '@prometheus-io/client'
 
 import { BymaxCoreModule } from './core.module'
 import { normalizeCoreOptions } from './core.options'

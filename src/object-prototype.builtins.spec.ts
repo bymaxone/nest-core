@@ -33,7 +33,7 @@ describe('the guard beside a replaced decision-path built-in', () => {
     (_name, owner, key) => {
       const original = Object.getOwnPropertyDescriptor(owner, key) as PropertyDescriptor
       let refused: unknown
-      let altered = false
+      let altered: boolean
       Object.defineProperty(owner, key, { ...original, value: original.value.bind(null) })
       try {
         altered = builtinsAltered()

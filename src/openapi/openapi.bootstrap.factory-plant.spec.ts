@@ -10,14 +10,26 @@
 import request from 'supertest'
 
 import { applyBymaxOpenApi } from './openapi.bootstrap'
+import { BymaxOpenApiContributor, BYMAX_OPENAPI_CONTRACT_VERSION } from './openapi.contract'
+import type { IOpenApiContributor, OpenApiFragment } from './openapi.contract'
 import { bootApp, ExampleController } from './__tests__/bootstrap.harness'
+
+const asked = jest.fn()
+
+@BymaxOpenApiContributor()
+class AskedOpenApi implements IOpenApiContributor {
+  contributeOpenApi(): OpenApiFragment {
+    asked()
+    return { contractVersion: BYMAX_OPENAPI_CONTRACT_VERSION }
+  }
+}
 
 describe('a name planted by the operation id factory during the scan', () => {
   afterEach(() => {
     delete (Object.prototype as Record<string, unknown>)['security']
   })
 
-  it('is refused when the scan returns, and no document is mounted', async () => {
+  it('is refused when the scan returns, with no contributor asked and no document mounted', async () => {
     const factory = (controllerKey: string, methodKey: string): string => {
       Object.defineProperty(Object.prototype, 'security', {
         value: [],
@@ -29,13 +41,15 @@ describe('a name planted by the operation id factory during the scan', () => {
     }
     const app = await bootApp(
       { openapi: { enabled: true, operationIdFactory: factory } } as never,
-      [ExampleController]
+      [ExampleController],
+      [AskedOpenApi]
     )
 
     await expect(applyBymaxOpenApi(app)).rejects.toMatchObject({
       message: 'Object.prototype holds names or changes this package cannot run beside',
       count: 1
     })
+    expect(asked).not.toHaveBeenCalled()
     await app.init()
     expect((await request(app.getHttpServer()).get('/docs')).status).toBe(404)
     expect((await request(app.getHttpServer()).get('/docs-json')).status).toBe(404)

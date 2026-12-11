@@ -2,7 +2,7 @@
  * Tests for the health gauge beside a name planted on `Object.prototype`.
  *
  * Layer: integration.
- * Goal: `prom-client` throws from a write when an enumerable name sits on `Object.prototype`; the
+ * Goal: `@prometheus-io/client` throws from a write when an enumerable name sits on `Object.prototype`; the
  * readiness route must still answer as documented, so a write of the gauge that throws is dropped.
  * Mocks: none; a real application, a real registry and a real scrape-less readiness route.
  * Default metrics are off: their gc histogram is written from a `PerformanceObserver` callback, so with the

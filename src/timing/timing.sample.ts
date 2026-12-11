@@ -12,8 +12,8 @@
  * @layer Utility
  */
 import { containRejection } from '../contain-rejection'
-import type { ITimingSink, RequestTimingSample } from './timing.interfaces'
 import type { ITraceContextProvider, TraceContext } from '../telemetry/trace-context'
+import type { ITimingSink, RequestTimingSample } from './timing.interfaces'
 
 /** Everything needed to describe one closed request, however it ended. */
 export interface TimingSampleInput {

@@ -9,6 +9,16 @@
  * the shipped exports, so nothing here depends on the package being checked.
  */
 
+/**
+ * Compiler options for the program the shipped types are read from. The strictness is the one the
+ * snippets compile under, or the same optional member prints two ways.
+ */
+export const SHIPPED_OPTIONS = {
+  skipLibCheck: false,
+  strict: true,
+  exactOptionalPropertyTypes: true
+}
+
 /** The members of a type as name, optionality and written type, sorted, so two
  * declarations can be compared. */
 function memberShape(ts, checker, type, location) {

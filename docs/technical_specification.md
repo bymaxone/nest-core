@@ -32,7 +32,7 @@
 
 ### 1.1 What it is
 
-`@bymax-one/nest-core` is the application foundation kit for NestJS 11 services. It packages the cross-cutting concerns that every production HTTP service repeats: a global exception filter with a stable JSON error envelope, request timing, offset and cursor pagination primitives, liveness and readiness health endpoints, and an optional Prometheus metrics endpoint.
+`@bymax-one/nest-core` is the application foundation kit for NestJS 12 services. It packages the cross-cutting concerns that every production HTTP service repeats: a global exception filter with a stable JSON error envelope, request timing, offset and cursor pagination primitives, liveness and readiness health endpoints, and an optional Prometheus metrics endpoint.
 
 Each concern is an opt-in feature behind a single dynamic module. A disabled feature registers zero providers: it consumes neither memory nor space in the NestJS container.
 
@@ -46,18 +46,17 @@ Without a shared foundation, every service reimplements the same bootstrap layer
 
 - **NestJS applications** that want a production-grade error contract, health endpoints, and pagination out of the box
 - **`@bymax-one/nest-*` consumers** that already use the sibling libraries (`nest-auth`, `nest-logger`, `nest-cache`, `nest-queue`, `nest-storage`, `nest-notification`, `nest-realtime`) and want the same configuration-over-convention experience for application plumbing
-- Any Node.js 24+ project with NestJS 11+ that values a stable, typed, ORM-agnostic foundation layer
+- Any Node.js 26+ project with NestJS 12 that values a stable, typed, ORM-agnostic foundation layer
 
 ### 1.4 Distribution Model
 
-| Aspect         | Detail                                                                                                                                         |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Registry       | Public npm (`@bymax-one/nest-core`)                                                                                                            |
-| License        | MIT                                                                                                                                            |
-| Runtime        | Node.js 24+                                                                                                                                    |
-| Framework      | NestJS 11+                                                                                                                                     |
-| Subpaths       | `.` (module + envelope + timing + telemetry) + `./pagination` + `./health` + `./metrics` + `./openapi` + `./http`                              |
-| Optional peers | `prom-client` (metrics), `@nestjs/swagger` (OpenAPI), `@opentelemetry/api` (trace correlation) — each loaded only while its feature is enabled |
+| Aspect         | Detail                                                                              |
+| -------------- | ----------------------------------------------------------------------------------- |
+| Registry       | Public npm (`@bymax-one/nest-core`)                                                 |
+| License        | MIT                                                                                 |
+| Runtime        | Node.js 26+                                                                         |
+| Framework      | NestJS 12                                                                           |
+| Optional peers | Those `package.json` marks optional — each loaded only while its feature is enabled |
 
 ### 1.5 Design Principles
 
@@ -68,7 +67,7 @@ Without a shared foundation, every service reimplements the same bootstrap layer
 5. **Integration by contract.** Correlation ids, timing sinks, and health indicators are interfaces bound to Symbol tokens. Any implementation satisfying the interface plugs in; no hard dependency on any sibling library.
 6. **ORM-agnostic.** Pagination helpers build shapes and cursors; the consumer's repository executes the query with the persistence technology of its choice.
 7. **Production-safe by default.** Unknown errors collapse to a generic 500 in production; internals are exposed only when explicitly enabled for development.
-8. **Zero runtime dependencies.** Only peer dependencies; `prom-client` is an optional peer loaded lazily.
+8. **Zero runtime dependencies.** Only peer dependencies; `@prometheus-io/client` is an optional peer loaded lazily.
 
 ---
 
@@ -94,7 +93,7 @@ Without a shared foundation, every service reimplements the same bootstrap layer
 │  │                                      └──► metrics bridge │  │
 │  │                                                          │  │
 │  │  HealthController ──► IHealthIndicator[] (token)         │  │
-│  │  MetricsController ──► prom-client Registry (lazy)       │  │
+│  │  MetricsController ──► prometheus Registry (lazy)        │  │
 │  │                                                          │  │
 │  │  ./pagination ──► pure helpers, no providers             │  │
 │  └──────────────────────────────────────────────────────────┘  │
@@ -103,12 +102,12 @@ Without a shared foundation, every service reimplements the same bootstrap layer
 
 ### 2.2 Conditional Registration
 
-| Feature  | Default  | When enabled registers                            | When disabled                 |
-| -------- | -------- | ------------------------------------------------- | ----------------------------- |
-| Envelope | enabled  | `APP_FILTER` bound to `BymaxExceptionFilter`      | nothing                       |
-| Timing   | enabled  | `BymaxTimingMiddleware` applied to every route    | nothing                       |
-| Health   | enabled  | `HealthController` + aggregation service          | no controller, no route       |
-| Metrics  | disabled | `MetricsController` + lazy `prom-client` registry | no controller, no peer needed |
+| Feature  | Default  | When enabled registers                                      | When disabled                 |
+| -------- | -------- | ----------------------------------------------------------- | ----------------------------- |
+| Envelope | enabled  | `APP_FILTER` bound to `BymaxExceptionFilter`                | nothing                       |
+| Timing   | enabled  | `BymaxTimingMiddleware` applied to every route              | nothing                       |
+| Health   | enabled  | `HealthController` + aggregation service                    | no controller, no route       |
+| Metrics  | disabled | `MetricsController` + lazy `@prometheus-io/client` registry | no controller, no peer needed |
 
 Registration rules follow the established `@bymax-one` module pattern:
 
@@ -171,7 +170,7 @@ Nest runs middleware, then guards, then interceptors, then pipes, then the handl
     │   └── health.interfaces.ts    # IHealthIndicator, HealthIndicatorResult
     └── metrics/
         ├── metrics.controller.ts
-        └── metrics.registry.ts     # lazy prom-client loading
+        └── metrics.registry.ts     # lazy @prometheus-io/client loading
 ```
 
 ### 3.2 Subpath Exports
@@ -181,11 +180,11 @@ Nest runs middleware, then guards, then interceptors, then pipes, then the handl
 | `.`            | `BymaxCoreModule`, exception filter, timing middleware, tokens, interfaces, error codes                                             |
 | `./pagination` | Offset and cursor DTOs, result builders, cursor codec                                                                               |
 | `./health`     | `IHealthIndicator`, `HealthIndicatorResult`, health response types, `@BymaxHealthIndicator()`                                       |
-| `./metrics`    | `IMetricsContributor`, `MetricsRegistry`, `@BymaxMetricsContributor()` — the only subpath whose types name `prom-client`            |
+| `./metrics`    | `IMetricsContributor`, `MetricsRegistry`, `@BymaxMetricsContributor()` — the only subpath whose types name `@prometheus-io/client`  |
 | `./openapi`    | `applyBymaxOpenApi` and its result types — the bootstrap-time OpenAPI mount                                                         |
 | `./http`       | `applyHttpFloors` — security headers, compressed-body refusal and the header and request timeouts (Express; `helmet` optional peer) |
 
-All subpaths ship ESM + CJS + `.d.ts` via tsup. Deep imports into `dist` internals are not part of the public API and are blocked by the `exports` map.
+All subpaths ship ESM + `.d.ts` via tsup. Deep imports into `dist` internals are not part of the public API and are blocked by the `exports` map.
 
 ---
 
@@ -233,7 +232,7 @@ export interface BymaxCoreModuleOptions {
     path?: string
     /** Static labels added to every metric. */
     defaultLabels?: Record<string, string>
-    /** Collect prom-client default process metrics. Default: true when enabled. */
+    /** Collect @prometheus-io/client default process metrics. Default: true when enabled. */
     collectDefaultMetrics?: boolean
     /**
      * Bearer required to scrape. Unset (the default) leaves the endpoint open, to
@@ -267,22 +266,22 @@ BymaxCoreModule.forRootAsync({
 })
 ```
 
-`isGlobal` is a module extra (default `true`) mapped to `DynamicModule.global` through the builder's `setExtras`, following the NestJS 11 convention.
+`isGlobal` is a module extra (default `true`) mapped to `DynamicModule.global` through the builder's `setExtras`, following the NestJS convention.
 
 ### 4.3 DI Tokens
 
 All tokens are `Symbol`s. String tokens are not used anywhere in the package.
 
-| Token                          | Provides                          | Default binding                    |
-| ------------------------------ | --------------------------------- | ---------------------------------- |
-| `BYMAX_CORE_OPTIONS`           | Resolved `BymaxCoreModuleOptions` | consumer configuration             |
-| `BYMAX_CORRELATION_PROVIDER`   | `ICorrelationIdProvider`          | no-op (returns `undefined`)        |
-| `BYMAX_TIMING_SINK`            | `ITimingSink`                     | no-op                              |
-| `BYMAX_HEALTH_INDICATORS`      | `IHealthIndicator[]`              | empty array                        |
-| `BYMAX_HEALTH_TRANSITION_SINK` | `IHealthTransitionSink`           | none; transitions go to the logger |
-| `BYMAX_UNEXPECTED_ERROR_SINK`  | `IUnexpectedErrorSink`            | none; the cause is not recorded    |
-| `BYMAX_METRICS_REGISTRY`       | `prom-client` `Registry`          | lazy, only when enabled            |
-| `BYMAX_TRACE_CONTEXT`          | `ITraceContextProvider`           | no-op when telemetry is off        |
+| Token                          | Provides                           | Default binding                    |
+| ------------------------------ | ---------------------------------- | ---------------------------------- |
+| `BYMAX_CORE_OPTIONS`           | Resolved `BymaxCoreModuleOptions`  | consumer configuration             |
+| `BYMAX_CORRELATION_PROVIDER`   | `ICorrelationIdProvider`           | no-op (returns `undefined`)        |
+| `BYMAX_TIMING_SINK`            | `ITimingSink`                      | no-op                              |
+| `BYMAX_HEALTH_INDICATORS`      | `IHealthIndicator[]`               | empty array                        |
+| `BYMAX_HEALTH_TRANSITION_SINK` | `IHealthTransitionSink`            | none; transitions go to the logger |
+| `BYMAX_UNEXPECTED_ERROR_SINK`  | `IUnexpectedErrorSink`             | none; the cause is not recorded    |
+| `BYMAX_METRICS_REGISTRY`       | `@prometheus-io/client` `Registry` | lazy, only when enabled            |
+| `BYMAX_TRACE_CONTEXT`          | `ITraceContextProvider`            | no-op when telemetry is off        |
 
 Consumers override a default by providing the token in their own module:
 
@@ -590,13 +589,13 @@ Terminus is a capable library, but it brings its own indicator ecosystem and tra
 
 ### 9.1 Behavior
 
-Disabled by default. When enabled, the module exposes a Prometheus text-format endpoint (default `GET /metrics`) backed by a dedicated `prom-client` `Registry` bound to `BYMAX_METRICS_REGISTRY`.
+Disabled by default. When enabled, the module exposes a Prometheus text-format endpoint (default `GET /metrics`) backed by a dedicated `@prometheus-io/client` `Registry` bound to `BYMAX_METRICS_REGISTRY`.
 
 ### 9.2 Optional Peer Loading
 
-`prom-client` is declared as an **optional** peer dependency (`peerDependenciesMeta`). It is loaded lazily inside the registry factory, only when `metrics.enabled` is true:
+`@prometheus-io/client` is declared as an **optional** peer dependency (`peerDependenciesMeta`). It is loaded lazily inside the registry factory, only when `metrics.enabled` is true:
 
-- Consumers that never enable metrics do not install `prom-client` and pay zero cost.
+- Consumers that never enable metrics do not install `@prometheus-io/client` and pay zero cost.
 - Enabling metrics without the peer installed fails fast at boot with a descriptive error naming the missing package and the install command.
 
 ### 9.3 Default HTTP Metrics
@@ -662,18 +661,20 @@ Domain-specific codes are the application's responsibility: throw an `HttpExcept
 ```json
 {
   "peerDependencies": {
-    "@nestjs/common": "^11.0.16",
-    "@nestjs/core": "^11.1.18",
+    "@nestjs/common": "^12.6.0",
+    "@nestjs/core": "^12.6.0",
     "reflect-metadata": "^0.2.0",
     "rxjs": "^7.0.0",
-    "prom-client": "^15.0.0",
-    "@nestjs/swagger": "^11.0.0",
-    "@opentelemetry/api": "^1.9.0"
+    "@prometheus-io/client": "^0.16.1",
+    "@nestjs/swagger": "^12.1.0",
+    "@opentelemetry/api": "^1.10.0",
+    "helmet": "^9.0.0"
   },
   "peerDependenciesMeta": {
-    "prom-client": { "optional": true },
+    "@prometheus-io/client": { "optional": true },
     "@nestjs/swagger": { "optional": true },
-    "@opentelemetry/api": { "optional": true }
+    "@opentelemetry/api": { "optional": true },
+    "helmet": { "optional": true }
   },
   "dependencies": {}
 }
@@ -682,12 +683,12 @@ Domain-specific codes are the application's responsibility: throw an `HttpExcept
 - `dependencies` stays empty. The consumer controls every version.
 - The NestJS peers are required: package managers do not auto-install optional peers, and the server subpath cannot resolve without them.
 - The same versions are mirrored in `devDependencies` so the package builds and tests in isolation.
-- Both optional peers are reached exclusively through a lazy dynamic import inside a single loader each, so a consumer who leaves the corresponding feature disabled never resolves the module. `@nestjs/swagger` belongs in a consumer's `devDependencies`: the document is never served in production.
+- The optional peers are reached exclusively through a lazy dynamic import inside a single loader each, so a consumer who leaves the corresponding feature disabled never resolves the module. `@nestjs/swagger` belongs in a consumer's `devDependencies`: the document is never served in production.
 
 ### 12.2 Engines
 
 ```json
-{ "engines": { "node": ">=24.0.0" } }
+{ "engines": { "node": ">=26.0.0" } }
 ```
 
 ### 12.3 Injection Discipline
@@ -700,12 +701,12 @@ Every provider constructor parameter and every factory `inject` entry uses an ex
 
 ### 13.1 Test Gates
 
-| Gate                   | Tool                             | Threshold                                                            |
-| ---------------------- | -------------------------------- | -------------------------------------------------------------------- |
-| Coverage               | Jest                             | 100% line/branch/function/statement, enforced in both jest configs   |
-| Mutation (pre-release) | Stryker                          | `high: 99, low: 95, break: 100`                                      |
-| Bundle size            | `scripts/check-size.mjs`         | Budgets in KiB brotli per subpath, calibrated to the real artifact   |
-| Packaging              | `scripts/dogfood-smoke-test.mjs` | Every subpath imports cleanly in ESM and CJS from the packed tarball |
+| Gate                   | Tool                             | Threshold                                                          |
+| ---------------------- | -------------------------------- | ------------------------------------------------------------------ |
+| Coverage               | Jest                             | 100% line/branch/function/statement, enforced in both jest configs |
+| Mutation (pre-release) | Stryker                          | `high: 99, low: 95, break: 100`                                    |
+| Bundle size            | `scripts/check-size.mjs`         | Budgets in KiB brotli per subpath, calibrated to the real artifact |
+| Packaging              | `scripts/dogfood-smoke-test.mjs` | Every subpath loads with `import` and `require`                    |
 
 Every `it()` carries a block comment stating the scenario and the rule it protects. Provisional bundle budgets at scaffold time: `.` 10 KiB, `./pagination` 3 KiB, `./health` 4 KiB (brotli), to be recalibrated once the first real artifact exists.
 

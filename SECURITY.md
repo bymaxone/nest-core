@@ -83,7 +83,7 @@ These are not vulnerabilities in `@bymax-one/nest-core` itself:
 
 - Issues only reproducible in a version older than the latest `1.x` minor, which is not supported
 - Misconfigurations in the **consuming application** (e.g., explicitly enabling `exposeInternals` in production) unless they reproduce with the documented default configuration
-- Issues in optional peer dependencies (`prom-client`) when the upstream maintainer has already accepted them or when the dependency is not exercised by the library
+- Issues in optional peer dependencies (`@prometheus-io/client`) when the upstream maintainer has already accepted them or when the dependency is not exercised by the library
 - Self-XSS, social engineering, denial of service via legitimate authenticated load
 - Theoretical attacks without a practical demonstration
 

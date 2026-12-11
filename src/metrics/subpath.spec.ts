@@ -9,7 +9,7 @@
  * runs over a hand-built provider graph.
  */
 import { Reflector } from '@nestjs/core'
-import { Counter, Registry } from 'prom-client'
+import { Counter, Registry } from '@prometheus-io/client'
 
 import { discoverContributors } from './metrics.contribution'
 import * as barrel from './index'

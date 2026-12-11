@@ -26,13 +26,13 @@ import { catchError, tap, throwError } from 'rxjs'
 import type { ResolvedCoreOptions } from '../core.options'
 import { BYMAX_CORE_OPTIONS, BYMAX_TIMING_SINK, BYMAX_TRACE_CONTEXT } from '../core.tokens'
 import { NoopTimingSink } from '../defaults.providers'
+import type { ITraceContextProvider } from '../telemetry/trace-context'
+import { NoopTraceContextProvider } from '../telemetry/trace-context'
 import { extractRequestInfo } from './request-info.accessor'
 import { BYMAX_TIMING_CLOCK, DEFAULT_MONOTONIC_CLOCK } from './timing.clock'
 import type { MonotonicClock } from './timing.clock'
 import type { ITimingSink } from './timing.interfaces'
 import { buildTimingSample, deliverSample, readTraceContext } from './timing.sample'
-import type { ITraceContextProvider } from '../telemetry/trace-context'
-import { NoopTraceContextProvider } from '../telemetry/trace-context'
 
 /** Status recorded when a response completes without an explicit status code. */
 const DEFAULT_SUCCESS_STATUS = 200

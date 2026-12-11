@@ -1,13 +1,13 @@
 /**
- * Unit tests for the lazy `prom-client` registry factory.
+ * Unit tests for the lazy `@prometheus-io/client` registry factory.
  *
  * Layer: unit.
- * Goal: prove the factory loads `prom-client` lazily and returns a dedicated
+ * Goal: prove the factory loads `@prometheus-io/client` lazily and returns a dedicated
  * registry; that `defaultLabels` flow onto scraped output; that
  * `collectDefaultMetrics` is invoked against the registry only when opted in;
  * and that enabling metrics without the optional peer fails fast with a
  * descriptive boot error naming the package and the install command.
- * Mocks: `jest.doMock('prom-client')` throwing to simulate the absent peer; the
+ * Mocks: `jest.doMock('@prometheus-io/client')` throwing to simulate the absent peer; the
  * `collectDefaultMetrics` toggle is asserted through the registry's registered
  * metric set rather than a spy, since the module namespace export is read-only.
  */
@@ -34,7 +34,7 @@ describe('createMetricsRegistry', () => {
    */
   it('applies defaultLabels to every metric on scraped output', async () => {
     const registry = await createMetricsRegistry(enabledMetrics({ defaultLabels: { app: 'svc' } }))
-    const promClient = await import('prom-client')
+    const promClient = await import('@prometheus-io/client')
     new promClient.Counter({ name: 'probe_total', help: 'probe', registers: [registry] }).inc()
 
     const text = await registry.metrics()
@@ -73,22 +73,22 @@ describe('createMetricsRegistry', () => {
 
 describe('loadPromClient, absent optional peer', () => {
   afterEach(() => {
-    jest.dontMock('prom-client')
+    jest.dontMock('@prometheus-io/client')
     jest.resetModules()
   })
 
   /**
    * Fail fast, descriptively, at load time.
    *
-   * With `prom-client` unresolvable, the lazy loader must reject with an error
+   * With `@prometheus-io/client` unresolvable, the lazy loader must reject with an error
    * naming the missing package and the exact install command, so enabling
    * metrics without the peer fails legibly at boot rather than cryptically at
    * the first scrape.
    */
   it('rejects with a descriptive error naming the package and install command', async () => {
     jest.resetModules()
-    jest.doMock('prom-client', () => {
-      const error = new Error('Cannot find module prom-client')
+    jest.doMock('@prometheus-io/client', () => {
+      const error = new Error('Cannot find module @prometheus-io/client')
       ;(error as NodeJS.ErrnoException).code = 'MODULE_NOT_FOUND'
       throw error
     })
@@ -99,7 +99,7 @@ describe('loadPromClient, absent optional peer', () => {
     // well as the package, or an operator running several optional features
     // cannot tell which switch produced the failure.
     await expect(load()).rejects.toThrow(
-      'metrics.enabled is true but the optional peer prom-client is not installed. Run: pnpm add prom-client'
+      'metrics.enabled is true but the optional peer @prometheus-io/client is not installed. Run: pnpm add @prometheus-io/client'
     )
   })
 
@@ -111,8 +111,8 @@ describe('loadPromClient, absent optional peer', () => {
    */
   it('chains the original failure as the error cause', async () => {
     jest.resetModules()
-    jest.doMock('prom-client', () => {
-      const error = new Error('Cannot find module prom-client')
+    jest.doMock('@prometheus-io/client', () => {
+      const error = new Error('Cannot find module @prometheus-io/client')
       ;(error as NodeJS.ErrnoException).code = 'ERR_MODULE_NOT_FOUND'
       throw error
     })
@@ -120,7 +120,7 @@ describe('loadPromClient, absent optional peer', () => {
       require('./metrics.registry') as typeof import('./metrics.registry')
 
     await expect(load()).rejects.toMatchObject({
-      cause: expect.objectContaining({ message: 'Cannot find module prom-client' })
+      cause: expect.objectContaining({ message: 'Cannot find module @prometheus-io/client' })
     })
   })
 
@@ -133,14 +133,14 @@ describe('loadPromClient, absent optional peer', () => {
    */
   it('rethrows a non-module-not-found failure unchanged', async () => {
     jest.resetModules()
-    jest.doMock('prom-client', () => {
-      throw new Error('boom: internal prom-client failure')
+    jest.doMock('@prometheus-io/client', () => {
+      throw new Error('boom: internal @prometheus-io/client failure')
     })
     const { loadPromClient: load } =
       require('./metrics.registry') as typeof import('./metrics.registry')
 
-    await expect(load()).rejects.toThrow(/boom: internal prom-client failure/)
-    await expect(load()).rejects.not.toThrow(/prom-client is not installed/)
+    await expect(load()).rejects.toThrow(/boom: internal @prometheus-io\/client failure/)
+    await expect(load()).rejects.not.toThrow(/@prometheus-io\/client is not installed/)
   })
 })
 
@@ -148,10 +148,10 @@ describe('loadPromClient, present optional peer', () => {
   /**
    * Resolve the real module when installed.
    *
-   * With `prom-client` available, the loader resolves the module exposing its
+   * With `@prometheus-io/client` available, the loader resolves the module exposing its
    * `Registry` constructor, confirming the happy path used by the factory.
    */
-  it('resolves the prom-client module exposing Registry', async () => {
+  it('resolves the @prometheus-io/client module exposing Registry', async () => {
     const promClient = await loadPromClient()
 
     expect(typeof promClient.Registry).toBe('function')
@@ -278,5 +278,31 @@ describe('the writes of the default metrics beside a changed Object.prototype', 
     histogram.observe({ kind: 'major' }, 0.01)
 
     expect(await registry.metrics()).toContain('nodejs_gc_duration_seconds_count{kind="major"} 1')
+  })
+
+  it('are contained on the utilization interval, which records again once the name is gone', async () => {
+    const registry = await createMetricsRegistry(
+      normalizeCoreOptions({ metrics: { enabled: true, collectDefaultMetrics: true } })
+    )
+    const ticks = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 350))
+    const recorded = async (): Promise<number> =>
+      Number(/utilization_histogram_count (\d+)/.exec(await registry.metrics())?.[1])
+    Object.defineProperty(Object.prototype, 'planted', {
+      value: 'x',
+      enumerable: true,
+      configurable: true,
+      writable: true
+    })
+    try {
+      await ticks()
+    } finally {
+      delete (Object.prototype as Record<string, unknown>)['planted']
+    }
+    const whilePlanted = await recorded()
+
+    await ticks()
+
+    expect(whilePlanted).toBe(0)
+    expect(await recorded()).toBeGreaterThan(0)
   })
 })

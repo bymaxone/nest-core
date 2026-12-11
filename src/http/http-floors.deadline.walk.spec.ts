@@ -58,6 +58,21 @@ describe('the deadline exclusion match on a long path', () => {
     expect(runs(['/health', '/a/b/c'], '/'.repeat(16_000)).ms).toBeLessThan(100)
   })
 
+  it('stops walking at the first slash past the longest prefix', () => {
+    // A string object with its own `indexOf` counts the searches and leaves every built-in in place.
+    const target = new String('/'.repeat(100))
+    let searches = 0
+    Object.defineProperty(target, 'indexOf', {
+      value: (search: string, from?: number): number => {
+        searches += 1
+        return String.prototype.indexOf.call(target, search, from)
+      }
+    })
+    runs(['/health'], target as string)
+    // One for the query, then one per slash up to index 8, the first past the seven of `/health`.
+    expect(searches).toBe(9)
+  })
+
   it('still excludes at a segment boundary and nowhere else', () => {
     expect(runs(['/health'], '/health').bounded).toBe(false)
     expect(runs(['/health'], '/health/live?x=1').bounded).toBe(false)

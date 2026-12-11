@@ -1,6 +1,6 @@
 # AGENTS.md
 
-`@bymax-one/nest-core` is a **published, zero-dependency NestJS 11 foundation kit**. Everything
+`@bymax-one/nest-core` is a **published, zero-dependency NestJS 12 foundation kit**. Everything
 merged here reaches consumers as an npm release, so a change to an exported name, a DI token, a
 response body or a documented default is a change to somebody else's running deployment.
 
@@ -253,11 +253,10 @@ expected to add its own.
 popular — is proposing to break the package's central promise, and it needs to be raised as a
 question rather than as a finding.
 
-`@nestjs/swagger`, `@opentelemetry/api` and `prom-client` are **optional** peers, reached only
-through dynamic `import()` behind their feature flag. A static import of any of the three is a
-finding: it makes an optional peer mandatory for every consumer, including the ones with the feature
-switched off. `pnpm check:runtime` asserts on the packed artifact that all three stay unloaded when
-their features are disabled.
+The peers `package.json` marks **optional** are reached only through dynamic `import()` behind their
+feature flag. A static import of one is a finding: it makes an optional peer mandatory for every
+consumer, including the ones with the feature switched off. `pnpm check:runtime` asserts on the
+packed artifact that they stay unloaded when their features are disabled.
 
 ### `docs/` is English in this repository
 

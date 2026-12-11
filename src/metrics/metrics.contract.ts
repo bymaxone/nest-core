@@ -2,9 +2,9 @@
  * @fileoverview The contract a component implements to publish its own metrics
  * on the application's registry, and the marker that makes it discoverable.
  *
- * Unlike the rest of this package, this file names `prom-client` types. That is
+ * Unlike the rest of this package, this file names `@prometheus-io/client` types. That is
  * deliberate and not a leak of the optional peer: the only reason to implement
- * this contract is to construct `prom-client` collectors, so anyone importing
+ * this contract is to construct `@prometheus-io/client` collectors, so anyone importing
  * the `./metrics` subpath already depends on the peer. Every other subpath stays
  * free of it.
  *
@@ -16,7 +16,7 @@
  */
 import { SetMetadata } from '@nestjs/common'
 import type { CustomDecorator } from '@nestjs/common'
-import type * as PromClient from 'prom-client'
+import type * as PromClient from '@prometheus-io/client'
 
 /**
  * The dedicated registry backing the application's scrape endpoint. Collectors

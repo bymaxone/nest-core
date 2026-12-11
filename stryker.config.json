@@ -3,6 +3,8 @@
   "packageManager": "pnpm",
   "plugins": ["@stryker-mutator/jest-runner", "@stryker-mutator/typescript-checker"],
   "testRunner": "jest",
+  "testRunnerNodeArgs_comment": "The same Node flags as the test scripts: Jest loads ES modules only under them.",
+  "testRunnerNodeArgs": ["--experimental-vm-modules", "--disable-warning=ExperimentalWarning"],
   "coverageAnalysis": "perTest",
   "jest": {
     "projectType": "custom",

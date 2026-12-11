@@ -56,14 +56,14 @@ import { Inject, Injectable, Optional } from '@nestjs/common'
 import type { ResolvedCoreOptions } from '../core.options'
 import { BYMAX_CORE_OPTIONS, BYMAX_TIMING_SINK, BYMAX_TRACE_CONTEXT } from '../core.tokens'
 import { NoopTimingSink } from '../defaults.providers'
+import type { ITraceContextProvider, TraceContext } from '../telemetry/trace-context'
+import { NoopTraceContextProvider } from '../telemetry/trace-context'
 import { readRequestInfo } from './request-info.accessor'
 import type { RequestShape } from './request-info.accessor'
 import { BYMAX_TIMING_CLOCK, DEFAULT_MONOTONIC_CLOCK } from './timing.clock'
 import type { MonotonicClock } from './timing.clock'
 import type { ITimingSink } from './timing.interfaces'
 import { buildTimingSample, deliverSample, readTraceContext } from './timing.sample'
-import type { ITraceContextProvider, TraceContext } from '../telemetry/trace-context'
-import { NoopTraceContextProvider } from '../telemetry/trace-context'
 
 /** The part of a response this middleware reads and listens on. */
 interface ResponseShape {

@@ -5,7 +5,7 @@
  * Layer: unit.
  * Goal: no planted `then` or foreign `Promise` reads a down or timed-out check as up; a probe in which
  * the built-ins were altered answers `runtime` down, writes one warning and caches nothing; and no
- * started check is ever left with an unhandled rejection.
+ * started check or abandoned run is ever left with an unhandled rejection.
  * Mocks: hand-built indicators; Nest's `Logger.warn` is spied.
  */
 import { execFileSync } from 'node:child_process'
@@ -271,5 +271,82 @@ describe('the readiness verdict beside forged promise machinery', () => {
     })
 
     expect(output.trim().split('\n').pop()).toBe('unhandled=0')
+  })
+
+  it('hears a check refused for what it replaced, when it rejects afterwards', async () => {
+    const late: IHealthIndicator = {
+      name: 'late',
+      check: () => {
+        replaceConstructor()
+        return new Promise((_, reject) => setTimeout(() => reject(new Error('late')), 5))
+      }
+    }
+    const service = new HealthService([late], normalizeCoreOptions())
+
+    expect(await service.checkReadiness()).toEqual(RUNTIME_DOWN)
+    // Jest fails the test here for a rejection nothing listened to.
+    await new Promise((resolve) => setTimeout(resolve, 30))
+  })
+
+  it('hears the run it stops waiting for, when that run rejects afterwards', async () => {
+    const throwing: IHealthIndicator = {
+      get name(): string {
+        replaceConstructor()
+        throw new Error('no name')
+      },
+      check: async () => ({ status: 'up' })
+    }
+    // The warning is written between the two reads of the built-ins, so the run sees them put back.
+    warn.mockImplementation(() => restorePromise())
+    const service = new HealthService([throwing], normalizeCoreOptions())
+
+    expect(await service.checkReadiness()).toEqual(RUNTIME_DOWN)
+    // Jest fails the test here for a rejection nothing listened to.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+
+  it('waits for no further check once a built-in is replaced between two outcomes', async () => {
+    let release: () => void = () => undefined
+    const first: IHealthIndicator = {
+      name: 'first',
+      check: () =>
+        new Promise((resolve) =>
+          setTimeout(() => {
+            replaceConstructor()
+            resolve({ status: 'up' })
+          }, 5)
+        )
+    }
+    const held: IHealthIndicator = {
+      name: 'held',
+      check: () =>
+        new Promise((resolve) => {
+          release = () => resolve({ status: 'up' })
+        })
+    }
+    const service = new HealthService(
+      [first, held],
+      normalizeCoreOptions({ health: { indicatorTimeoutMs: 60_000 } })
+    )
+
+    expect(await service.checkReadiness()).toEqual(RUNTIME_DOWN)
+    restorePromise()
+    release()
+  })
+
+  it('answers runtime down when the last check leaves a built-in replaced', async () => {
+    const swapper: IHealthIndicator = {
+      name: 'swapper',
+      check: () =>
+        new Promise((resolve) =>
+          setTimeout(() => {
+            replaceConstructor()
+            resolve({ status: 'up' })
+          }, 5)
+        )
+    }
+    const service = new HealthService([swapper], normalizeCoreOptions())
+
+    expect(await service.checkReadiness()).toEqual(RUNTIME_DOWN)
   })
 })
