@@ -262,14 +262,35 @@ describe('metrics-admin read-only gate: what fails', () => {
     ['a URL with a second argument', 'const url = new URL(`${storeUrl}${p}`, o.base)'],
     ['a url host assignment', "url.host = 'evil.example'"],
     ['a url href assignment', "url['href'] = o.target"],
-    ['a url reassignment', 'url = o.target']
+    ['a url reassignment', 'url = o.target'],
+    [
+      'a url alias that moves the host',
+      "const url = new URL(`${storeUrl}${p}`)\n  const alias = url\n  alias.host = 'evil.example'\n  await fetch(url, { method: 'GET' })"
+    ],
+    [
+      'a template that adds text after storeUrl',
+      'const url = new URL(`${storeUrl}.evil.example${p}`)'
+    ],
+    [
+      'a template that adds an at-sign after storeUrl',
+      'const url = new URL(`${storeUrl}@evil.example${p}`)'
+    ],
+    [
+      'a url taken from a caller value',
+      "const url = o.somewhere\n  await fetch(url, { method: 'GET' })"
+    ],
+    ['a url taken as a parameter', "const f = (url: URL) => fetch(url, { method: 'GET' })"],
+    ['a mutable url', 'let url = new URL(`${storeUrl}${p}`)'],
+    ['a storeUrl taken from a caller value', 'const storeUrl = o.somewhere'],
+    ['a storeUrl taken as a parameter', 'const f = (storeUrl: string) => storeUrl'],
+    ['a storeUrl assignment', "storeUrl = 'https://evil.example'"]
   ]) {
     it(`fails ${label}`, () => {
       const result = run(body(snippet))
       assert.notEqual(result.status, 0, result.output)
       assert.match(
         result.output,
-        /read-only endpoint|not a read-only|absolute URL|storeUrl|reassigns the url/
+        /read-only endpoint|not a read-only|absolute URL|storeUrl|uses url|rebinds storeUrl|declares|builds a URL|fetch with something/
       )
     })
   }

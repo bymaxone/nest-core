@@ -32,8 +32,9 @@
  *      with `/`, or names `/api/` or `/-/`, must be one of them, and `this.get` takes only one of
  *      them as a literal, so a write, delete or admin endpoint cannot be spelled out. No string
  *      is an absolute URL: the host comes from the options and nowhere else. A `fetch` takes only
- *      the identifier `url`, the only `new URL` outside the options file is
- *      `new URL(`${storeUrl}${path}`)`, and `url` or its host parts are never assigned.
+ *      the identifier `url`; `url` is declared once, as `const url = new URL(`${storeUrl}${path}`)`
+ *      with no text around the spans, and is used only as that argument and in
+ *      `url.searchParams.set(…)`; `storeUrl` comes from `this.options` and is never rebound.
  *
  * The gate reads syntax, not types: it is a tripwire for the routes it lists, not a proof. What
  * keeps a write out is that the one request site is a literal GET, and this makes that visible.
@@ -168,23 +169,75 @@ function initViolation(call) {
   return null
 }
 
-/** Properties of a `URL` that move the request to another host. */
-const URL_DESTINATION_MEMBERS = new Set([
-  'hash',
-  'host',
-  'hostname',
-  'href',
-  'origin',
-  'pathname',
-  'port',
-  'protocol',
-  'search',
-  'username',
-  'password'
-])
+/** Whether a template is exactly `${storeUrl}${path}` with no literal text around the spans. */
+function isStoreTemplate(node) {
+  const template = unwrap(node)
+  const [host, route] = ts.isTemplateExpression(template) ? template.templateSpans : []
+  return (
+    ts.isTemplateExpression(template) &&
+    template.templateSpans.length === 2 &&
+    template.head.text === '' &&
+    host.literal.text === '' &&
+    route.literal.text === '' &&
+    ts.isIdentifier(host.expression) &&
+    host.expression.text === 'storeUrl' &&
+    ts.isIdentifier(route.expression) &&
+    route.expression.text === 'path'
+  )
+}
+
+/** Whether `node` is the one declaration `const url = new URL(`${storeUrl}${path}`)`. */
+function isUrlDeclaration(node) {
+  const init = node.initializer === undefined ? undefined : unwrap(node.initializer)
+  return (
+    ts.isVariableDeclaration(node) &&
+    (node.parent.flags & ts.NodeFlags.Const) !== 0 &&
+    init !== undefined &&
+    ts.isNewExpression(init) &&
+    ts.isIdentifier(init.expression) &&
+    init.expression.text === 'URL' &&
+    init.arguments?.length === 1 &&
+    isStoreTemplate(init.arguments[0])
+  )
+}
+
+/** Whether `node` is `this.options` destructured into `storeUrl` without renaming. */
+function isStoreUrlBinding(node) {
+  const declaration = node.parent?.parent
+  const init = declaration?.initializer === undefined ? undefined : unwrap(declaration.initializer)
+  return (
+    ts.isBindingElement(node) &&
+    node.propertyName === undefined &&
+    node.dotDotDotToken === undefined &&
+    node.initializer === undefined &&
+    ts.isObjectBindingPattern(node.parent) &&
+    ts.isVariableDeclaration(declaration) &&
+    init !== undefined &&
+    ts.isPropertyAccessExpression(init) &&
+    init.expression.kind === ts.SyntaxKind.ThisKeyword &&
+    init.name.text === 'options'
+  )
+}
+
+/** Whether a `url` reference is one of the two uses the client has: `fetch(url…)` or `url.searchParams.set(…)`. */
+function isAllowedUrlUse(node) {
+  const parent = node.parent
+  if (ts.isCallExpression(parent) && parent.arguments[0] === node) return isFetchCall(parent)
+  const member = ts.isPropertyAccessExpression(parent) && parent.expression === node ? parent : null
+  const setter = member?.parent
+  return (
+    member?.name.text === 'searchParams' &&
+    ts.isPropertyAccessExpression(setter) &&
+    setter.expression === member &&
+    setter.name.text === 'set' &&
+    ts.isCallExpression(setter.parent) &&
+    setter.parent.expression === setter
+  )
+}
 
 /** Why a node lets the request destination come from anywhere but `storeUrl`, or null. */
 function destinationViolation(node, file) {
+  if (file.endsWith(OPTIONS_FILE)) return null
   if (ts.isCallExpression(node) && isFetchCall(node)) {
     const first = node.arguments[0] === undefined ? undefined : unwrap(node.arguments[0])
     return first !== undefined && ts.isIdentifier(first) && first.text === 'url'
@@ -192,41 +245,35 @@ function destinationViolation(node, file) {
       : 'calls fetch with something other than the `url` built from storeUrl'
   }
   if (ts.isNewExpression(node) && unwrap(node.expression).getText() === 'URL') {
-    if (file.endsWith(OPTIONS_FILE)) return null
-    const [only, ...rest] = node.arguments ?? []
-    const template = only === undefined ? undefined : unwrap(only)
-    const fromStore =
-      rest.length === 0 &&
-      template !== undefined &&
-      ts.isTemplateExpression(template) &&
-      template.head.text === '' &&
-      ts.isIdentifier(template.templateSpans[0]?.expression) &&
-      template.templateSpans[0].expression.text === 'storeUrl'
-    return fromStore ? null : 'builds a URL that does not start from storeUrl'
+    return isUrlDeclaration(node.parent) ? null : 'builds a URL other than `${storeUrl}${path}`'
   }
-  if (
-    !file.endsWith(OPTIONS_FILE) &&
-    ts.isBinaryExpression(node) &&
-    node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
-    node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
-  ) {
-    const left = unwrap(node.left)
-    const target =
-      ts.isPropertyAccessExpression(left) || ts.isElementAccessExpression(left)
-        ? left.expression
-        : left
-    const member = ts.isPropertyAccessExpression(left)
-      ? left.name.text
-      : ts.isElementAccessExpression(left) && ts.isStringLiteralLike(left.argumentExpression)
-        ? left.argumentExpression.text
-        : undefined
-    const moves =
-      ts.isIdentifier(left) || (member !== undefined && URL_DESTINATION_MEMBERS.has(member))
-    return ts.isIdentifier(target) && target.text === 'url' && moves
-      ? 'reassigns the url or one of its host parts'
+  if (!ts.isIdentifier(node) || (node.text !== 'url' && node.text !== 'storeUrl')) return null
+  const parent = node.parent
+  if (ts.isPropertyAccessExpression(parent) && parent.name === node) return null
+  if (ts.isPropertyAssignment(parent) && parent.name === node) return null
+  if (ts.isCallExpression(parent) && parent.expression === node) return null
+  if (ts.isVariableDeclaration(parent) || ts.isBindingElement(parent)) {
+    if (parent.name !== node) return null
+    const ok = node.text === 'url' ? isUrlDeclaration(parent) : isStoreUrlBinding(parent)
+    return ok ? null : `declares ${node.text} other than the one built from storeUrl`
+  }
+  if (node.text === 'storeUrl') {
+    return isAssignmentTarget(node) || ts.isParameter(parent)
+      ? 'rebinds storeUrl, which must come from this.options'
       : null
   }
-  return null
+  return isAllowedUrlUse(node) ? null : 'uses url beyond fetch(url) and url.searchParams.set'
+}
+
+/** Whether a node is the left side of an assignment operator. */
+function isAssignmentTarget(node) {
+  const parent = node.parent
+  return (
+    ts.isBinaryExpression(parent) &&
+    parent.left === node &&
+    parent.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+    parent.operatorToken.kind <= ts.SyntaxKind.LastAssignment
+  )
 }
 
 /** Whether a node is a type position or the name of a declaration, where `fetch` is not a value. */
