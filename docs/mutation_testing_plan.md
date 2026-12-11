@@ -41,9 +41,9 @@ The gate for release is a score of 100 with the `break` check passing.
 ## Run commands
 
 - **Full run (release gate):** `pnpm mutation:full`. It deletes
-  `reports/stryker-incremental.json` first, so every mutant is tested cold. Ten
-  to twenty minutes. The `mutation-full.yml` workflow runs the same measurement
-  every week.
+  `reports/stryker-incremental.json` first, so every mutant is tested cold. It
+  takes hours, so the `mutation-full.yml` workflow runs the same measurement
+  on a weekly schedule, split across runners.
 - **Incremental run (iteration):** `pnpm mutation` (`stryker run`).
   `stryker.config.json` sets `incremental: true`, so it reuses
   `reports/stryker-incremental.json` and re-tests only mutants affected by
