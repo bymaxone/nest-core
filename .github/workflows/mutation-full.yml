@@ -34,15 +34,12 @@ jobs:
     uses: bymaxone/.github/.github/workflows/mutation-full.yml@v1
     with:
       # The ceiling is per shard job, under the 360 minutes GitHub allows. A run the ceiling cancels
-      # leaves no score and no baseline for the week. Each static mutant reruns the whole suite, and
-      # static mutants take 81 to 98 percent of a shard's time, so a shard's time follows how many it
-      # holds, not how many files. The planner cannot split a file: src/object-prototype.ts is a shard
-      # of its own. Hosted runners differ in speed: the same shard's initial test run took 45 to 80 s
-      # net on three runs, and the same plan cancelled a different shard on each of two runs.
-      # Measured at 180 minutes: the slowest completed shard took 177 (run 46252055290), 178 (run
-      # 46267655895, shard 1 cancelled) and 171 (run 46284578595, shard 5 cancelled). The ceiling is
-      # 1.5 times the slowest, 267, rounded up to 300 because the two cancelled shards needed more
-      # than 180 by an amount no run measured.
+      # leaves no score and no baseline for the week. Each static mutant reruns the whole suite, so the
+      # file count says little about a shard's time. The planner weights the split by the durations of
+      # the last run and can divide a long file by line ranges. Hosted runners differ in speed.
+      # Measured with 8 shards: the slowest took 264 minutes (run 48762898897), and 1.5 times that is
+      # over the job limit. With 12 shards the same work puts about 176 minutes in the slowest, by
+      # proportion and not measured; 300 holds until a 12-shard run is measured.
       timeout-minutes: 300
       # A unit test the cold run did not run fails the job: it would never be held to killing a
       # mutant, and the score cannot notice. The tooling specs that reach no source are listed in
@@ -51,8 +48,8 @@ jobs:
       # The unit suite imports ES modules, which Jest loads only with this flag.
       inventory-node-options: --experimental-vm-modules
       node-version: '26'
-      # Eight shards at a concurrency of two, which Stryker splits into one type-checker process and
+      # Twelve shards at a concurrency of two, which Stryker splits into one type-checker process and
       # one test runner. The count and the concurrency are passed here, not written into
       # stryker.config.json, which the per-push incremental job and local runs share.
-      shards: 8
+      shards: 12
       concurrency: 2

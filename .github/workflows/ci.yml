@@ -42,9 +42,8 @@ jobs:
       # The per-push run is incremental and finishes in minutes.
       # On the default branch a run that would be cold is not made here: full-mutation starts
       # mutation-full instead. Only a manual dispatch of another branch makes a cold run in this job.
-      # This ceiling is for this job, which mutates on one runner. Measured: four cold runs of it were
-      # cancelled at the old 45-minute ceiling, and the slowest of the 8 shards of the cold full run
-      # (mutation-full.yml) took about 80 minutes, so 120 leaves 1.5x of that.
+      # This ceiling is for this job, which mutates on one runner. It fits an incremental run, not a
+      # cold one: the cold full run takes hours even split into shards (mutation-full.yml).
       # A job that reaches the ceiling is CANCELLED rather than failed, which reads as an
       # infrastructure blip instead of a budget.
       mutation-timeout-minutes: 120
