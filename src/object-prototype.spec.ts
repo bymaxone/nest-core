@@ -101,6 +101,23 @@ describe.each([false, true])('a changed Object.prototype (enumerable: %s)', (enu
     }
   })
 
+  it('is refused by forRoot before any module option is read', async () => {
+    let reads = 0
+    const options = {
+      get timing(): Record<string, never> {
+        reads += 1
+        return {}
+      }
+    }
+
+    const error = await planted('one', 'x', async () =>
+      thrown(() => BymaxCoreModule.forRoot(options))
+    )
+
+    expect(error?.message).toBe(MESSAGE)
+    expect(reads).toBe(0)
+  })
+
   it('carries the count as an enumerable, writable and configurable property', async () => {
     const error = await planted('one', 'x', async () => thrown(() => assertObjectPrototypeClean()))
 
