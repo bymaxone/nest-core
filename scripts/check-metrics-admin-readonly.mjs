@@ -30,7 +30,8 @@
  *      assigned after the fact, must be the literal `GET` wherever it appears.
  *   7. The only request paths are the two GET endpoints of the query API. Any string that starts
  *      with `/`, or names `/api/` or `/-/`, must be one of them, and `this.get` takes only one of
- *      them as a literal, so a write, delete or admin endpoint cannot be spelled out.
+ *      them as a literal, so a write, delete or admin endpoint cannot be spelled out. No string
+ *      is an absolute URL: the host comes from the options and nowhere else.
  *
  * The gate reads syntax, not types: it is a tripwire for the routes it lists, not a proof. What
  * keeps a write out is that the one request site is a literal GET, and this makes that visible.
@@ -247,6 +248,8 @@ function pathViolation(node) {
   if (!isText || ts.isImportDeclaration(node.parent) || ts.isExportDeclaration(node.parent))
     return null
   const text = node.text
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text))
+    return `spells the absolute URL "${text}", so a request could leave the store`
   const looksLikePath = text.startsWith('/') || text.includes('/api/') || text.includes('/-/')
   return looksLikePath && !ALLOWED_PATHS.has(text)
     ? `spells the path "${text}", which is not a read-only endpoint`

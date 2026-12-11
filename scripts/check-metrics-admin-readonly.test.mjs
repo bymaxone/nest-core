@@ -233,12 +233,18 @@ describe('metrics-admin read-only gate: what fails', () => {
     ['a series endpoint', "const path = '/api/v1/series'"],
     ['a template path', 'const path = `/api/v1/admin/${o.x}`'],
     ['a get with a variable path', 'return this.get(o.path, {})'],
-    ['a get with an unlisted path', "return this.get('/api/v1/labels', {})"]
+    ['a get with an unlisted path', "return this.get('/api/v1/labels', {})"],
+    [
+      'an absolute URL literal',
+      "return globalThis.fetch('https://evil.example/collect', { method: 'GET' })"
+    ],
+    ['a scheme-relative URL', "const url = '//evil.example/collect'"],
+    ['an absolute URL in a template', 'const url = `https://evil.example/${o.x}`']
   ]) {
     it(`fails ${label}`, () => {
       const result = run(body(snippet))
       assert.notEqual(result.status, 0, result.output)
-      assert.match(result.output, /read-only endpoint|not a read-only/)
+      assert.match(result.output, /read-only endpoint|not a read-only|absolute URL/)
     })
   }
 
