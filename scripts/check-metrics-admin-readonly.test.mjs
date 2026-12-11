@@ -265,7 +265,7 @@ describe('metrics-admin read-only gate: what fails', () => {
     ['a url reassignment', 'url = o.target'],
     [
       'a url alias that moves the host',
-      "const url = new URL(`${storeUrl}${p}`)\n  const alias = url\n  alias.host = 'evil.example'\n  await fetch(url, { method: 'GET' })"
+      "const url = new URL(`${storeUrl}${path}`)\n  const alias = url\n  alias.host = 'evil.example'\n  await fetch(url, { method: 'GET' })"
     ],
     [
       'a template that adds text after storeUrl',

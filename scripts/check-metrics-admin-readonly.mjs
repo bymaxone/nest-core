@@ -252,8 +252,7 @@ function destinationViolation(node, file) {
   if (ts.isPropertyAccessExpression(parent) && parent.name === node) return null
   if (ts.isPropertyAssignment(parent) && parent.name === node) return null
   if (ts.isCallExpression(parent) && parent.expression === node) return null
-  if (ts.isVariableDeclaration(parent) || ts.isBindingElement(parent)) {
-    if (parent.name !== node) return null
+  if ((ts.isVariableDeclaration(parent) || ts.isBindingElement(parent)) && parent.name === node) {
     const ok = node.text === 'url' ? isUrlDeclaration(parent) : isStoreUrlBinding(parent)
     return ok ? null : `declares ${node.text} other than the one built from storeUrl`
   }
