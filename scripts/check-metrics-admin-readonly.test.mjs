@@ -39,44 +39,36 @@ after(() => {
   for (const root of roots) rmSync(root, { recursive: true, force: true })
 })
 
-describe('metrics-admin read-only gate: what passes', () => {
-  // Scenario: the shapes the real client uses, a literal GET reached directly or through `??`.
-  // Rule: they pass and the gate reports how many files it read.
-  for (const [label, snippet] of [
-    ['a direct call', "await fetch(url, { method: 'GET' })"],
-    ['a member call', "await o.fetch(url, { method: 'GET', headers: {} })"],
-    ['a quoted key', "await o.fetch(url, { 'method': 'GET' })"],
-    ['a ?? chooser', "await (o.fetch ?? globalThis.fetch)(url, { method: 'GET', signal: o.s })"],
-    ['a typed callee', "await (o.fetch as typeof fetch)(url, { method: 'GET' })"]
-  ]) {
-    it(`passes ${label}`, () => {
-      const result = run(body(snippet))
-      assert.equal(result.status, 0, result.output)
-      assert.match(result.output, /passed \(1 files? checked\)/)
+const STORE_CLIENT = `export class C {
+  async get(path: string, params: Record<string, string>) {
+    const { storeUrl, authorization } = this.options
+    const url = new URL(\`\${storeUrl}\${path}\`)
+    for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v)
+    return (this.options.fetch ?? globalThis.fetch)(url, {
+      method: 'GET',
+      redirect: 'error',
+      headers: { authorization },
+      signal: this.signal
     })
   }
+}
+`
 
-  // Scenario: the real request shape, a URL built from storeUrl and handed to fetch.
-  // Rule: it passes, and the options file may parse the configured URL into its own `url`.
-  it('passes a url built from storeUrl and the options file parse', () => {
-    const client = run(
-      body(
-        "const url = new URL(`${storeUrl}${path}`)\n  url.searchParams.set(a, b)\n  await fetch(url, { method: 'GET' })"
-      )
-    )
-    assert.equal(client.status, 0, client.output)
-    const options = run({
-      'metrics-admin.options.ts':
-        'export function p(v: string) {\n  let url: URL\n  url = new URL(v)\n  return url\n}\n'
-    })
-    assert.equal(options.status, 0, options.output)
+describe('metrics-admin read-only gate: what passes', () => {
+  // Scenario: the one request shape the allowlist admits, in store-client.ts.
+  // Rule: it passes and the gate reports how many files it read.
+  it('passes the one fetch call site', () => {
+    const result = run({ 'store-client.ts': STORE_CLIENT })
+    assert.equal(result.status, 0, result.output)
+    assert.match(result.output, /passed \(1 files? checked\)/)
   })
 
-  // Scenario: reading the option in the options file and naming fetch in a type.
-  // Rule: both pass; neither is a call that could send anything.
-  it('passes an option read in the options file and a typeof fetch', () => {
+  // Scenario: the options file parses the configured URL into a local and reads the fetch option.
+  // Rule: it passes with no exemption, since the parse never reaches a fetch.
+  it('passes the options file parse and an option read', () => {
     const result = run({
-      'metrics-admin.options.ts': 'export const f = (raw: { fetch?: typeof fetch }) => raw.fetch\n'
+      'metrics-admin.options.ts':
+        "export function p(v: string, raw: { fetch?: typeof fetch }) {\n  const parsed = new URL(v)\n  if (raw.fetch !== undefined && typeof raw.fetch !== 'function') throw new Error(parsed.href)\n  return { fetch: raw.fetch }\n}\n"
     })
     assert.equal(result.status, 0, result.output)
   })
@@ -142,6 +134,86 @@ describe('metrics-admin read-only gate: what fails', () => {
       const result = run(body(snippet))
       assert.notEqual(result.status, 0, result.output)
       assert.match(result.output, /client\.ts:\d+/)
+      assert.match(result.output, reason)
+    })
+  }
+
+  // Scenario: every spelling that used to pass, and the shapes beside the one allowed call site.
+  // Rule: each fails, since fetch is allowed only in store-client.ts through one callee.
+  for (const [label, snippet, name] of [
+    ['a direct call', "await fetch(url, { method: 'GET', redirect: 'error' })"],
+    ['a member call', "await o.fetch(url, { method: 'GET', redirect: 'error' })"],
+    [
+      'a ?? chooser',
+      "await (o.fetch ?? globalThis.fetch)(url, { method: 'GET', redirect: 'error' })"
+    ],
+    [
+      'a typed callee',
+      "await (o.fetch as typeof fetch)(url, { method: 'GET', redirect: 'error' })"
+    ],
+    [
+      'a call in the options file',
+      "await fetch(url, { method: 'GET', redirect: 'error' })",
+      'metrics-admin.options.ts'
+    ],
+    [
+      'a request to a caller target in the options file',
+      "const url = new URL(options.target)\n  await fetch(url, { method: 'GET', headers: { authorization: options.authorization } })",
+      'metrics-admin.options.ts'
+    ],
+    [
+      'a request to a caller target in the client',
+      "const url = new URL(o.target)\n  await fetch(url, { method: 'GET', redirect: 'error' })",
+      'store-client.ts'
+    ]
+  ]) {
+    it(`fails ${label}`, () => {
+      const result = run(body(snippet, name ?? 'client.ts'))
+      assert.notEqual(result.status, 0, result.output)
+      assert.match(result.output, /calls fetch outside|builds a URL|declares url|fetch other than/)
+    })
+  }
+
+  it('fails a second fetch call site in store-client.ts', () => {
+    const result = run({
+      'store-client.ts': `${STORE_CLIENT}${STORE_CLIENT.replace('class C', 'class D')}`
+    })
+    assert.notEqual(result.status, 0, result.output)
+    assert.match(result.output, /more than once/)
+  })
+
+  it('fails another callee in store-client.ts', () => {
+    const result = run({
+      'store-client.ts': STORE_CLIENT.replace(
+        '(this.options.fetch ?? globalThis.fetch)',
+        'globalThis.fetch'
+      )
+    })
+    assert.notEqual(result.status, 0, result.output)
+    assert.match(result.output, /other than through/)
+  })
+
+  // Scenario: an init key beyond method, redirect, headers and signal, or no redirect refusal.
+  // Rule: each fails in the allowed call site.
+  for (const [label, from, to, reason] of [
+    [
+      'a dispatcher key',
+      'signal: this.signal',
+      'signal: this.signal, dispatcher: d',
+      /key other than/
+    ],
+    [
+      'a credentials key',
+      'signal: this.signal',
+      "signal: this.signal, credentials: 'include'",
+      /key other than/
+    ],
+    ['a follow redirect', "redirect: 'error'", "redirect: 'follow'", /redirect: 'error'/],
+    ['no redirect', "      redirect: 'error',\n", '', /redirect: 'error'/]
+  ]) {
+    it(`fails ${label} in the one fetch call site`, () => {
+      const result = run({ 'store-client.ts': STORE_CLIENT.replace(from, to) })
+      assert.notEqual(result.status, 0, result.output)
       assert.match(result.output, reason)
     })
   }
@@ -290,7 +362,7 @@ describe('metrics-admin read-only gate: what fails', () => {
       assert.notEqual(result.status, 0, result.output)
       assert.match(
         result.output,
-        /read-only endpoint|not a read-only|absolute URL|storeUrl|uses url|rebinds storeUrl|declares|builds a URL|fetch with something/
+        /read-only endpoint|not a read-only|absolute URL|storeUrl|uses url|rebinds storeUrl|declares|builds a URL|fetch with something|calls fetch outside/
       )
     })
   }

@@ -9,13 +9,14 @@
  * non-spec source file, so quoting, layout and comments do not matter. Parentheses and the `as`,
  * `satisfies`, `!` and `<T>` wrappers around a callee are looked through.
  *
- *   1. Every call whose callee is named `fetch`, directly, as a member, or as either operand of a
- *      `??`, must pass an object literal as its second argument whose `method` property is the
- *      string literal `GET`, with no spread and no `body`. A second argument the gate cannot read
- *      fails: an unreadable method cannot be shown to be GET.
- *   2. A reference named `fetch` that is not such a callee, a type position or a declaration name
- *      fails, since a copy of it can be called later where the gate cannot see the method. The one
- *      exception is reading the option from `metrics-admin.options.ts`, which never calls it.
+ *   1. Exactly one call whose callee is named `fetch` may exist in the subpath: in
+ *      `store-client.ts`, through `(this.options.fetch ?? globalThis.fetch)`, with `url` as its
+ *      first argument and an object-literal init holding only `method: 'GET'`, `redirect: 'error'`,
+ *      `headers` and `signal`, with no spread and no `body`. Any other `fetch` call, in any file
+ *      and under any callee spelling, fails: no file is exempt.
+ *   2. A reference named `fetch` that is not that callee, a type position, a declaration name, or
+ *      one of the three reads a validator makes (`x.fetch !== undefined`, `typeof x.fetch`,
+ *      `{ fetch: x.fetch }`) fails, since a copy can be called later where the gate cannot see it.
  *   3. A `method` property anywhere in the subpath must be the literal `GET`.
  *   4. No value import or `require` of anything but a relative path or `@nestjs/common`: in
  *      particular no `http`, `https`, `net`, `tls`, `dgram`, `child_process`, `cluster`, `module`,
@@ -44,7 +45,7 @@
  */
 
 import { readdirSync, readFileSync } from 'node:fs'
-import { dirname, join, relative, resolve } from 'node:path'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import ts from 'typescript'
@@ -53,7 +54,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const DIR = process.argv[2] ? resolve(process.argv[2]) : join(ROOT, 'src', 'metrics-admin')
 
 /** The only file allowed to read the `fetch` option without calling it. */
-const OPTIONS_FILE = 'metrics-admin.options.ts'
+const STORE_CLIENT = 'store-client.ts'
+
+/** The only keys a fetch init may hold. */
+const INIT_KEYS = new Set(['method', 'redirect', 'headers', 'signal'])
 
 /** Module specifiers a value import may name, besides relative paths. */
 const ALLOWED_MODULES = new Set(['@nestjs/common'])
@@ -166,7 +170,19 @@ function initViolation(call) {
     return "calls fetch without the literal method: 'GET'"
   }
   if (propertyOf(init, 'body') !== undefined) return 'sends a body with fetch'
-  return null
+  const redirect = propertyOf(init, 'redirect')
+  if (
+    redirect === undefined ||
+    !ts.isPropertyAssignment(redirect) ||
+    !ts.isStringLiteralLike(unwrap(redirect.initializer)) ||
+    unwrap(redirect.initializer).text !== 'error'
+  ) {
+    return "calls fetch without the literal redirect: 'error'"
+  }
+  const stray = init.properties.find((property) => !INIT_KEYS.has(property.name?.text ?? ''))
+  return stray === undefined
+    ? null
+    : 'puts a key other than method, redirect, headers or signal in the fetch init'
 }
 
 /** Whether a template is exactly `${storeUrl}${path}` with no literal text around the spans. */
@@ -235,19 +251,48 @@ function isAllowedUrlUse(node) {
   )
 }
 
-/** Why a node lets the request destination come from anywhere but `storeUrl`, or null. */
-function destinationViolation(node, file) {
-  if (file.endsWith(OPTIONS_FILE)) return null
-  if (ts.isCallExpression(node) && isFetchCall(node)) {
-    const first = node.arguments[0] === undefined ? undefined : unwrap(node.arguments[0])
-    return first !== undefined && ts.isIdentifier(first) && first.text === 'url'
-      ? null
-      : 'calls fetch with something other than the `url` built from storeUrl'
+/** Whether a callee is exactly `(this.options.fetch ?? globalThis.fetch)`. */
+function isStoreFetchCallee(node) {
+  const callee = unwrap(node)
+  if (
+    !ts.isBinaryExpression(callee) ||
+    callee.operatorToken.kind !== ts.SyntaxKind.QuestionQuestionToken
+  ) {
+    return false
   }
-  if (ts.isNewExpression(node) && unwrap(node.expression).getText() === 'URL') {
-    return isUrlDeclaration(node.parent) ? null : 'builds a URL other than `${storeUrl}${path}`'
+  const left = unwrap(callee.left)
+  const right = unwrap(callee.right)
+  const options = ts.isPropertyAccessExpression(left) ? unwrap(left.expression) : undefined
+  return (
+    ts.isPropertyAccessExpression(left) &&
+    left.name.text === 'fetch' &&
+    options !== undefined &&
+    ts.isPropertyAccessExpression(options) &&
+    options.name.text === 'options' &&
+    options.expression.kind === ts.SyntaxKind.ThisKeyword &&
+    ts.isPropertyAccessExpression(right) &&
+    right.name.text === 'fetch' &&
+    ts.isIdentifier(right.expression) &&
+    right.expression.text === 'globalThis'
+  )
+}
+
+/** Why a `fetch` call is not the one allowed request, or null. `seen` counts calls per file. */
+function fetchCallViolation(call, file, seen) {
+  seen.count += 1
+  if (basename(file) !== STORE_CLIENT) return `calls fetch outside ${STORE_CLIENT}`
+  if (seen.count > 1) return 'calls fetch more than once'
+  if (!isStoreFetchCallee(call.expression)) {
+    return 'calls fetch other than through (this.options.fetch ?? globalThis.fetch)'
   }
-  if (!ts.isIdentifier(node) || (node.text !== 'url' && node.text !== 'storeUrl')) return null
+  const first = call.arguments[0] === undefined ? undefined : unwrap(call.arguments[0])
+  return first !== undefined && ts.isIdentifier(first) && first.text === 'url'
+    ? null
+    : 'calls fetch with something other than the `url` built from storeUrl'
+}
+
+/** Why a `url` or `storeUrl` identifier is outside the one allowed shape, or null. */
+function bindingViolation(node) {
   const parent = node.parent
   if (ts.isPropertyAccessExpression(parent) && parent.name === node) return null
   if (ts.isPropertyAssignment(parent) && parent.name === node) return null
@@ -262,6 +307,36 @@ function destinationViolation(node, file) {
       : null
   }
   return isAllowedUrlUse(node) ? null : 'uses url beyond fetch(url) and url.searchParams.set'
+}
+
+/** Why a node lets the request destination come from anywhere but `storeUrl`, or null. */
+function destinationViolation(node, file, seen) {
+  if (ts.isCallExpression(node) && isFetchCall(node)) return fetchCallViolation(node, file, seen)
+  if (ts.isNewExpression(node) && unwrap(node.expression).getText() === 'URL') {
+    const only = node.arguments?.length === 1 ? unwrap(node.arguments[0]) : undefined
+    const plain = only !== undefined && ts.isIdentifier(only)
+    return isUrlDeclaration(node.parent) || plain
+      ? null
+      : 'builds a URL other than `${storeUrl}${path}`'
+  }
+  const named = ts.isIdentifier(node) && (node.text === 'url' || node.text === 'storeUrl')
+  return named ? bindingViolation(node) : null
+}
+
+/** Whether a non-call `x.fetch` is one of the three reads an options validator makes. */
+function isOptionRead(node) {
+  const parent = node.parent
+  if (!ts.isPropertyAccessExpression(node)) return false
+  if (ts.isTypeOfExpression(parent)) return true
+  if (ts.isPropertyAssignment(parent) && parent.initializer === node) return true
+  return (
+    ts.isBinaryExpression(parent) &&
+    [ts.SyntaxKind.ExclamationEqualsEqualsToken, ts.SyntaxKind.EqualsEqualsEqualsToken].includes(
+      parent.operatorToken.kind
+    ) &&
+    ts.isIdentifier(unwrap(parent.right === node ? parent.left : parent.right)) &&
+    unwrap(parent.right === node ? parent.left : parent.right).text === 'undefined'
+  )
 }
 
 /** Whether a node is the left side of an assignment operator. */
@@ -383,6 +458,7 @@ function getCallViolation(node) {
 /** Collects every violation in one source file. */
 function check(source, file) {
   const found = []
+  const seen = { count: 0 }
   const add = (node, reason) => {
     const { line } = source.getLineAndCharacterOfPosition(node.getStart())
     found.push(`${file}:${line + 1}: ${reason}`)
@@ -461,7 +537,7 @@ function check(source, file) {
       methodViolation(node),
       ambientViolation(node),
       pathViolation(node),
-      destinationViolation(node, file),
+      destinationViolation(node, file, seen),
       ts.isCallExpression(node) ? getCallViolation(node) : null
     ]) {
       if (reason !== null) add(node, reason)
@@ -490,8 +566,7 @@ function check(source, file) {
         ))
           break
       }
-      const optionRead = file.endsWith(OPTIONS_FILE) && own !== node
-      if (!calleeOfJudged && !optionRead)
+      if (!calleeOfJudged && !isOptionRead(own))
         add(node, 'references fetch other than by calling it with a literal GET')
     }
     ts.forEachChild(node, visit)

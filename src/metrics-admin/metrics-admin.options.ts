@@ -110,22 +110,22 @@ function storeUrlOption(value: unknown): string | undefined {
       `must be a string, received ${describeValue(value)}`
     )
   }
-  let url: URL
+  let parsed: URL
   try {
-    url = new URL(value)
+    parsed = new URL(value)
   } catch {
     throw new MetricsAdminConfigError('storeUrl', 'must be an absolute URL')
   }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new MetricsAdminConfigError('storeUrl', 'must use http or https')
   }
-  if (url.username !== '' || url.password !== '') {
+  if (parsed.username !== '' || parsed.password !== '') {
     throw new MetricsAdminConfigError('storeUrl', 'must not carry credentials: use authorization')
   }
-  if (url.search !== '' || url.hash !== '' || value.includes('?') || value.includes('#')) {
+  if (parsed.search !== '' || parsed.hash !== '' || value.includes('?') || value.includes('#')) {
     throw new MetricsAdminConfigError('storeUrl', 'must not carry a query or a fragment')
   }
-  return url.href.replace(/\/+$/, '')
+  return parsed.href.replace(/\/+$/, '')
 }
 
 /** The fixed selector: label names that are valid and values that are bounded strings. */
