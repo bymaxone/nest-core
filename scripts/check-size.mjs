@@ -409,7 +409,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // `./metrics-admin`, 6450 B (measured 6446 B), recalibrated from 6250. The code it carries beyond the first measurement:
 // the refusal of a step longer than the window, the rate window capped at `maxWindowMs`, the remainder folded by metric
 // type, a control-character scan, the drop of non-finite samples, a legend that reads own labels only and three bounds in
-// the config report. Code only: a docblock in this subpath is one line, since the unminified bundle ships it.
+// the config report. Code only: the unminified bundle ships its docblocks, so each one counts against this budget.
 const BUDGETS = [
   { name: '. (root)', path: 'dist/index.mjs', brotli: 29.8 * 1024 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
