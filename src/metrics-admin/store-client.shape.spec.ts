@@ -133,11 +133,10 @@ describe('StoreClient: what a refused request leaves on cause', () => {
     })
   })
 
-  it('reads a response without a body as text that is not JSON', async () => {
+  it('refuses a response without a body, and says so on cause', async () => {
     const { client } = clientOf(() => new Response(null))
     await expect(causeOf(client.queryRange('a', 0, 1000, 1))).resolves.toMatchObject({
-      name: 'SyntaxError',
-      message: 'the store request failed'
+      message: 'response without a body'
     })
   })
 

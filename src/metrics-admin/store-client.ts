@@ -22,7 +22,7 @@ interface Envelope {
 /** Read a response body up to `max` bytes, cancelling the stream past it. */
 async function readCapped(response: Response, max: number): Promise<string> {
   const reader = response.body?.getReader()
-  if (reader === undefined) return ''
+  if (reader === undefined) throw new StoreFault('response without a body')
   const chunks: Uint8Array[] = []
   let total = 0
   for (;;) {

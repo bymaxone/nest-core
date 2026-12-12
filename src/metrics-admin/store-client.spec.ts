@@ -152,7 +152,7 @@ describe('StoreClient', () => {
     await expect(c.queryRange('a', 0, 1000, 1)).resolves.toEqual([])
   })
 
-  it('treats a response without a body as unparseable', async () => {
+  it('treats a response without a body as unavailable', async () => {
     const { client: c } = client(() => new Response(null, { status: 200 }))
     await expect(c.queryRange('a', 0, 1000, 1)).rejects.toEqual(unavailable)
   })
