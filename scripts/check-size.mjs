@@ -406,10 +406,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // value, the store client with its streamed byte cap, the catalogue and the series service. About 5640 B of it is code and
 // about 610 B the docblocks the unminified bundle ships. No module of the root bundle entered it beyond the shared option
 // helpers and the error type. Root unchanged.
-// `./metrics-admin`, 6450 B (measured 6446 B), recalibrated from 6250. The code it carries beyond the first measurement:
-// the refusal of a step longer than the window, the rate window capped at `maxWindowMs`, the remainder folded by metric
-// type, a control-character scan, the drop of non-finite samples, a legend that reads own labels only and three bounds in
-// the config report. Code only: the unminified bundle ships its docblocks, so each one counts against this budget.
+// `./metrics-admin`, 6450 B (measured 6445 B): the budget leaves 5 B of headroom. The bundle is not
+// minified, so every docblock it carries counts against the budget; keep new prose in a types-only file.
 const BUDGETS = [
   { name: '. (root)', path: 'dist/index.mjs', brotli: 29.8 * 1024 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
