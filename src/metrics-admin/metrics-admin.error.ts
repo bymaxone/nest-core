@@ -71,7 +71,7 @@ interface ForeignFailure {
 }
 
 /** An error class name, and a system or library error code: the shapes worth keeping. */
-const ERROR_NAME = /^(?:[A-Z][A-Za-z]{0,40})?Error$/
+const ERROR_NAME = /^[A-Z][A-Za-z]{0,40}Error$/
 const ERROR_CODE = /^[A-Z][A-Z0-9_]{1,63}$/
 
 /** A field when it has the given shape, so that a header or a URL written into it is dropped. */
