@@ -171,6 +171,7 @@ describe('querySeries: bounds and validation before any request', () => {
   it.each([
     ['inherit their member', Object.create({ queue: 'q' })],
     ['are a Map', new Map([['queue', 'q']])],
+    ['are a Set', new Set(['queue'])],
     ['have a getter', Object.defineProperty({}, 'queue', { enumerable: true, get: () => 'q' })],
     ['have a member that is not enumerable', Object.defineProperty({}, 'queue', { value: 'q' })],
     ['have a symbol key', { [Symbol('queue')]: 'q' }],
@@ -181,6 +182,28 @@ describe('querySeries: bounds and validation before any request', () => {
       service.querySeries(base({ filters: filters as Record<string, string> }))
     ).rejects.toMatchObject({ code: 'core.invalid_query', parameter: 'filters' })
     expect(seen).toHaveLength(0)
+  })
+
+  it('applies the filters a class instance holds as its own fields', async () => {
+    class QueueFilters {
+      queue = 'q'
+    }
+    const { service, seen } = seriesService({}, ok)
+    await service.querySeries(base({ filters: { ...new QueueFilters() } }))
+    await service.querySeries(
+      base({ filters: new QueueFilters() as unknown as Record<string, string> })
+    )
+    expect(queryOf(seen)).toBe('sum (rate(app_jobs_total{queue="q"}[60s]))')
+    expect(seen).toHaveLength(2)
+  })
+
+  it('refuses filters whose class prototype carries an enumerable member', async () => {
+    class QueueFilters {}
+    Object.assign(QueueFilters.prototype, { queue: 'q' })
+    await refused(
+      { filters: new QueueFilters() as unknown as Record<string, string> },
+      'core.invalid_query'
+    )
   })
 
   it('reads filters with a null prototype', async () => {

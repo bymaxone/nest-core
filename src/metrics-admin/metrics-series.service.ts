@@ -13,7 +13,7 @@ import {
   StoreFault,
   storeUnavailable
 } from './metrics-admin.error'
-import { isWholeRecord, WHOLE_RECORD_RULE } from './metrics-admin.options'
+import { FILTER_RECORD_RULE, isFilterRecord } from './metrics-admin.options'
 import type { ResolvedMetricsAdminOptions } from './metrics-admin.options'
 import { BYMAX_METRICS_ADMIN_OPTIONS } from './metrics-admin.tokens'
 import { MetricsCatalogueService } from './metrics-catalogue.service'
@@ -208,7 +208,7 @@ export class MetricsSeriesService {
   ): (readonly [string, string])[] {
     const fixed = this.options.selector
     const asked: unknown = filters ?? {}
-    if (!isWholeRecord(asked)) throw invalidQuery('filters', WHOLE_RECORD_RULE)
+    if (!isFilterRecord(asked)) throw invalidQuery('filters', FILTER_RECORD_RULE)
     const given = Object.entries(asked as Record<string, string>).map(([name, value]) => {
       this.catalogueLabel(metric, 'filters', name)
       if (fixed.some(([fixedName]) => fixedName === name))

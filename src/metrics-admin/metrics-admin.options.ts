@@ -19,22 +19,42 @@ export const MAX_TOP_N_CEILING = 50
 /** A label name as Prometheus accepts it, and not one of its reserved `__` names. */
 const LABEL_NAME = /^[a-zA-Z_][a-zA-Z0-9_]*$/
 
-/** What a record read by its keys must be, for a refusal. */
+/** What a `selector` must be, for a refusal. */
 export const WHOLE_RECORD_RULE =
   'must be a plain object whose every member is an own enumerable value'
 
+/** What a query's `filters` must be, for a refusal. */
+export const FILTER_RECORD_RULE = 'must be an object whose every member is an own enumerable value'
+
+/** Whether every own key of `value` is a string naming an enumerable data property. */
+function hasDeclaredMembers(value: object): boolean {
+  return Reflect.ownKeys(value).every((key) => {
+    const member = Object.getOwnPropertyDescriptor(value, key)
+    return typeof key === 'string' && member?.enumerable === true && 'value' in member
+  })
+}
+
 /**
- * Whether `Object.entries` reads every member of `value`. An inherited member, a getter, a hidden or
- * a symbol key is read as absent, and an absent label equality widens a query.
+ * Whether `value` is a plain object of declared values only. `Object.entries` reads an inherited,
+ * hidden or symbol member as absent, and an absent label equality widens a query; a getter is code
+ * rather than a declared value.
  */
 export function isWholeRecord(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null) return false
   const prototype: unknown = Object.getPrototypeOf(value)
   if (prototype !== Object.prototype && prototype !== null) return false
-  return Reflect.ownKeys(value).every((key) => {
-    const member = Object.getOwnPropertyDescriptor(value, key)
-    return typeof key === 'string' && member?.enumerable === true && 'value' in member
-  })
+  return hasDeclaredMembers(value)
+}
+
+/**
+ * Whether `value` holds its filters as declared values of its own, whatever its class: a request
+ * pipeline hands over class instances. A `Map` or a `Set` keeps its entries outside its properties.
+ */
+export function isFilterRecord(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) return false
+  if (value instanceof Map || value instanceof Set) return false
+  for (const name in value) if (!Object.hasOwn(value, name)) return false
+  return hasDeclaredMembers(value)
 }
 
 /** Whether `value` holds a control character no PromQL escape covers (tab, line feed and carriage return have one). */
