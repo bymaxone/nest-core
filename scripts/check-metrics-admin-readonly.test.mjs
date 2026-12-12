@@ -31,7 +31,7 @@ function run(files) {
 }
 
 /** A client body that contains `snippet`. */
-const body = (snippet, name = 'client.ts') => ({
+const body = (snippet, name = 'store-client.ts') => ({
   [name]: `export async function read(o: any) {\n  ${snippet}\n}\n`
 })
 
@@ -45,7 +45,6 @@ describe('metrics-admin read-only gate: what passes', () => {
   for (const [label, snippet] of [
     ['a direct call', "await fetch('x', { method: 'GET' })"],
     ['a member call', "await o.fetch('x', { method: 'GET', headers: {} })"],
-    ['a quoted key', "await o.fetch('x', { 'method': 'GET' })"],
     ['a ?? chooser', "await (o.fetch ?? globalThis.fetch)('x', { method: 'GET', signal: o.s })"],
     ['a typed callee', "await (o.fetch as typeof fetch)('x', { method: 'GET' })"]
   ]) {
@@ -56,12 +55,30 @@ describe('metrics-admin read-only gate: what passes', () => {
     })
   }
 
-  // Scenario: reading the option in the options file and naming fetch in a type.
-  // Rule: both pass; neither is a call that could send anything.
-  it('passes an option read in the options file and a typeof fetch', () => {
+  // Scenario: the three reads of the fetch option that the options file makes on `raw`.
+  // Rule: they pass; none of them calls or hands on the function.
+  it('passes the three reads of the fetch option in the options file', () => {
     const result = run({
-      'metrics-admin.options.ts': 'export const f = (raw: { fetch?: typeof fetch }) => raw.fetch\n'
+      'metrics-admin.options.ts': [
+        'export function f(raw: { fetch?: unknown }) {',
+        "  if (raw.fetch !== undefined && typeof raw.fetch !== 'function') throw new Error('x')",
+        '  if (raw.fetch === undefined) return {}',
+        '  return { fetch: raw.fetch }',
+        '}',
+        ''
+      ].join('\n')
     })
+    assert.equal(result.status, 0, result.output)
+  })
+
+  // Scenario: every key the client passes, in the order it passes them.
+  // Rule: the whole listed set passes.
+  it('passes an init with every listed key', () => {
+    const result = run(
+      body(
+        "await fetch('x', { method: 'GET', redirect: 'error', headers: { ...o.h }, signal: o.s })"
+      )
+    )
     assert.equal(result.status, 0, result.output)
   })
 
@@ -102,9 +119,9 @@ describe('metrics-admin read-only gate: what fails', () => {
     [
       'a spread init',
       "await fetch('x', { ...o.init, method: 'GET' })",
-      /spreads into the fetch init/
+      /not a listed identifier key/
     ],
-    ['a body', "await fetch('x', { method: 'GET', body: 'a' })", /sends a body/],
+    ['a body', "await fetch('x', { method: 'GET', body: 'a' })", /not a listed identifier key/],
     ['no method', "await fetch('x', { headers: {} })", /without the literal method/],
     [
       'a member call without GET',
@@ -144,6 +161,75 @@ describe('metrics-admin read-only gate: what fails', () => {
     it(`fails ${label}`, () => {
       const result = run(body(snippet))
       assert.notEqual(result.status, 0, result.output)
+    })
+  }
+
+  // Scenario: an init that is a literal GET to the eye and something else at run time.
+  // Rule: any key that is not a listed identifier, and any repeated key, fails.
+  for (const [label, init] of [
+    ['a computed key', "const k = 'method'\n  await fetch('x', { method: 'GET', [k]: 'POST' })"],
+    ['a computed string key', "await fetch('x', { method: 'GET', ['method']: 'POST' })"],
+    ['a quoted method key', "await fetch('x', { method: 'GET', 'method': 'POST' })"],
+    ['a computed body key', "await fetch('x', { method: 'GET', ['bo' + 'dy']: 'z' })"],
+    ['a repeated method key', "await fetch('x', { method: 'GET', method: 'GET' })"],
+    ['a shorthand key', "const signal = o.s\n  await fetch('x', { method: 'GET', signal })"],
+    ['a quoted listed key', "await fetch('x', { method: 'GET', 'signal': o.s })"],
+    ['a third argument', "await fetch('x', { method: 'GET' }, o.extra)"]
+  ]) {
+    it(`fails ${label}`, () => {
+      const result = run(body(init))
+      assert.notEqual(result.status, 0, result.output)
+      assert.match(result.output, /not a listed identifier key|init the gate cannot read/)
+    })
+  }
+
+  // Scenario: the request call outside the one file that may hold it.
+  // Rule: fails in any other file, and in a store-client.ts that is not at the root.
+  for (const [label, name] of [
+    ['another file', 'client.ts'],
+    ['a nested store-client.ts', 'deep/store-client.ts'],
+    ['the options file', 'metrics-admin.options.ts']
+  ]) {
+    it(`fails a literal GET call in ${label}`, () => {
+      const result = run(body("await fetch('x', { method: 'GET' })", name))
+      assert.notEqual(result.status, 0, result.output)
+      assert.match(result.output, /calls fetch outside store-client\.ts/)
+    })
+  }
+
+  // Scenario: a reference to fetch in the options file that is not one of the three reads.
+  // Rule: fails; so does a read of the same shape on any other name or in any other file.
+  for (const [label, snippet, name] of [
+    [
+      'a .call on globalThis',
+      "return globalThis.fetch.call(globalThis, 'x', { 'method': 'POST' })"
+    ],
+    ['a .call on raw', "return raw.fetch.call(raw, 'x')"],
+    ['an alias of raw.fetch', 'const f = raw.fetch\n  return f'],
+    ['a returned raw.fetch', 'return raw.fetch'],
+    ['a key that is not fetch', 'return { alias: raw.fetch }'],
+    ['a computed key', 'return { [raw.fetch]: 1 }'],
+    ['a comparison with something else', 'return raw.fetch === other'],
+    ['an argument to a call', 'return register(raw.fetch)'],
+    ['a bare fetch', 'return fetch'],
+    ['a global handed to a call', 'return register(globalThis.fetch)'],
+    ['a read on another name', 'return typeof other.fetch'],
+    ['a parenthesised read', "return typeof (raw.fetch) === 'function'"],
+    ['a quoted read of raw', "return raw['fetch']"],
+    ['a typeof in another file', 'return typeof raw.fetch', 'client.ts'],
+    [
+      'a typeof in a nested options file',
+      'return typeof raw.fetch',
+      'deep/metrics-admin.options.ts'
+    ]
+  ]) {
+    it(`fails ${label}`, () => {
+      const result = run({
+        [name ?? 'metrics-admin.options.ts']:
+          `export function f(raw: any, other: any) {\n  ${snippet}\n}\n`
+      })
+      assert.notEqual(result.status, 0, result.output)
+      assert.match(result.output, /references fetch other than|calls fetch/)
     })
   }
 
