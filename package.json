@@ -38,6 +38,10 @@
       "types": "./dist/metrics/index.d.ts",
       "default": "./dist/metrics/index.mjs"
     },
+    "./metrics-admin": {
+      "types": "./dist/metrics-admin/index.d.ts",
+      "default": "./dist/metrics-admin/index.mjs"
+    },
     "./http": {
       "types": "./dist/http/index.d.ts",
       "default": "./dist/http/index.mjs"
@@ -57,6 +61,7 @@
     "check:file-length": "node scripts/check-file-length.mjs",
     "check:function-length": "node scripts/check-function-length.mjs",
     "check:spec-headers": "node scripts/check-spec-headers.mjs",
+    "check:metrics-admin-readonly": "node scripts/check-metrics-admin-readonly.mjs",
     "check:exports": "attw --pack . --profile esm-only",
     "check:mutants": "node scripts/check-mutation-directives.mjs",
     "check:published": "node scripts/check-published-surface.mjs",
@@ -65,13 +70,13 @@
     "clean": "node -e \"const fs=require('node:fs');for(const d of ['dist','coverage'])fs.rmSync(d,{recursive:true,force:true})\"",
     "dogfood": "node scripts/dogfood-smoke-test.mjs",
     "format:check": "prettier --check .",
-    "lint": "eslint src scripts test && node --test scripts/check-ci-gate.test.mjs scripts/check-mutation-directives.test.mjs scripts/check-esm-flag.test.mjs scripts/check-trufflehog-version.test.mjs scripts/check-dist-fresh.test.mjs scripts/mutate-const-tables.test.mjs && node --test scripts/git-env-isolation.test.mjs",
+    "lint": "eslint src scripts test && node --test scripts/check-ci-gate.test.mjs scripts/check-mutation-directives.test.mjs scripts/check-esm-flag.test.mjs scripts/check-trufflehog-version.test.mjs scripts/check-dist-fresh.test.mjs scripts/mutate-const-tables.test.mjs scripts/check-metrics-admin-readonly.test.mjs && node --test scripts/git-env-isolation.test.mjs",
     "lint:fix": "eslint src scripts test --fix",
     "mutation": "stryker run",
     "mutation:full": "node -e \"require('node:fs').rmSync('reports/stryker-incremental.json',{force:true,recursive:true})\" && stryker run",
     "mutation:dry-run": "stryker run --dryRunOnly",
     "prepare": "husky",
-    "prepublishOnly": "pnpm clean && pnpm typecheck && pnpm lint && pnpm check:mutants && pnpm test:cov:all && pnpm build && pnpm size && pnpm check:published",
+    "prepublishOnly": "pnpm clean && pnpm typecheck && pnpm lint && pnpm check:mutants && pnpm check:metrics-admin-readonly && pnpm test:cov:all && pnpm build && pnpm size && pnpm check:published",
     "release": "npm publish --provenance --access public",
     "size": "node scripts/check-dist-fresh.mjs --also tsup.config.ts --also package.json --also tsconfig.json --also tsconfig.build.json && node scripts/check-size.mjs",
     "test": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js",

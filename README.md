@@ -123,15 +123,16 @@ leave off never loads its peer, which the release gate asserts against the packe
 
 ## 📦 Subpath Exports
 
-| Subpath         | Contents                                                                                                                                                                                                                                                                      |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.`             | `BymaxCoreModule`, the error envelope and its code catalog, the request-timing middleware, the DI tokens, and every option type                                                                                                                                               |
-| `./pagination`  | `normalizePageQuery`, `buildPageResult`, `normalizeCursorQuery`, `buildCursorResult`, `encodeCursor`, `decodeCursor` and their types — pure functions, no NestJS provider involved                                                                                            |
-| `./health`      | `IHealthIndicator`, `HealthResponse`, the indicator contracts and the `@BymaxHealthIndicator()` marker, so a package that only implements an indicator does not import the module                                                                                             |
-| `./metrics`     | `IMetricsContributor` and the `@BymaxMetricsContributor()` marker, so a package that only publishes metrics imports neither the module nor its DI tokens. The one subpath whose types name `@prometheus-io/client`, which anyone implementing the contract already depends on |
-| `./http`        | `applyHttpFloors`, the one bootstrap call for the HTTP-level floors: security headers, compressed request bodies refused, and the header and request timeouts — separate so an application that never calls it never loads `helmet`                                           |
-| `./idempotency` | `@Idempotent()`, the interceptor, the `IIdempotencyStore` port, `InMemoryIdempotencyStore` and the `BYMAX_IDEMPOTENCY_*` codes                                                                                                                                                |
-| `./openapi`     | `applyBymaxOpenApi`, the one bootstrap call that builds and mounts the OpenAPI document — separate so an application that never documents its API never loads the code that does                                                                                              |
+| Subpath           | Contents                                                                                                                                                                                                                                                                                                                            |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.`               | `BymaxCoreModule`, the error envelope and its code catalog, the request-timing middleware, the DI tokens, and every option type                                                                                                                                                                                                     |
+| `./pagination`    | `normalizePageQuery`, `buildPageResult`, `normalizeCursorQuery`, `buildCursorResult`, `encodeCursor`, `decodeCursor` and their types — pure functions, no NestJS provider involved                                                                                                                                                  |
+| `./health`        | `IHealthIndicator`, `HealthResponse`, the indicator contracts and the `@BymaxHealthIndicator()` marker, so a package that only implements an indicator does not import the module                                                                                                                                                   |
+| `./metrics`       | `IMetricsContributor` and the `@BymaxMetricsContributor()` marker, so a package that only publishes metrics imports neither the module nor its DI tokens. The one subpath whose types name `@prometheus-io/client`, which anyone implementing the contract already depends on                                                       |
+| `./http`          | `applyHttpFloors`, the one bootstrap call for the HTTP-level floors: security headers, compressed request bodies refused, and the header and request timeouts — separate so an application that never calls it never loads `helmet`                                                                                                 |
+| `./idempotency`   | `@Idempotent()`, the interceptor, the `IIdempotencyStore` port, `InMemoryIdempotencyStore` and the `BYMAX_IDEMPOTENCY_*` codes                                                                                                                                                                                                      |
+| `./openapi`       | `applyBymaxOpenApi`, the one bootstrap call that builds and mounts the OpenAPI document — separate so an application that never documents its API never loads the code that does                                                                                                                                                    |
+| `./metrics-admin` | `MetricsAdminModule`, `MetricsCatalogueService` and `MetricsSeriesService`: a read-only metric catalogue and bounded series queries over a Prometheus-compatible store. Services only: no controller, no guard, no authentication — separate so an application that never reads its own metrics back never loads the code that does |
 
 Each subpath ships as an ES module with its own `.d.ts`. `import` loads it, and so does
 `require()` on the Node versions the package supports.
@@ -1749,6 +1750,111 @@ as a request-id header, carry the new request's id.
 | `BYMAX_IDEMPOTENCY_KEY_REUSED`        | 422    | The key belongs to a different request.                       |
 | `BYMAX_IDEMPOTENCY_STORE_UNAVAILABLE` | 503    | The store, or the scope function, failed.                     |
 
+## 📊 Metrics Administration
+
+`MetricsAdminModule` (from `@bymax-one/nest-core/metrics-admin`) gives your own admin routes two services over a
+Prometheus-compatible store: `MetricsCatalogueService` lists what this process publishes, and
+`MetricsSeriesService` reads a bounded time series back. There is no controller and no guard here: you mount the
+routes, and you decide who may call them. Everything is read-only, and a gate in this repository fails the build
+if the subpath calls `fetch` with anything but a literal `GET`.
+
+```ts
+import { Controller, Get, Inject, Module, Query } from '@nestjs/common'
+import {
+  MetricsAdminModule,
+  MetricsCatalogueService,
+  MetricsSeriesService,
+  type CatalogueMetric,
+  type SeriesResult
+} from '@bymax-one/nest-core/metrics-admin'
+
+@Controller('admin/metrics')
+export class AdminMetricsController {
+  constructor(
+    @Inject(MetricsCatalogueService) private readonly catalogue: MetricsCatalogueService,
+    @Inject(MetricsSeriesService) private readonly series: MetricsSeriesService
+  ) {}
+
+  @Get()
+  list(): readonly CatalogueMetric[] {
+    return this.catalogue.listMetrics()
+  }
+
+  @Get('series')
+  read(@Query('metric') metric: string): Promise<SeriesResult> {
+    const to = Date.now()
+    return this.series.querySeries({ metric, from: to - 3_600_000, to, stepSeconds: 60 })
+  }
+}
+
+@Module({
+  imports: [
+    MetricsAdminModule.forRoot({ storeUrl: 'http://prometheus:9090', scrapeIntervalSeconds: 15 })
+  ],
+  controllers: [AdminMetricsController]
+})
+export class AdminMetricsModule {}
+```
+
+`forRootAsync({ imports, inject, useFactory, isGlobal })` takes the same options from a factory. Both register the
+options under `BYMAX_METRICS_ADMIN_OPTIONS`. The module is not global unless `isGlobal` is `true`, since an
+administration surface is wired where it is used. The catalogue reads the registry that the `metrics` option of the
+core module owns, so enable that one too.
+
+**What the services do**
+
+- `listMetrics()` returns each metric's `name`, `type`, `help`, `labels` and `unit`. A histogram never advertises
+  `le`, and a summary never advertises `quantile`. The unit comes from the name suffix (`seconds`, `bytes`, `ratio`,
+  `info` or `count`); a metric whose name states none is listed as `count`, so one you register yourself should
+  end in a suffix it recognises. `find(name)` returns one entry.
+- `querySeries(query)` builds the query itself. No PromQL crosses the boundary, and every value (metric, label name,
+  filter value, quantile) is validated and escaped. A counter is served as a rate (`per_second`, or `cores` for a
+  `*_seconds_total`), a gauge is combined with `aggregation` (`sum`, `avg` or `max`), a histogram or a summary is read
+  at one of `QUANTILES`. `groupBy` names the catalogue labels to break a series down by and `filters` the label
+  equalities to keep; a name outside the catalogue is refused. Series past `topN` fold into one remainder series
+  (its entry has `isRemainder` set), and `isComplete` is `false` when any did.
+  A window with no samples gives an empty series, not an error.
+- `describeConfig()` returns `isStoreConfigured`, `isStoreReachable`, `maxPoints`, `maxWindowMs`, `retentionHours`,
+  `timeoutMs`, `maxResponseBytes`, `maxTopN` and `nodeVersion`: bounds and reachability, never the URL or the header.
+
+**Options**
+
+| Option                  | Default   | Meaning                                                                                                                                                                    |
+| ----------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `storeUrl`              | none      | Absolute `http(s)` base URL, no credentials, query or fragment. Unset: reads refuse with `core.not_configured`. A malformed one fails boot with `MetricsAdminConfigError`. |
+| `authorization`         | none      | The `Authorization` header sent to the store. Never logged, returned or placed in an error.                                                                                |
+| `selector`              | none      | Label equalities added to every query, for a store shared with other services. A caller cannot override it.                                                                |
+| `scrapeIntervalSeconds` | `15`      | The store's scrape interval. The rate window is at least four scrapes, so a rate is never taken over one sample.                                                           |
+| `retentionHours`        | `360`     | How long the store keeps samples; reported by `describeConfig`.                                                                                                            |
+| `maxWindowMs`           | 24 hours  | The widest `to - from` a read accepts.                                                                                                                                     |
+| `maxPoints`             | `1500`    | The most points a series may hold; `(to - from) / step` is checked before any request.                                                                                     |
+| `timeoutMs`             | `10000`   | The request deadline.                                                                                                                                                      |
+| `maxResponseBytes`      | 4 MiB     | The most response bytes read, counted as they stream.                                                                                                                      |
+| `topN`, `maxTopN`       | `8`, `20` | Series kept when a caller names none, and the most a caller may ask for.                                                                                                   |
+| `fetch`                 | global    | A `fetch` to use instead of the global one.                                                                                                                                |
+| `isGlobal`              | `false`   | Register the module globally.                                                                                                                                              |
+
+**Security model.** `metrics.authToken` protects the scrape endpoint of the core module and has nothing to do with
+these services: it is no protection for the routes you mount over them. A step longer than the window is refused, and
+the rate window never exceeds `maxWindowMs`. Without a `selector`, a Prometheus shared with other services mixes every
+service that publishes the same metric names into one result; set `selector` to pin your own.
+
+**Errors.** Every failure is a `MetricsAdminError` (an `HttpException`) whose body is `{ code, message }`, with the
+original error on `cause`. A message holds no URL, header or response body.
+
+| Code                     | Status | When                                                                                                                                |
+| ------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `core.store_unavailable` | 503    | The store is unreachable, timed out, answered a failure status (a `400` or `422` included) or sent an unreadable or oversized body. |
+| `core.invalid_query`     | 400    | A parameter failed this library's own validation, before any request.                                                               |
+| `core.limit_exceeded`    | 400    | A request went past `maxWindowMs`, `maxPoints` or `maxTopN`, before any request.                                                    |
+| `core.not_configured`    | 503    | No `storeUrl`, or no metrics registry bound.                                                                                        |
+
+These are exported as the constants CORE_STORE_UNAVAILABLE, CORE_INVALID_QUERY, CORE_LIMIT_EXCEEDED and
+CORE_NOT_CONFIGURED; `MetricsAdminErrorCode` is their union.
+
+**Limits.** The unit is read from the metric name, so a metric whose name carries no recognised suffix is listed
+as `count`. Redirects are refused, and only `GET` is ever sent.
+
 ## 🏗️ Architecture
 
 ```
@@ -2034,6 +2140,21 @@ in the sections above.
 | `BYMAX_OPENAPI_CONTRACT_VERSION`                                                       | constant            | The version of the fragment contract, currently `1`; a fragment declares it as `contractVersion`. |
 | `IOpenApiContributor`, `OpenApiFragment`, `OpenApiFragmentObject`, `OpenApiHandlerKey` | types               | The contributor contract and the shape of what it returns.                                        |
 
+### `./metrics-admin`
+
+| Export                                                                               | Kind                   | Description                                                                           |
+| ------------------------------------------------------------------------------------ | ---------------------- | ------------------------------------------------------------------------------------- |
+| `MetricsAdminModule`                                                                 | class                  | `forRoot` and `forRootAsync`; not global unless `isGlobal` is set.                    |
+| `MetricsAdminModuleAsyncOptions`                                                     | type                   | The `imports`, `inject`, `useFactory` and `isGlobal` of `forRootAsync`.               |
+| `MetricsAdminOptions`                                                                | type                   | The options table above.                                                              |
+| `BYMAX_METRICS_ADMIN_OPTIONS`                                                        | token                  | Where the validated options are registered.                                           |
+| `MetricsCatalogueService`, `CatalogueMetric`, `CatalogueMetricType`, `MetricUnit`    | class, types           | The catalogue and what it lists.                                                      |
+| `MetricsSeriesService`, `SeriesQuery`, `GaugeAggregation`, `QUANTILES`               | class, types, constant | The bounded series read and its query.                                                |
+| `SeriesResult`, `SeriesEntry`, `SeriesPoint`                                         | types                  | What a read returns.                                                                  |
+| `MetricsAdminConfigReport`                                                           | type                   | What `describeConfig` returns.                                                        |
+| `MetricsAdminError`, `MetricsAdminConfigError`, `MetricsAdminErrorCode`              | classes, type          | The `HttpException` every read failure is, and the error a bad option throws at boot. |
+| CORE_STORE_UNAVAILABLE, CORE_INVALID_QUERY, CORE_LIMIT_EXCEEDED, CORE_NOT_CONFIGURED | constants              | The dotted error codes.                                                               |
+
 ## 🚫 What This Library Does NOT Do
 
 - **It mints no request id.** `correlationId` is whatever the `BYMAX_CORRELATION_PROVIDER` you
@@ -2042,8 +2163,9 @@ in the sections above.
   span your instrumentation already opened.
 - **It validates no request body.** There is no validation pipe here; `bodyDepth` only bounds
   nesting, ahead of yours.
-- **It authenticates and authorizes nothing.** The one credential it knows is the optional
-  `metrics.authToken`; guards, sessions and roles are yours.
+- **It authenticates and authorizes nothing.** The credentials it knows are the optional
+  `metrics.authToken`, which guards the scrape route only, and the `authorization` header it sends to the
+  metrics store; guards, sessions and roles are yours.
 - **It keeps no request data.** Timing samples go to the sink you register.
 - **It does not cover GraphQL or RPC execution contexts.** The error envelope and request timing
   pass those through untouched, and `@HandlerSignal()` is `undefined` there.
@@ -2051,6 +2173,9 @@ in the sections above.
   of refusals raised before routing. Request timing and the envelope's path handling are
   asserted end to end on both Express and Fastify.
 - **It never serves the OpenAPI document in production,** whatever the configuration says.
+- **It mounts no metrics-administration route and authorizes no caller.** `./metrics-admin` is services only; the
+  routes, the guard and the audience are yours, and it only ever sends `GET` to the store: `pnpm check:metrics-admin-readonly` fails the build when a `fetch` call in the subpath is not a literal `GET`, as a guard against an accidental write rather than a security boundary. It accepts no query
+  language: no PromQL, LogQL or TraceQL text crosses its boundary.
 
 ## 🤝 Contributing
 

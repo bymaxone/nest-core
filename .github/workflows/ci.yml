@@ -105,6 +105,8 @@ jobs:
           else
             pnpm check:spec-headers
           fi
+      - name: Metrics administration stays read-only
+        run: pnpm check:metrics-admin-readonly
       - name: Build all subpaths
         run: pnpm build
       - name: Verify build output integrity
