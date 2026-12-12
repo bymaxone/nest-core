@@ -183,14 +183,34 @@ describe('MetricsAdminModule registration', () => {
     )
   })
 
-  it('forRootAsync honours imports, inject and isGlobal', () => {
-    const dynamic = MetricsAdminModule.forRootAsync({
-      imports: [],
-      inject: ['X'],
-      useFactory: () => ({}),
-      isGlobal: true
+  it('forRootAsync hands a provider of an imported module to the options factory', async () => {
+    const STORE_URL = 'METRICS_ADMIN_TEST_STORE_URL'
+    @Module({
+      providers: [{ provide: STORE_URL, useValue: 'http://injected.test:9090' }],
+      exports: [STORE_URL]
     })
-    expect(dynamic.global).toBe(true)
+    class UrlModule {}
+    @Module({
+      imports: [
+        BymaxCoreModule.forRoot({ metrics: { enabled: true } }),
+        MetricsAdminModule.forRootAsync({
+          imports: [UrlModule],
+          inject: [STORE_URL],
+          useFactory: (storeUrl: string) => ({ storeUrl })
+        })
+      ]
+    })
+    class Host {}
+    const compiled = await Test.createTestingModule({ imports: [Host] }).compile()
+    const options = compiled.get<{ storeUrl: string }>(BYMAX_METRICS_ADMIN_OPTIONS, {
+      strict: false
+    })
+    expect(options.storeUrl).toBe('http://injected.test:9090')
+  })
+
+  it('forRootAsync is global only when isGlobal is set', () => {
+    const global = MetricsAdminModule.forRootAsync({ useFactory: () => ({}), isGlobal: true })
+    expect(global.global).toBe(true)
     expect(MetricsAdminModule.forRootAsync({ useFactory: () => ({}) }).global).toBe(false)
   })
 })
