@@ -146,14 +146,47 @@ function initViolation(call, file) {
   return null
 }
 
-/** The name of the top-level function declaration `node` sits directly in, or undefined. */
+/** The top-level function declaration `node` sits directly in, or undefined. */
 function enclosingFunction(node) {
   for (let up = node.parent; up !== undefined; up = up.parent) {
     if (ts.isFunctionLike(up)) {
-      return ts.isFunctionDeclaration(up) && ts.isSourceFile(up.parent) ? up.name?.text : undefined
+      return ts.isFunctionDeclaration(up) && ts.isSourceFile(up.parent) ? up : undefined
     }
   }
   return undefined
+}
+
+/** Whether a node declares the name `raw`, as a variable, a parameter or a binding element. */
+function declaresRaw(node) {
+  return (
+    (ts.isVariableDeclaration(node) || ts.isParameter(node) || ts.isBindingElement(node)) &&
+    ts.isIdentifier(node.name) &&
+    node.name.text === OPTIONS_NAME
+  )
+}
+
+/**
+ * Whether `raw` in `fn` is declared once, as `const raw = <the first parameter>` (a cast is looked
+ * through), so it can only be the options the caller handed in and never a shadowing value.
+ */
+function isRawTheGivenOptions(fn) {
+  const first = fn.parameters[0]
+  const declared = []
+  const collect = (node) => {
+    if (declaresRaw(node)) declared.push(node)
+    ts.forEachChild(node, collect)
+  }
+  collect(fn)
+  const [only] = declared
+  return (
+    declared.length === 1 &&
+    first !== undefined &&
+    ts.isIdentifier(first.name) &&
+    ts.isVariableDeclaration(only) &&
+    only.initializer !== undefined &&
+    ts.isIdentifier(unwrap(only.initializer)) &&
+    unwrap(only.initializer).text === first.name.text
+  )
 }
 
 /** Whether `object` is the literal in `return Object.freeze(<object>)`. */
@@ -172,7 +205,8 @@ function isFrozenReturn(object) {
 function isOptionRead(own, file) {
   if (file !== OPTIONS_FILE || !ts.isPropertyAccessExpression(own)) return false
   if (!ts.isIdentifier(own.expression) || own.expression.text !== OPTIONS_NAME) return false
-  if (enclosingFunction(own) !== OPTIONS_FUNCTION) return false
+  const fn = enclosingFunction(own)
+  if (fn?.name?.text !== OPTIONS_FUNCTION || !isRawTheGivenOptions(fn)) return false
   const parent = own.parent
   if (ts.isTypeOfExpression(parent)) return true
   if (ts.isPropertyAssignment(parent)) {

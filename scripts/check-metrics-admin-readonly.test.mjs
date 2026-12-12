@@ -60,7 +60,8 @@ describe('metrics-admin read-only gate: what passes', () => {
   it('passes the three reads of the fetch option in the options file', () => {
     const result = run({
       'metrics-admin.options.ts': [
-        'export function resolveMetricsAdminOptions(raw: { fetch?: unknown }) {',
+        'export function resolveMetricsAdminOptions(given: unknown) {',
+        '  const raw = given as { fetch?: unknown }',
         "  if (raw.fetch !== undefined && typeof raw.fetch !== 'function') throw new Error('x')",
         '  if (raw.fetch === undefined) return {}',
         '  return Object.freeze({ fetch: raw.fetch })',
@@ -318,7 +319,7 @@ describe('metrics-admin read-only gate: what fails', () => {
 
   // Scenario: a read of the fetch option that is shaped like an allowed one but sits elsewhere.
   // Rule: the three reads are allowed only in resolveMetricsAdminOptions, the frozen return.
-  const FN = 'export function resolveMetricsAdminOptions(raw: any) {'
+  const FN = 'export function resolveMetricsAdminOptions(given: any) {\n  const raw = given as any'
   for (const [label, text] of [
     [
       'in another function',
@@ -336,12 +337,52 @@ describe('metrics-admin read-only gate: what fails', () => {
     ['after void', `${FN}\n  return void raw.fetch\n}\n`],
     [
       'in a nested function of the same name',
-      'export function outer() {\n  function resolveMetricsAdminOptions(raw: any) {\n    return Object.freeze({ fetch: raw.fetch })\n  }\n  return resolveMetricsAdminOptions(globalThis)\n}\n'
+      'export function outer() {\n  function resolveMetricsAdminOptions(given: any) {\n    const raw = given as any\n    return Object.freeze({ fetch: raw.fetch })\n  }\n  return resolveMetricsAdminOptions(globalThis)\n}\n'
+    ],
+    [
+      'after a shadowing const',
+      'export function resolveMetricsAdminOptions(given: any) {\n  const raw: any = globalThis\n  return Object.freeze({ fetch: raw.fetch })\n}\n'
+    ],
+    [
+      'with raw as the second parameter',
+      'export function resolveMetricsAdminOptions(a: any, raw: any) {\n  return Object.freeze({ fetch: raw.fetch })\n}\n'
+    ],
+    [
+      'with raw destructured from the parameter',
+      'export function resolveMetricsAdminOptions({ raw }: any) {\n  return Object.freeze({ fetch: raw.fetch })\n}\n'
+    ],
+    [
+      'with raw declared twice',
+      'export function resolveMetricsAdminOptions(given: any) {\n  const raw = given as any\n  {\n    const raw: any = globalThis\n    return Object.freeze({ fetch: raw.fetch })\n  }\n}\n'
+    ],
+    [
+      'with raw also destructured',
+      'export function resolveMetricsAdminOptions(given: any) {\n  const raw = given as any\n  const { raw: other } = globalThis\n  const { raw } = globalThis\n  return Object.freeze({ fetch: raw.fetch })\n}\n'
+    ],
+    [
+      'with raw also a parameter',
+      'export function resolveMetricsAdminOptions(given: any, raw: any) {\n  const raw = given as any\n  return Object.freeze({ fetch: raw.fetch })\n}\n'
+    ],
+    [
+      'with no parameter',
+      'export function resolveMetricsAdminOptions() {\n  const raw = globalThis as any\n  return Object.freeze({ fetch: raw.fetch })\n}\n'
+    ],
+    [
+      'with raw as a defaulted parameter',
+      'export function resolveMetricsAdminOptions(given: any, raw = given) {\n  return Object.freeze({ fetch: raw.fetch })\n}\n'
+    ],
+    [
+      'with raw declared without a value',
+      'export function resolveMetricsAdminOptions(given: any) {\n  let raw: any\n  return Object.freeze({ fetch: raw.fetch })\n}\n'
+    ],
+    [
+      'with raw taken from the second parameter',
+      'export function resolveMetricsAdminOptions(a: any, given: any) {\n  const raw = given as any\n  return Object.freeze({ fetch: raw.fetch })\n}\n'
     ],
     ['compared with another identifier', `${FN}\n  return raw.fetch === other\n}\n`],
     [
       'in a function expression of the same name',
-      'export const f = function resolveMetricsAdminOptions(raw: any) {\n  return raw.fetch === undefined\n}\n'
+      'export const f = function resolveMetricsAdminOptions(given: any) {\n  const raw = given as any\n  return raw.fetch === undefined\n}\n'
     ],
     ['compared with null', `${FN}\n  return raw.fetch === null\n}\n`],
     ['as a string in a call', `${FN}\n  return pick('fetch')\n}\n`],
@@ -354,6 +395,7 @@ describe('metrics-admin read-only gate: what fails', () => {
     it(`fails a fetch option read ${label}`, () => {
       const result = run({ 'metrics-admin.options.ts': text })
       assert.notEqual(result.status, 0, result.output)
+      assert.match(result.output, /references fetch|spells fetch/)
     })
   }
   it('fails a string fetch in an array outside the options file', () => {
