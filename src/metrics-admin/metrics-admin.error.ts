@@ -60,6 +60,44 @@ export function limitExceeded(parameter: string, reason: string): MetricsAdminEr
   return new MetricsAdminError(CORE_LIMIT_EXCEEDED, 400, `${parameter} ${reason}`, parameter)
 }
 
+/** A failure this package raised itself: its message is library text, so it is kept on `cause`. */
+export class StoreFault extends Error {}
+
+/** The fields of a foreign failure worth keeping. */
+interface ForeignFailure {
+  readonly name: unknown
+  readonly code: unknown
+  readonly cause: { readonly code: unknown }
+}
+
+/** An error class name, and a system or library error code: the shapes worth keeping. */
+const ERROR_NAME = /^[A-Z][A-Za-z]{0,40}Error$/
+const ERROR_CODE = /^[A-Z][A-Z0-9_]{1,63}$/
+
+/** A field when it has the given shape, so that a header or a URL written into it is dropped. */
+function shaped(shape: RegExp, read: () => unknown): string | undefined {
+  try {
+    const value = read()
+    return typeof value === 'string' && shape.test(value) ? value : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * What `cause` may hold. A transport or parser error quotes its input, a header or a response body
+ * included, so only its name and code survive.
+ */
+function sanitised(failure: unknown): Error {
+  if (failure instanceof StoreFault) return failure
+  const foreign = failure as ForeignFailure
+  const cause = new Error('the store request failed')
+  cause.name = shaped(ERROR_NAME, () => foreign.name) ?? 'Error'
+  const code =
+    shaped(ERROR_CODE, () => foreign.code) ?? shaped(ERROR_CODE, () => foreign.cause.code)
+  return code === undefined ? cause : Object.assign(cause, { code })
+}
+
 /** A store that could not be read: `503`. */
 export function storeUnavailable(cause: unknown): MetricsAdminError {
   return new MetricsAdminError(
@@ -67,7 +105,7 @@ export function storeUnavailable(cause: unknown): MetricsAdminError {
     503,
     'the metrics store could not be read',
     undefined,
-    cause
+    sanitised(cause)
   )
 }
 

@@ -18,7 +18,7 @@ heading here.
   - No PromQL crosses the boundary. The library builds each query and validates and escapes every value, and a test injects `"`, `\`, `}`, `|`, a newline and a backtick into every parameter.
   - Every read is bounded before a request is made: `maxWindowMs`, `maxPoints`, `topN` against `maxTopN`; and while it runs: `timeoutMs` and `maxResponseBytes`, counted as the body streams. Redirects are refused and only `GET` is sent; `pnpm check:metrics-admin-readonly` fails the build otherwise.
   - Failures are `MetricsAdminError` with the dotted codes `core.store_unavailable` (503, which also covers a store `400` or `422`), `core.invalid_query` and `core.limit_exceeded` (400, raised before any request) and `core.not_configured` (503). A message holds no URL, header or response body.
-  - The optional `authorization` header is never logged, returned or placed in an error; `selector` pins label equalities that a caller cannot override.
+  - The optional `authorization` header is never logged, returned or placed in an error, and a value `Headers` refuses fails the boot. The `cause` of a transport or parser failure keeps its name and code only; `selector` pins label equalities that a caller cannot override.
   - Registry metrics only: a metric whose name carries no recognised unit suffix is listed with the unit `count`.
 
 ## [1.8.0] - 2026-12-10

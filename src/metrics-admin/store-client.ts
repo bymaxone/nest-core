@@ -4,7 +4,7 @@
  * response text.
  * @layer Infrastructure
  */
-import { notConfigured, storeUnavailable } from './metrics-admin.error'
+import { notConfigured, StoreFault, storeUnavailable } from './metrics-admin.error'
 import type { ResolvedMetricsAdminOptions } from './metrics-admin.options'
 
 /** One series of a matrix result: its labels and `[epoch seconds, sample string]` pairs. */
@@ -22,7 +22,7 @@ interface Envelope {
 /** Read a response body up to `max` bytes, cancelling the stream past it. */
 async function readCapped(response: Response, max: number): Promise<string> {
   const reader = response.body?.getReader()
-  if (reader === undefined) return ''
+  if (reader === undefined) throw new StoreFault('response without a body')
   const chunks: Uint8Array[] = []
   let total = 0
   for (;;) {
@@ -31,7 +31,7 @@ async function readCapped(response: Response, max: number): Promise<string> {
     total += value.byteLength
     if (total > max) {
       await reader.cancel()
-      throw new Error('response over the byte cap')
+      throw new StoreFault('response over the byte cap')
     }
     chunks.push(value)
   }
@@ -60,9 +60,10 @@ function isStoreSeries(value: unknown): value is StoreSeries {
 function parseMatrix(text: string): StoreSeries[] {
   const body = JSON.parse(text) as Envelope
   if (body.status !== 'success' || body.data?.resultType !== 'matrix')
-    throw new Error('unexpected response')
+    throw new StoreFault('unexpected response')
   const result = body.data.result
-  if (!Array.isArray(result) || !result.every(isStoreSeries)) throw new Error('unexpected result')
+  if (!Array.isArray(result) || !result.every(isStoreSeries))
+    throw new StoreFault('unexpected result')
   return result
 }
 
@@ -101,7 +102,7 @@ export class StoreClient {
         },
         signal: signal === undefined ? deadline : AbortSignal.any([deadline, signal])
       })
-      if (!response.ok) throw new Error(`status ${response.status}`)
+      if (!response.ok) throw new StoreFault(`status ${response.status}`)
       return await readCapped(response, maxResponseBytes)
     } catch (cause) {
       throw storeUnavailable(cause)

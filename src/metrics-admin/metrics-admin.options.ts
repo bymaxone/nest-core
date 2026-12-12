@@ -129,6 +129,23 @@ function storeUrlOption(value: unknown): string | undefined {
   return url.href.replace(/\/+$/, '')
 }
 
+/**
+ * The `authorization` value: one `Headers` accepts. `fetch` quotes a value it refuses in its error,
+ * so the refusal belongs at registration, in words that hold none of it.
+ */
+function authorizationOption(value: unknown): string | undefined {
+  if (value === undefined) return undefined
+  if (typeof value !== 'string' || value === '') {
+    throw new MetricsAdminConfigError('authorization', 'must be a non-empty string')
+  }
+  try {
+    new Headers({ authorization: value })
+  } catch {
+    throw new MetricsAdminConfigError('authorization', 'must be a valid HTTP header value')
+  }
+  return value
+}
+
 /** The fixed selector: label names that are valid and values that are bounded strings. */
 function selectorOption(value: unknown): readonly (readonly [string, string])[] {
   if (value === undefined || value === null) return []
@@ -169,12 +186,6 @@ export function resolveMetricsAdminOptions(given: unknown): ResolvedMetricsAdmin
   const stray = Object.keys(given).find((key) => !KNOWN.has(key))
   if (stray !== undefined) throw new MetricsAdminConfigError('options', 'has an unknown option')
   const raw = given as MetricsAdminOptions
-  if (
-    raw.authorization !== undefined &&
-    (typeof raw.authorization !== 'string' || raw.authorization === '')
-  ) {
-    throw new MetricsAdminConfigError('authorization', 'must be a non-empty string')
-  }
   if (raw.fetch !== undefined && typeof raw.fetch !== 'function') {
     throw new MetricsAdminConfigError('fetch', 'must be a function')
   }
@@ -186,7 +197,7 @@ export function resolveMetricsAdminOptions(given: unknown): ResolvedMetricsAdmin
   if (topN > maxTopN) throw new MetricsAdminConfigError('topN', 'must not exceed maxTopN')
   return Object.freeze({
     storeUrl: storeUrlOption(raw.storeUrl),
-    authorization: raw.authorization,
+    authorization: authorizationOption(raw.authorization),
     selector: Object.freeze(selectorOption(raw.selector)),
     scrapeIntervalSeconds: bounded('scrapeIntervalSeconds', raw.scrapeIntervalSeconds, 15, 3600),
     retentionHours: bounded('retentionHours', raw.retentionHours, 360, 24 * 365 * 10),
