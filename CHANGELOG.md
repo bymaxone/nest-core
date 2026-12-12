@@ -19,7 +19,7 @@ heading here.
 
 ### Fixed
 
-- **`applyBymaxOpenApi` no longer ends a `NestFactory` application on a binding it does not have.** Without `BymaxCoreModule` it rejects with its guidance, an error that now has no `cause`; without `DiscoveryModule` it mounts the document with no library contributions.
+- **`applyBymaxOpenApi` no longer ends a `NestFactory` application on a binding it does not have.** Without `BYMAX_CORE_OPTIONS` it rejects with its guidance, an error that now has no `cause`; without `DiscoveryModule` it mounts the document with no library contributions.
 
 ## [1.8.1] - 2026-12-12
 
