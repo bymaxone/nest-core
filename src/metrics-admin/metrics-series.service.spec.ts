@@ -176,7 +176,11 @@ describe('querySeries: bounds and validation before any request', () => {
     ['have a symbol key', { [Symbol('queue')]: 'q' }],
     ['are a number', 1]
   ])('refuses filters that %s, rather than dropping them', async (_title, filters) => {
-    await refused({ filters: filters as Record<string, string> }, 'core.invalid_query')
+    const { service, seen } = seriesService({}, ok)
+    await expect(
+      service.querySeries(base({ filters: filters as Record<string, string> }))
+    ).rejects.toMatchObject({ code: 'core.invalid_query', parameter: 'filters' })
+    expect(seen).toHaveLength(0)
   })
 
   it('reads filters with a null prototype', async () => {
