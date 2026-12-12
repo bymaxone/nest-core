@@ -83,6 +83,12 @@ const SUBPATHS = [
     exports: ['applyHttpFloors']
   },
   {
+    label: './metrics-admin',
+    distName: 'metrics-admin/index',
+    specifier: '@bymax-one/nest-core/metrics-admin',
+    exports: ['MetricsAdminModule', 'MetricsCatalogueService', 'MetricsSeriesService']
+  },
+  {
     label: './idempotency',
     distName: 'idempotency/index',
     specifier: '@bymax-one/nest-core/idempotency',

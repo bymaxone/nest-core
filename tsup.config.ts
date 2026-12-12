@@ -10,6 +10,7 @@ export default defineConfig({
     'openapi/index': 'src/openapi/index.ts',
     'metrics/index': 'src/metrics/index.ts',
     'http/index': 'src/http/index.ts',
+    'metrics-admin/index': 'src/metrics-admin/index.ts',
     'idempotency/index': 'src/idempotency/index.ts'
   },
   format: ['esm'],
