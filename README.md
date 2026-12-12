@@ -1817,9 +1817,9 @@ core module owns, so enable that one too.
   filter value, quantile) is validated and escaped. A counter is served as a rate (`per_second`, or `cores` for a
   `*_seconds_total`), a gauge is combined with `aggregation` (`sum`, `avg` or `max`), a histogram or a summary is read
   at one of `QUANTILES`. `groupBy` names the catalogue labels to break a series down by and `filters` the label
-  equalities to keep, an object of own values (a DTO instance works); a filter whose value is
-  `undefined` is not applied, and a name outside the catalogue is refused. Series past `topN` fold into one remainder series
-  (its entry has `isRemainder` set), and `isComplete` is `false` when any did.
+  equalities to keep, an object of own values; a class instance is read the same way, and a TypeScript caller passes
+  `{ ...dto }`. A filter whose value is `undefined` is not applied, and a name outside the catalogue is refused. Series
+  past `topN` fold into one remainder series (its entry has `isRemainder` set), and `isComplete` is `false` when any did.
   A window with no samples gives an empty series, not an error.
 - `describeConfig()` returns `isStoreConfigured`, `isStoreReachable`, `maxPoints`, `maxWindowMs`, `retentionHours`,
   `timeoutMs`, `maxResponseBytes`, `maxTopN` and `nodeVersion`: bounds and reachability, never the URL or the header.

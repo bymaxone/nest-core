@@ -212,16 +212,14 @@ describe('querySeries: bounds and validation before any request', () => {
 
   it('applies the filters a class instance holds as its own fields', async () => {
     class QueueFilters {
+      [label: string]: string
       queue = 'q'
-      describe(): string {
-        return this.queue
-      }
     }
+    // Defined as a class body defines a method: on the prototype and not enumerable.
+    Object.defineProperty(QueueFilters.prototype, 'describe', { value: () => 'queue filters' })
     const { service, seen } = seriesService({}, ok)
     await service.querySeries(base({ filters: { ...new QueueFilters() } }))
-    await service.querySeries(
-      base({ filters: new QueueFilters() as unknown as Record<string, string> })
-    )
+    await service.querySeries(base({ filters: new QueueFilters() }))
     expect(seen.map(({ url }) => url.searchParams.get('query'))).toEqual([
       'sum (rate(app_jobs_total{queue="q"}[60s]))',
       'sum (rate(app_jobs_total{queue="q"}[60s]))'
@@ -233,12 +231,13 @@ describe('querySeries: bounds and validation before any request', () => {
       queue?: string = 'q'
       unsent?: string = undefined
     }
+    class RecordFiltersDto extends QueueFiltersDto {
+      [label: string]: string | undefined
+    }
     const { service, seen } = seriesService({}, ok)
     // The spread compiles without a cast: the public type accepts an unsent optional field.
     await service.querySeries(base({ filters: { ...new QueueFiltersDto() } }))
-    await service.querySeries(
-      base({ filters: new QueueFiltersDto() as unknown as Record<string, string> })
-    )
+    await service.querySeries(base({ filters: new RecordFiltersDto() }))
     expect(seen.map(({ url }) => url.searchParams.get('query'))).toEqual([
       'sum (rate(app_jobs_total{queue="q"}[60s]))',
       'sum (rate(app_jobs_total{queue="q"}[60s]))'
