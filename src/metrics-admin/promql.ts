@@ -5,20 +5,10 @@
  * @layer Domain
  */
 import { invalidQuery } from './metrics-admin.error'
-import { isLabelName, MAX_LABEL_VALUE_LENGTH } from './metrics-admin.options'
+import { hasUnescapable, isLabelName, MAX_LABEL_VALUE_LENGTH } from './metrics-admin.options'
 
 /** A metric name as Prometheus writes it. */
 const METRIC_NAME = /^[a-zA-Z_:][a-zA-Z0-9_:]*$/
-
-/** Whether `value` holds a control character no escape covers (tab, line feed and carriage return have one). */
-function hasUnescapable(value: string): boolean {
-  for (const char of value) {
-    const code = char.charCodeAt(0)
-    if ((code <= 0x1f && code !== 0x09 && code !== 0x0a && code !== 0x0d) || code === 0x7f)
-      return true
-  }
-  return false
-}
 
 /**
  * A label value as a PromQL string literal body: backslash, double quote and the three whitespace

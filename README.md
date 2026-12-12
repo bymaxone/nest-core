@@ -1811,7 +1811,7 @@ core module owns, so enable that one too.
   filter value, quantile) is validated and escaped. A counter is served as a rate (`per_second`, or `cores` for a
   `*_seconds_total`), a gauge is combined with `aggregation` (`sum`, `avg` or `max`), a histogram or a summary is read
   at one of `QUANTILES`. `groupBy` names the catalogue labels to break a series down by and `filters` the label
-  equalities to keep; a name outside the catalogue is refused. Series past `topN` fold into one remainder series
+  equalities to keep, a plain object; a name outside the catalogue is refused. Series past `topN` fold into one remainder series
   (its entry has `isRemainder` set), and `isComplete` is `false` when any did.
   A window with no samples gives an empty series, not an error.
 - `describeConfig()` returns `isStoreConfigured`, `isStoreReachable`, `maxPoints`, `maxWindowMs`, `retentionHours`,
@@ -1823,7 +1823,7 @@ core module owns, so enable that one too.
 | ----------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `storeUrl`              | none      | Absolute `http(s)` base URL, no credentials, query or fragment. Unset: reads refuse with `core.not_configured`. A malformed one fails boot with `MetricsAdminConfigError`. |
 | `authorization`         | none      | The `Authorization` header sent to the store. Never logged, returned or placed in an error. A value `Headers` refuses fails boot.                                          |
-| `selector`              | none      | Label equalities added to every query, for a store shared with other services. A caller cannot override it.                                                                |
+| `selector`              | none      | Label equalities added to every query, for a store shared with other services. A plain object; a caller cannot override it.                                                |
 | `scrapeIntervalSeconds` | `15`      | The store's scrape interval. The rate window is at least four scrapes, so a rate is never taken over one sample.                                                           |
 | `retentionHours`        | `360`     | How long the store keeps samples; reported by `describeConfig`.                                                                                                            |
 | `maxWindowMs`           | 24 hours  | The widest `to - from` a read accepts.                                                                                                                                     |

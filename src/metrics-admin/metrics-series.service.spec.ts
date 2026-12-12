@@ -168,6 +168,24 @@ describe('querySeries: bounds and validation before any request', () => {
     expect(seen).toHaveLength(0)
   }
 
+  it.each([
+    ['inherit their member', Object.create({ queue: 'q' })],
+    ['are a Map', new Map([['queue', 'q']])],
+    ['have a getter', Object.defineProperty({}, 'queue', { enumerable: true, get: () => 'q' })],
+    ['have a member that is not enumerable', Object.defineProperty({}, 'queue', { value: 'q' })],
+    ['have a symbol key', { [Symbol('queue')]: 'q' }],
+    ['are a number', 1]
+  ])('refuses filters that %s, rather than dropping them', async (_title, filters) => {
+    await refused({ filters: filters as Record<string, string> }, 'core.invalid_query')
+  })
+
+  it('reads filters with a null prototype', async () => {
+    const { service, seen } = seriesService({}, ok)
+    const filters = Object.assign(Object.create(null) as Record<string, string>, { queue: 'q' })
+    await service.querySeries(base({ filters }))
+    expect(queryOf(seen)).toBe('sum (rate(app_jobs_total{queue="q"}[60s]))')
+  })
+
   it('refuses a window that is not ordered epoch milliseconds', async () => {
     await refused({ to: T0 }, 'core.invalid_query')
     await refused({ from: T0 + 1, to: T0 }, 'core.invalid_query')
