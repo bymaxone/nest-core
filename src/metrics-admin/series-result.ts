@@ -9,7 +9,11 @@ export type SeriesPoint = readonly [number, number]
 
 /** One series of a result. */
 export interface SeriesEntry {
-  /** The group's label values as `name=value,...`, the metric name when ungrouped, `other` for the remainder. */
+  /**
+   * The group's label values as `name=value,...`, the metric name when ungrouped, `other` for the
+   * remainder. A backslash, comma or equals sign inside a value is written with a backslash before
+   * it, so two different groups never share a label; a name is a label name and holds none of them.
+   */
   readonly label: string
   readonly points: readonly SeriesPoint[]
   /** True for the series that folds everything past `topN`. */

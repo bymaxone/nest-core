@@ -155,6 +155,20 @@ const REFUSALS: readonly [string, Partial<SeriesQuery>, string, string, string][
   ]
 ]
 
+/** The `name=value` groups of a label: split on a comma no backslash escapes, each group unescaped. */
+function readLabel(label: string): string[] {
+  const groups: string[] = ['']
+  for (let at = 0; at < label.length; at += 1) {
+    const char = label.charAt(at)
+    if (char === '\\') {
+      at += 1
+      groups[groups.length - 1] += label.charAt(at)
+    } else if (char === ',') groups.push('')
+    else groups[groups.length - 1] += char
+  }
+  return groups
+}
+
 describe('querySeries: what each refusal says', () => {
   it.each(REFUSALS)(
     'refuses %s naming its parameter and reason',
@@ -254,6 +268,37 @@ describe('querySeries: the shape of a result', () => {
     const result = await service.querySeries(base({ groupBy: ['queue', 'result'] }))
     expect(result.series[0]?.label).toBe('queue=a,result=ok')
   })
+
+  it('gives two different groups two different labels when a value holds a comma and an equals sign', async () => {
+    const { service } = seriesService(
+      {},
+      () =>
+        new Response(
+          matrix([
+            { metric: { queue: 'a,result=b', result: 'c' }, values: [[1, '2']] },
+            { metric: { queue: 'a', result: 'b,result=c' }, values: [[1, '3']] }
+          ])
+        )
+    )
+    const result = await service.querySeries(base({ groupBy: ['queue', 'result'], topN: 5 }))
+    const labels = result.series.map((entry) => entry.label)
+    expect(new Set(labels).size).toBe(2)
+    expect(labels).toEqual(
+      expect.arrayContaining(['queue=a\\,result\\=b,result=c', 'queue=a,result=b\\,result\\=c'])
+    )
+  })
+
+  it.each(['a,b', 'x=y', 'back\\slash', 'a\\,b', '=,\\', 'plain'])(
+    'writes the value %j so that splitting the label on an unescaped comma returns it',
+    async (value) => {
+      const { service } = seriesService(
+        {},
+        () => new Response(matrix([{ metric: { queue: value, result: 'z' }, values: [[1, '2']] }]))
+      )
+      const result = await service.querySeries(base({ groupBy: ['queue', 'result'] }))
+      expect(readLabel(result.series[0]?.label ?? '')).toEqual([`queue=${value}`, 'result=z'])
+    }
+  )
 
   it('keeps the sample that is not a number on cause, in the library own words', async () => {
     const { service } = seriesService(

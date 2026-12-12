@@ -110,7 +110,7 @@ describe('resolveMetricsAdminOptions: what each refusal says', () => {
     expect(() => resolveMetricsAdminOptions(given)).toThrow(pattern)
   })
 
-  it('reads a null as unset for every optional value', () => {
+  it('reads a null topN, storeUrl and selector as unset', () => {
     const resolved = resolveMetricsAdminOptions({ topN: null, storeUrl: null, selector: null })
     expect(resolved).toMatchObject({ topN: 8, storeUrl: undefined, selector: [] })
   })

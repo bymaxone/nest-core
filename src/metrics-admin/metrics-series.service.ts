@@ -284,10 +284,10 @@ export class MetricsSeriesService {
       groupBy.length === 0
         ? metric.name
         : groupBy
-            .map(
-              (name) =>
-                `${name}=${Object.entries(series.metric).find(([key]) => key === name)?.[1] ?? ''}`
-            )
+            .map((name) => {
+              const value = Object.entries(series.metric).find(([key]) => key === name)?.[1] ?? ''
+              return `${name}=${value.replace(/[\\,=]/g, '\\$&')}`
+            })
             .join(',')
     const points = series.values.flatMap(([seconds, text]): [number, number][] => {
       if (['NaN', '+Inf', '-Inf', 'Inf'].includes(text)) return []
