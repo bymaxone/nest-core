@@ -122,7 +122,8 @@ function storeUrlOption(value: unknown): string | undefined {
   if (url.username !== '' || url.password !== '') {
     throw new MetricsAdminConfigError('storeUrl', 'must not carry credentials: use authorization')
   }
-  if (url.search !== '' || url.hash !== '' || value.includes('?') || value.includes('#')) {
+  // The text, not the parsed URL: a bare `?` or `#` parses to an empty query or fragment.
+  if (value.includes('?') || value.includes('#')) {
     throw new MetricsAdminConfigError('storeUrl', 'must not carry a query or a fragment')
   }
   return url.href.replace(/\/+$/, '')

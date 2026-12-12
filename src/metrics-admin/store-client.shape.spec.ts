@@ -103,6 +103,22 @@ describe('StoreClient: the shape check', () => {
 })
 
 describe('StoreClient: what a refused request leaves on cause', () => {
+  it('refuses a series that is a number even where numbers inherit a metric and values', async () => {
+    Object.defineProperties(Number.prototype, {
+      metric: { configurable: true, value: {} },
+      values: { configurable: true, value: [] }
+    })
+    try {
+      const { client } = clientOf(() => new Response(body([5])))
+      await expect(causeOf(client.queryRange('a', 0, 1000, 1))).resolves.toMatchObject({
+        message: 'unexpected result'
+      })
+    } finally {
+      Reflect.deleteProperty(Number.prototype, 'metric')
+      Reflect.deleteProperty(Number.prototype, 'values')
+    }
+  })
+
   it('refuses a non-2xx status however well formed its body is', async () => {
     const { client } = clientOf(() => new Response(matrix([]), { status: 500 }))
     await expect(causeOf(client.queryRange('a', 0, 1000, 1))).resolves.toMatchObject({
