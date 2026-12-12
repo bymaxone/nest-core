@@ -7,7 +7,9 @@
  * Mocks: none — the real `@nestjs/swagger` runs against a real Nest application.
  * `NODE_ENV` is set per test and restored.
  */
+import { Module } from '@nestjs/common'
 import type { INestApplication } from '@nestjs/common'
+import { DiscoveryModule, NestFactory } from '@nestjs/core'
 import { Test } from '@nestjs/testing'
 
 import { normalizeCoreOptions } from '../core.options'
@@ -37,6 +39,26 @@ describe('OpenApiServedState', () => {
       providers: [provider]
     }).compile()
     app = moduleRef.createNestApplication({ logger: false })
+
+    await expect(applyBymaxOpenApi(app)).resolves.toMatchObject({ mounted: true })
+  })
+
+  // A `NestFactory` application ends the process on a lookup of an unbound token; a testing
+  // application throws instead, so only this shape shows it.
+  it('mounts the document on a NestFactory application holding no served state', async () => {
+    process.env['NODE_ENV'] = 'development'
+    class HandBoundModule {}
+    Module({
+      imports: [DiscoveryModule],
+      controllers: [ExampleController],
+      providers: [
+        {
+          provide: BYMAX_CORE_OPTIONS,
+          useValue: normalizeCoreOptions({ openapi: { enabled: true } })
+        }
+      ]
+    })(HandBoundModule)
+    app = await NestFactory.create(HandBoundModule, { logger: false })
 
     await expect(applyBymaxOpenApi(app)).resolves.toMatchObject({ mounted: true })
   })

@@ -28,7 +28,7 @@
  */
 import { Logger } from '@nestjs/common'
 import type { INestApplication } from '@nestjs/common'
-import { ApplicationConfig, DiscoveryService, Reflector } from '@nestjs/core'
+import { ApplicationConfig, DiscoveryService, ModulesContainer, Reflector } from '@nestjs/core'
 import type * as Swagger from '@nestjs/swagger'
 
 import type { ResolvedCoreOptions, ResolvedOpenApiOptions } from '../core.options'
@@ -372,17 +372,15 @@ function scanApplication(
 }
 
 /**
- * Record the mount where the capability document and the runtime description read it. An
- * application that bound the core options itself has no such record, and nothing reads one there.
+ * Mark every served state the application holds as mounted. The containers are read directly
+ * because `app.get` on an unbound token ends the process on a `NestFactory` application.
  */
 function recordServed(app: INestApplication): void {
-  let state: OpenApiServedState
-  try {
-    state = app.get<OpenApiServedState>(BYMAX_OPENAPI_SERVED_STATE)
-  } catch {
-    return
+  for (const { providers } of app.get(ModulesContainer).values()) {
+    const wrapper = providers.get(BYMAX_OPENAPI_SERVED_STATE)
+    const state = wrapper?.instance as OpenApiServedState | undefined
+    state?.markServed()
   }
-  state.markServed()
 }
 
 /** Mount the document and its UI, handing the peer options with no prototype, and record it. */
