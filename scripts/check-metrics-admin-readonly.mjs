@@ -146,10 +146,12 @@ function initViolation(call, file) {
   return null
 }
 
-/** The name of the function declaration `node` sits directly in, or undefined. */
+/** The name of the top-level function declaration `node` sits directly in, or undefined. */
 function enclosingFunction(node) {
   for (let up = node.parent; up !== undefined; up = up.parent) {
-    if (ts.isFunctionLike(up)) return ts.isFunctionDeclaration(up) ? up.name?.text : undefined
+    if (ts.isFunctionLike(up)) {
+      return ts.isFunctionDeclaration(up) && ts.isSourceFile(up.parent) ? up.name?.text : undefined
+    }
   }
   return undefined
 }

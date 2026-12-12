@@ -334,6 +334,10 @@ describe('metrics-admin read-only gate: what fails', () => {
     ['in another receiver method', `${FN}\n  return Other.freeze({ fetch: raw.fetch })\n}\n`],
     ['under another key', `${FN}\n  return Object.freeze({ other: raw.fetch })\n}\n`],
     ['after void', `${FN}\n  return void raw.fetch\n}\n`],
+    [
+      'in a nested function of the same name',
+      'export function outer() {\n  function resolveMetricsAdminOptions(raw: any) {\n    return Object.freeze({ fetch: raw.fetch })\n  }\n  return resolveMetricsAdminOptions(globalThis)\n}\n'
+    ],
     ['compared with another identifier', `${FN}\n  return raw.fetch === other\n}\n`],
     [
       'in a function expression of the same name',
