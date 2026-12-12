@@ -4,6 +4,8 @@
  * the message.
  * @layer infrastructure
  */
+import { inspect } from 'node:util'
+
 import { resolveMetricsAdminOptions } from './metrics-admin.options'
 import { StoreClient } from './store-client'
 import { fakeFetch, matrix } from './__tests__/fake-store'
@@ -113,13 +115,18 @@ describe('StoreClient', () => {
     expect(String((error as Error).message)).not.toContain('secret')
   })
 
-  it('keeps the original failure on cause and out of the message', async () => {
-    const cause = new TypeError(`fetch failed ${SECRET_URL}`)
-    const { client: c } = client(() => Promise.reject(cause))
-    const error = (await c.queryRange('a', 0, 1000, 1).catch((e: unknown) => e)) as Error
-    expect(error.cause).toBe(cause)
-    expect(error.message).not.toContain('secret-host')
-    expect(JSON.stringify(error)).not.toContain('secret-host')
+  it('puts neither the message nor the response text of a foreign failure on cause', async () => {
+    const thrown = new TypeError(`fetch failed ${SECRET_URL}`)
+    const rejecting = client(() => Promise.reject(thrown)).client
+    const unparsable = client(() => new Response('secret-host is not json')).client
+    for (const [c, name] of [
+      [rejecting, 'TypeError'],
+      [unparsable, 'SyntaxError']
+    ] as const) {
+      const error = (await c.queryRange('a', 0, 1000, 1).catch((e: unknown) => e)) as Error
+      expect(error.cause).toMatchObject({ name, message: 'the store request failed' })
+      expect(inspect(error, { depth: 8 })).not.toContain('secret-host')
+    }
   })
 
   it('cancels a response past the byte cap while it streams', async () => {

@@ -6,7 +6,13 @@
  */
 import { Inject, Injectable } from '@nestjs/common'
 
-import { invalidQuery, limitExceeded, notConfigured, storeUnavailable } from './metrics-admin.error'
+import {
+  invalidQuery,
+  limitExceeded,
+  notConfigured,
+  StoreFault,
+  storeUnavailable
+} from './metrics-admin.error'
 import type { ResolvedMetricsAdminOptions } from './metrics-admin.options'
 import { BYMAX_METRICS_ADMIN_OPTIONS } from './metrics-admin.tokens'
 import { MetricsCatalogueService } from './metrics-catalogue.service'
@@ -292,7 +298,7 @@ export class MetricsSeriesService {
     const points = series.values.flatMap(([seconds, text]): [number, number][] => {
       if (['NaN', '+Inf', '-Inf', 'Inf'].includes(text)) return []
       const value = Number(text)
-      if (text.trim() === '' || Number.isNaN(value)) throw new Error('sample is not a number')
+      if (text.trim() === '' || Number.isNaN(value)) throw new StoreFault('sample is not a number')
       if (!Number.isFinite(value)) return []
       return [[Math.round(seconds * 1000), value]]
     })

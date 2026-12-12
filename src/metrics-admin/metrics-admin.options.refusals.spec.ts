@@ -7,7 +7,12 @@ import { MetricsAdminConfigError } from './metrics-admin.error'
 import { resolveMetricsAdminOptions } from './metrics-admin.options'
 
 const PREFIX = 'metrics-admin option '
+const NOT_A_HEADER = `${PREFIX}authorization must be a valid HTTP header value`
 const REFUSALS: readonly [string, unknown, string][] = [
+  ['an authorization with an inner newline', { authorization: 'Bearer s3\nt' }, NOT_A_HEADER],
+  ['an authorization with an inner return', { authorization: 'Bearer s3\rt' }, NOT_A_HEADER],
+  ['an authorization with a NUL', { authorization: 'Bearer s3\u0000t' }, NOT_A_HEADER],
+  ['an authorization outside Latin-1', { authorization: 'Bearer s3\u2603' }, NOT_A_HEADER],
   [
     'a store URL that is not absolute',
     { storeUrl: 'not a url' },
@@ -136,5 +141,13 @@ describe('resolveMetricsAdminOptions: a bound holds exactly at its limit', () =>
   it('accepts a selector value of exactly 256 characters', () => {
     const resolved = resolveMetricsAdminOptions({ selector: { a: 'x'.repeat(256) } })
     expect(resolved.selector).toEqual([['a', 'x'.repeat(256)]])
+  })
+})
+
+describe('an authorization the transport accepts', () => {
+  it('keeps a value that ends in a newline, which `Headers` trims', () => {
+    expect(resolveMetricsAdminOptions({ authorization: 'Bearer t\n' }).authorization).toBe(
+      'Bearer t\n'
+    )
   })
 })

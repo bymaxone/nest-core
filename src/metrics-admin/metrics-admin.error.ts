@@ -60,6 +60,33 @@ export function limitExceeded(parameter: string, reason: string): MetricsAdminEr
   return new MetricsAdminError(CORE_LIMIT_EXCEEDED, 400, `${parameter} ${reason}`, parameter)
 }
 
+/** A failure this package raised itself: its message is library text, so it is kept on `cause`. */
+export class StoreFault extends Error {}
+
+/** A field of a foreign failure when it is a bare token, which has no room for a header or a URL. */
+function token(failure: unknown, field: 'name' | 'code'): string | undefined {
+  try {
+    const value: unknown = (failure as Record<string, unknown>)[field]
+    return typeof value === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(value)
+      ? value
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * What `cause` may hold. A transport or parser error quotes its input, a header or a response body
+ * included, so only its name and code survive.
+ */
+function sanitised(failure: unknown): Error {
+  if (failure instanceof StoreFault) return failure
+  const cause = new Error('the store request failed')
+  cause.name = token(failure, 'name') ?? 'Error'
+  const code = token(failure, 'code') ?? token((failure as { cause?: unknown })?.cause, 'code')
+  return code === undefined ? cause : Object.assign(cause, { code })
+}
+
 /** A store that could not be read: `503`. */
 export function storeUnavailable(cause: unknown): MetricsAdminError {
   return new MetricsAdminError(
@@ -67,7 +94,7 @@ export function storeUnavailable(cause: unknown): MetricsAdminError {
     503,
     'the metrics store could not be read',
     undefined,
-    cause
+    sanitised(cause)
   )
 }
 
