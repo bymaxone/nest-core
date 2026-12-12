@@ -7,6 +7,15 @@ import { MetricsAdminConfigError } from './metrics-admin.error'
 import { resolveMetricsAdminOptions } from './metrics-admin.options'
 
 const PREFIX = 'metrics-admin option '
+const PARTIAL = `${PREFIX}selector must be a plain object whose every member is an own enumerable value`
+const CONTROL = `${PREFIX}selector has a value with a control character`
+
+/** A selector whose label is read by a getter on its class. */
+class GetterScope {
+  get tenant(): string {
+    return 'acme'
+  }
+}
 const NOT_A_HEADER = `${PREFIX}authorization must be a valid HTTP header value`
 const REFUSALS: readonly [string, unknown, string][] = [
   ['an authorization with an inner newline', { authorization: 'Bearer s3\nt' }, NOT_A_HEADER],
@@ -53,6 +62,42 @@ const REFUSALS: readonly [string, unknown, string][] = [
     { storeUrl: 'http://h/#' },
     `${PREFIX}storeUrl must not carry a query or a fragment`
   ],
+  ['a selector that inherits its label', { selector: Object.create({ tenant: 'acme' }) }, PARTIAL],
+  [
+    'a selector written as a literal __proto__',
+    { selector: { __proto__: { tenant: 'acme' } } },
+    PARTIAL
+  ],
+  ['a selector that is a class instance', { selector: new GetterScope() }, PARTIAL],
+  [
+    'a selector with a getter of its own',
+    {
+      selector: {
+        get tenant(): string {
+          return 'acme'
+        }
+      }
+    },
+    PARTIAL
+  ],
+  [
+    'a selector with a label that is not enumerable',
+    { selector: Object.defineProperty({}, 'tenant', { value: 'acme' }) },
+    PARTIAL
+  ],
+  ['a selector with a symbol key', { selector: { [Symbol('tenant')]: 'acme' } }, PARTIAL],
+  [
+    'a selector with an own __proto__ key',
+    { selector: JSON.parse('{"__proto__":"acme"}') },
+    `${PREFIX}selector has a name that is not a label name`
+  ],
+  [
+    'a selector given as a Map',
+    { selector: new Map([['tenant', 'acme']]) },
+    `${PREFIX}selector must be an object, received a Map`
+  ],
+  ['a selector value with a control character', { selector: { job: 'a\u0001b' } }, CONTROL],
+  ['a selector value with a delete character', { selector: { job: 'a\u007fb' } }, CONTROL],
   [
     'a selector with a bad label name',
     { selector: { 'bad-name': 'v' } },
@@ -113,6 +158,13 @@ describe('resolveMetricsAdminOptions: what each refusal says', () => {
 
   it.each(RECEIVED)('refuses %s and says what it received', (_title, given, pattern) => {
     expect(() => resolveMetricsAdminOptions(given)).toThrow(pattern)
+  })
+
+  it('keeps a selector with a null prototype, and the whitespace controls a query can escape', () => {
+    const selector = Object.assign(Object.create(null) as Record<string, string>, {
+      job: 'a\tb\nc\rd'
+    })
+    expect(resolveMetricsAdminOptions({ selector }).selector).toEqual([['job', 'a\tb\nc\rd']])
   })
 
   it('reads a null topN, storeUrl and selector as unset', () => {

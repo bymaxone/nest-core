@@ -19,6 +19,65 @@ export const MAX_TOP_N_CEILING = 50
 /** A label name as Prometheus accepts it, and not one of its reserved `__` names. */
 const LABEL_NAME = /^[a-zA-Z_][a-zA-Z0-9_]*$/
 
+/** What a `selector` must be, for a refusal. */
+const WHOLE_RECORD_RULE = 'must be a plain object whose every member is an own enumerable value'
+
+/** What a query's `filters` must be, for a refusal. */
+export const FILTER_RECORD_RULE = 'must be an object whose every member is an own enumerable value'
+
+/** Whether every own key of `value` is a string naming an enumerable data property. */
+function hasDeclaredMembers(value: object): boolean {
+  return Reflect.ownKeys(value).every((key) => {
+    const member = Object.getOwnPropertyDescriptor(value, key)
+    return typeof key === 'string' && member?.enumerable === true && 'value' in member
+  })
+}
+
+/**
+ * Whether `value` is a plain object of declared values only. `Object.entries` reads an inherited,
+ * hidden or symbol member as absent, and an absent label equality widens a query; a getter is code
+ * rather than a declared value.
+ */
+function isWholeRecord(value: object): boolean {
+  const prototype: unknown = Object.getPrototypeOf(value)
+  if (prototype !== Object.prototype && prototype !== null) return false
+  return hasDeclaredMembers(value)
+}
+
+/**
+ * Whether every string key on the prototypes of `value` names a method, `__proto__` aside. An
+ * accessor or a value found there is a member `Object.entries` would leave out.
+ */
+function inheritsOnlyMethods(value: object): boolean {
+  const prototype = Object.getPrototypeOf(value) as object | null
+  if (prototype === null) return true
+  const methodsOnly = Reflect.ownKeys(prototype).every((key) => {
+    const member = Object.getOwnPropertyDescriptor(prototype, key)
+    if (typeof key === 'symbol' || key === '__proto__') return true
+    return member?.enumerable === false && typeof member.value === 'function'
+  })
+  return methodsOnly && inheritsOnlyMethods(prototype)
+}
+
+/**
+ * Whether `value` holds its filters as declared values of its own, whatever its class: a request
+ * pipeline hands over class instances.
+ */
+export function isFilterRecord(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) return false
+  return inheritsOnlyMethods(value) && hasDeclaredMembers(value)
+}
+
+/** Whether `value` holds a control character no PromQL escape covers (tab, line feed and carriage return have one). */
+export function hasUnescapable(value: string): boolean {
+  for (const char of value) {
+    const code = char.charCodeAt(0)
+    if ((code <= 0x1f && code !== 0x09 && code !== 0x0a && code !== 0x0d) || code === 0x7f)
+      return true
+  }
+  return false
+}
+
 /** What a host passes to `MetricsAdminModule.forRoot`. */
 export interface MetricsAdminOptions {
   /** Base URL of the Prometheus-compatible store: absolute `http(s)`, no credentials, query or fragment. Unset: reads refuse with `core.not_configured`. */
@@ -155,6 +214,7 @@ function selectorOption(value: unknown): readonly (readonly [string, string])[] 
       `must be an object, received ${describeValue(value)}`
     )
   }
+  if (!isWholeRecord(value)) throw new MetricsAdminConfigError('selector', WHOLE_RECORD_RULE)
   return Object.entries(value).map(([name, label]) => {
     if (!isLabelName(name))
       throw new MetricsAdminConfigError('selector', 'has a name that is not a label name')
@@ -163,6 +223,9 @@ function selectorOption(value: unknown): readonly (readonly [string, string])[] 
         'selector',
         `has a value that is not a string of 1 to ${MAX_LABEL_VALUE_LENGTH} characters`
       )
+    }
+    if (hasUnescapable(label)) {
+      throw new MetricsAdminConfigError('selector', 'has a value with a control character')
     }
     return [name, label] as const
   })
