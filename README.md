@@ -2174,7 +2174,7 @@ in the sections above.
   asserted end to end on both Express and Fastify.
 - **It never serves the OpenAPI document in production,** whatever the configuration says.
 - **It mounts no metrics-administration route and authorizes no caller.** `./metrics-admin` is services only; the
-  routes, the guard and the audience are yours, and it only ever sends `GET` to the store. It accepts no query
+  routes, the guard and the audience are yours, and it only ever sends `GET` to the store: `pnpm check:metrics-admin-readonly` fails the build when a `fetch` call in the subpath is not a literal `GET`, as a guard against an accidental write rather than a security boundary. It accepts no query
   language: no PromQL, LogQL or TraceQL text crosses its boundary.
 
 ## 🤝 Contributing
