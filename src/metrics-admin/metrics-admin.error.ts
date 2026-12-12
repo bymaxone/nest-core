@@ -43,7 +43,7 @@ export class MetricsAdminError extends HttpException {
     super(
       { code, message, ...(parameter === undefined ? {} : { details: { parameter } }) },
       status,
-      cause === undefined ? undefined : { cause }
+      { cause }
     )
     this.code = code
     this.parameter = parameter

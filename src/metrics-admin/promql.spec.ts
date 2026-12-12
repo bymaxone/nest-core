@@ -68,3 +68,20 @@ describe('promql helpers', () => {
     expect(byClause(['a', 'b'])).toBe(' by (a, b)')
   })
 })
+
+describe('promql helpers: bounds and refusals', () => {
+  it('accepts a value of exactly 256 characters and refuses one more', () => {
+    expect(escapeLabelValue('p', 'x'.repeat(256))).toHaveLength(256)
+    expect(() => escapeLabelValue('p', 'x'.repeat(257))).toThrow(
+      'p must be a string of 1 to 256 characters'
+    )
+  })
+
+  it('names the parameter and the rule of each refusal', () => {
+    expect(() => escapeLabelValue('p', 'a\u0000b')).toThrow('p must not contain control characters')
+    expect(() => metricName('1bad')).toThrow('metric is not a metric name')
+    expect(() => labelName('groupBy', 'bad-label')).toThrow(
+      'groupBy has a name that is not a label name'
+    )
+  })
+})

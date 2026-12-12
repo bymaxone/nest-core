@@ -12,8 +12,8 @@ const METRIC_NAME = /^[a-zA-Z_:][a-zA-Z0-9_:]*$/
 
 /** Whether `value` holds a control character no escape covers (tab, line feed and carriage return have one). */
 function hasUnescapable(value: string): boolean {
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index)
+  for (const char of value) {
+    const code = char.charCodeAt(0)
     if ((code <= 0x1f && code !== 0x09 && code !== 0x0a && code !== 0x0d) || code === 0x7f)
       return true
   }

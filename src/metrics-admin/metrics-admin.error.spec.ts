@@ -54,3 +54,19 @@ describe('MetricsAdminError', () => {
     expect(new MetricsAdminError('core.not_configured', 503, 'm').cause).toBeUndefined()
   })
 })
+
+describe('the helpers state their reason', () => {
+  it('writes the parameter and the reason of a bound exceeded', () => {
+    const error = limitExceeded('topN', 'is above maxTopN')
+    expect(error.message).toBe('topN is above maxTopN')
+    expect(error.parameter).toBe('topN')
+    expect(error.getStatus()).toBe(400)
+  })
+
+  it('says only that the store could not be read, and keeps the cause', () => {
+    const cause = new Error('inner')
+    const error = storeUnavailable(cause)
+    expect(error.message).toBe('the metrics store could not be read')
+    expect(error.cause).toBe(cause)
+  })
+})

@@ -213,4 +213,22 @@ describe('MetricsAdminModule registration', () => {
     expect(global.global).toBe(true)
     expect(MetricsAdminModule.forRootAsync({ useFactory: () => ({}) }).global).toBe(false)
   })
+
+  it('forRootAsync exports the options token and both services to a module that imports it', async () => {
+    expect(MetricsAdminModule.forRootAsync({ useFactory: () => ({}) }).exports).toEqual([
+      BYMAX_METRICS_ADMIN_OPTIONS,
+      MetricsCatalogueService,
+      MetricsSeriesService
+    ])
+    @Module({
+      imports: [
+        BymaxCoreModule.forRoot({ metrics: { enabled: true } }),
+        MetricsAdminModule.forRootAsync({ useFactory: () => ({}) })
+      ],
+      controllers: [ProbeController]
+    })
+    class Host {}
+    const compiled = await Test.createTestingModule({ imports: [Host] }).compile()
+    expect(compiled.get(ProbeController)).toBeInstanceOf(ProbeController)
+  })
 })

@@ -36,8 +36,16 @@ export function fakeFetch(answer: (url: URL, init: RequestInit) => Response | Pr
   return { fetch: stub as typeof fetch, seen }
 }
 
+/** One metric of a stub registry. */
+export interface StubMetric {
+  readonly name: string
+  readonly help: string
+  readonly type: string
+  readonly labelNames: readonly string[]
+}
+
 /** The metrics of the stub registry. */
-const METRICS = [
+const METRICS: readonly StubMetric[] = [
   { name: 'app_jobs_total', help: 'Jobs.', type: 'counter', labelNames: ['queue', 'result'] },
   { name: 'app_cpu_seconds_total', help: 'CPU.', type: 'counter', labelNames: [] },
   { name: 'app_depth_requests', help: 'Depth.', type: 'gauge', labelNames: ['queue'] },
@@ -47,12 +55,12 @@ const METRICS = [
 
 /** A series service over the stub registry and a fake store. */
 export function seriesService(
-  options: MetricsAdminOptions & { noStore?: boolean },
+  options: MetricsAdminOptions & { noStore?: boolean; metrics?: readonly StubMetric[] },
   answer: (url: URL, init: RequestInit) => Response | Promise<Response>
 ): { service: MetricsSeriesService; seen: Seen[] } {
   const { fetch: fake, seen } = fakeFetch(answer)
-  const registry = { getMetricsAsArray: () => METRICS } as unknown as MetricsRegistry
-  const { noStore, ...given } = options
+  const { noStore, metrics, ...given } = options
+  const registry = { getMetricsAsArray: () => metrics ?? METRICS } as unknown as MetricsRegistry
   const resolved = resolveMetricsAdminOptions(
     noStore === true
       ? { fetch: fake, ...given }

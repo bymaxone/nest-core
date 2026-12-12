@@ -130,3 +130,28 @@ describe('MetricsCatalogueService when the client does not expose a list of labe
     expect(service.listMetrics()[0]?.unit).toBe('count')
   })
 })
+
+describe('MetricsCatalogueService reserved labels and refusals', () => {
+  const only = (type: string): readonly string[] | undefined =>
+    new MetricsCatalogueService({
+      getMetricsAsArray: () => [
+        { name: 'x_total', help: 'h', type, labelNames: ['le', 'quantile', 'a'] }
+      ]
+    } as unknown as MetricsRegistry).listMetrics()[0]?.labels
+
+  it('keeps le and quantile on a counter and a gauge, which reserve neither', () => {
+    expect(only('counter')).toEqual(['le', 'quantile', 'a'])
+    expect(only('gauge')).toEqual(['le', 'quantile', 'a'])
+  })
+
+  it('drops quantile only from a summary and le only from a histogram', () => {
+    expect(only('summary')).toEqual(['le', 'a'])
+    expect(only('histogram')).toEqual(['quantile', 'a'])
+  })
+
+  it('says the registry is not configured', () => {
+    expect(() => new MetricsCatalogueService().listMetrics()).toThrow(
+      'the metrics registry is not configured'
+    )
+  })
+})
