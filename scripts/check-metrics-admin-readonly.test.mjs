@@ -218,6 +218,33 @@ describe('metrics-admin read-only gate: what fails', () => {
     })
   }
 
+  // Scenario: storeUrl declared mutable and then rebound by a form no assignment check sees.
+  // Rule: each fails, because storeUrl must be a const binding of this.options.
+  for (const [label, rebind] of [
+    ['an array destructuring assignment', ';[storeUrl] = [params.x]'],
+    ['an object destructuring assignment', ';({ storeUrl } = { storeUrl: params.x })'],
+    ['a for-of target', 'for (storeUrl of [params.x]) break'],
+    ['an increment', 'storeUrl++'],
+    ['a plain assignment', 'storeUrl = params.x']
+  ]) {
+    it(`fails a let storeUrl rebound by ${label}`, () => {
+      const text = STORE_CLIENT.replace('const { storeUrl,', 'let { storeUrl,').replace(
+        '    const url =',
+        `    ${rebind}\n    const url =`
+      )
+      const result = run({ 'store-client.ts': text })
+      assert.notEqual(result.status, 0, result.output)
+      assert.match(result.output, /declares storeUrl|rebinds storeUrl/)
+    })
+  }
+
+  it('fails a var storeUrl even when it is never rebound', () => {
+    const text = STORE_CLIENT.replace('const { storeUrl,', 'var { storeUrl,')
+    const result = run({ 'store-client.ts': text })
+    assert.notEqual(result.status, 0, result.output)
+    assert.match(result.output, /declares storeUrl/)
+  })
+
   // Scenario: fetch handed on so its method is out of view.
   // Rule: every reference that is not a judged call fails.
   for (const [label, snippet] of [

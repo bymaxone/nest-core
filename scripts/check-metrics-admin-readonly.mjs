@@ -35,7 +35,7 @@
  *      is an absolute URL: the host comes from the options and nowhere else. A `fetch` takes only
  *      the identifier `url`; `url` is declared once, as `const url = new URL(`${storeUrl}${path}`)`
  *      with no text around the spans, and is used only as that argument and in
- *      `url.searchParams.set(…)`; `storeUrl` comes from `this.options` and is never rebound.
+ *      `url.searchParams.set(…)`; `storeUrl` is a `const` binding of `this.options`, so it cannot be rebound.
  *
  * The gate reads syntax, not types: it is a tripwire for the routes it lists, not a proof. What
  * keeps a write out is that the one request site is a literal GET, and this makes that visible.
@@ -217,7 +217,7 @@ function isUrlDeclaration(node) {
   )
 }
 
-/** Whether `node` is `this.options` destructured into `storeUrl` without renaming. */
+/** Whether `node` is a `const` destructuring of `this.options` into `storeUrl`, with no renaming. */
 function isStoreUrlBinding(node) {
   const declaration = node.parent?.parent
   const init = declaration?.initializer === undefined ? undefined : unwrap(declaration.initializer)
@@ -228,6 +228,7 @@ function isStoreUrlBinding(node) {
     node.initializer === undefined &&
     ts.isObjectBindingPattern(node.parent) &&
     ts.isVariableDeclaration(declaration) &&
+    (declaration.parent.flags & ts.NodeFlags.Const) !== 0 &&
     init !== undefined &&
     ts.isPropertyAccessExpression(init) &&
     init.expression.kind === ts.SyntaxKind.ThisKeyword &&
