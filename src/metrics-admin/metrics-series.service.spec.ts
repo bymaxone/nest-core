@@ -180,7 +180,11 @@ describe('querySeries: bounds and validation before any request', () => {
     const { service, seen } = seriesService({}, ok)
     await expect(
       service.querySeries(base({ filters: filters as Record<string, string> }))
-    ).rejects.toMatchObject({ code: 'core.invalid_query', parameter: 'filters' })
+    ).rejects.toMatchObject({
+      code: 'core.invalid_query',
+      parameter: 'filters',
+      message: 'filters must be an object whose every member is an own enumerable value'
+    })
     expect(seen).toHaveLength(0)
   })
 

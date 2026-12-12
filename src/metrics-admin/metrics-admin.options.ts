@@ -20,8 +20,7 @@ export const MAX_TOP_N_CEILING = 50
 const LABEL_NAME = /^[a-zA-Z_][a-zA-Z0-9_]*$/
 
 /** What a `selector` must be, for a refusal. */
-export const WHOLE_RECORD_RULE =
-  'must be a plain object whose every member is an own enumerable value'
+const WHOLE_RECORD_RULE = 'must be a plain object whose every member is an own enumerable value'
 
 /** What a query's `filters` must be, for a refusal. */
 export const FILTER_RECORD_RULE = 'must be an object whose every member is an own enumerable value'
@@ -39,8 +38,7 @@ function hasDeclaredMembers(value: object): boolean {
  * hidden or symbol member as absent, and an absent label equality widens a query; a getter is code
  * rather than a declared value.
  */
-export function isWholeRecord(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null) return false
+function isWholeRecord(value: object): boolean {
   const prototype: unknown = Object.getPrototypeOf(value)
   if (prototype !== Object.prototype && prototype !== null) return false
   return hasDeclaredMembers(value)

@@ -413,8 +413,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // types-only `series-result.ts`. 25 B of headroom.
 // `./metrics-admin`, 6735 B (measured 6705 B): the boot refusal of an `authorization` value `Headers` refuses, and the
 // reduction of a foreign failure to a name and code of a known shape. No module entered the bundle. 30 B of headroom.
-// `./metrics-admin`, 6970 B (measured 6943 B): the refusal of a selector or filters that `Object.entries` would not
-// read whole, and of a selector value with a control character. No module entered the bundle. 27 B of headroom.
+// `./metrics-admin`, 6970 B (measured 6944 B): the refusal of a selector or filters that `Object.entries` would not
+// read whole, and of a selector value with a control character. No module entered the bundle. 26 B of headroom.
 const BUDGETS = [
   { name: '. (root)', path: 'dist/index.mjs', brotli: 29.8 * 1024 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
