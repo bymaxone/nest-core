@@ -17,7 +17,8 @@ import {
   BYMAX_METRICS_REGISTRY,
   BYMAX_TIMING_SINK,
   BYMAX_TRACE_CONTEXT,
-  BYMAX_UNEXPECTED_ERROR_SINK
+  BYMAX_UNEXPECTED_ERROR_SINK,
+  BYMAX_CAPABILITY_REGISTRY
 } from './core.tokens'
 
 describe('core DI tokens', () => {
@@ -29,7 +30,8 @@ describe('core DI tokens', () => {
     [BYMAX_HEALTH_TRANSITION_SINK, '@bymax-one/nest-core:health-transition-sink'],
     [BYMAX_UNEXPECTED_ERROR_SINK, '@bymax-one/nest-core:unexpected-error-sink'],
     [BYMAX_METRICS_REGISTRY, '@bymax-one/nest-core:metrics-registry'],
-    [BYMAX_TRACE_CONTEXT, '@bymax-one/nest-core:trace-context']
+    [BYMAX_TRACE_CONTEXT, '@bymax-one/nest-core:trace-context'],
+    [BYMAX_CAPABILITY_REGISTRY, '@bymax-one/nest-core:capability-registry']
   ]
 
   // The title names the documented key, a literal of this file, and not the token: a token's own text

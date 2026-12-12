@@ -50,6 +50,14 @@
       "types": "./dist/idempotency/index.d.ts",
       "default": "./dist/idempotency/index.mjs"
     },
+    "./admin": {
+      "types": "./dist/admin/index.d.ts",
+      "default": "./dist/admin/index.mjs"
+    },
+    "./capabilities": {
+      "types": "./dist/capabilities/index.d.ts",
+      "default": "./dist/capabilities/index.mjs"
+    },
     "./openapi": {
       "types": "./dist/openapi/index.d.ts",
       "default": "./dist/openapi/index.mjs"

@@ -417,15 +417,21 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // read whole, and of a selector value with a control character. No module entered the bundle. 26 B of headroom.
 // `./metrics-admin`, 7040 B (measured 7016 B): filters are read from a class instance, so its prototypes are walked
 // for anything but methods, and a filter whose value is `undefined` is dropped. Code only, no module added.
+// The capability contract: root 32398 B (measured 32368 B, 30 B of headroom). The root bundle gains the registry that reads
+// and validates contributions, its two option blocks and the split-out body-depth options; the growth is code. `./openapi`
+// 11807 B (measured 11797 B): the shared marker scan takes the marker to look for. `./capabilities`, 1344 B (measured
+// 1314 B), and `./admin`, 6470 B (measured 6440 B), are new subpaths.
 const BUDGETS = [
-  { name: '. (root)', path: 'dist/index.mjs', brotli: 29.8 * 1024 },
+  { name: '. (root)', path: 'dist/index.mjs', brotli: 32398 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
   { name: './health', path: 'dist/health/index.mjs', brotli: 0.5 * 1024 },
-  { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11.52 * 1024 },
+  { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11807 },
   { name: './metrics', path: 'dist/metrics/index.mjs', brotli: 0.5 * 1024 },
   { name: './http', path: 'dist/http/index.mjs', brotli: 9402 },
   { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7338 },
-  { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 7040 }
+  { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 7040 },
+  { name: './capabilities', path: 'dist/capabilities/index.mjs', brotli: 1344 },
+  { name: './admin', path: 'dist/admin/index.mjs', brotli: 6470 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

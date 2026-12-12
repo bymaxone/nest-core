@@ -5,7 +5,6 @@
  * @layer Configuration
  */
 import type {
-  BodyDepthOptions,
   BymaxCoreModuleOptions,
   EnvelopeOptions,
   HealthOptions,
@@ -13,6 +12,8 @@ import type {
   TelemetryOptions,
   TimingOptions
 } from './core.options'
+import type { BodyDepthOptions } from './core.options.body-depth'
+import type { CapabilitiesOptions } from './core.options.capabilities'
 
 /**
  * Each table is a `Record` over its interface's own keys, so the compiler rejects one that lacks an
@@ -53,6 +54,11 @@ export const METRICS_KEYS = {
   edgeProtected: 0,
   scrapeTimeoutMs: 0
 } satisfies Record<keyof MetricsOptions, 0>
+/** The options of `CapabilitiesOptions`. */
+export const CAPABILITIES_KEYS = { enabled: 0, maxAgeSeconds: 0 } satisfies Record<
+  keyof CapabilitiesOptions,
+  0
+>
 /** The options of `TelemetryOptions`. */
 export const TELEMETRY_KEYS = { enabled: 0, exposeTraceId: 0 } satisfies Record<
   keyof TelemetryOptions,
@@ -69,6 +75,7 @@ export const OPTION_KEYS = {
   shutdown: 0,
   openapi: 0,
   telemetry: 0,
+  capabilities: 0,
   environment: 0,
   // An extra of the module that `forRoot` hands over with the options; it is not read here.
   isGlobal: 0

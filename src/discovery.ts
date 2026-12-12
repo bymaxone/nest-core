@@ -61,6 +61,8 @@ export interface MarkedProvider {
    * class is anonymous.
    */
   readonly label: string
+  /** The marker's value, present when it is not `true`. */
+  readonly marker?: unknown
 }
 
 /**
@@ -136,13 +138,15 @@ const MAX_MARKED = 1000
  * @param discovery - Nest's discovery service, from `DiscoveryModule`.
  * @param reflector - Nest's metadata reader.
  * @param metadataKey - The marker key to match.
+ * @param isMarker - Which values of the key mark a provider. Default: `true` only.
  * @returns Every marked provider, unvalidated.
  * @throws Error When a marked provider is not a singleton.
  */
 export function findMarkedProviders(
   discovery: ProviderScanner,
   reflector: Reflector,
-  metadataKey: string
+  metadataKey: string,
+  isMarker: (marker: unknown) => boolean = (marker) => marker === true
 ): readonly MarkedProvider[] {
   const marked: MarkedProvider[] = []
   for (const wrapper of discovery.getProviders()) {
@@ -150,7 +154,8 @@ export function findMarkedProviders(
     if (typeof metatype !== 'function') {
       continue
     }
-    if (reflector.get<boolean>(metadataKey, metatype) !== true) {
+    const marker: unknown = reflector.get(metadataKey, metatype)
+    if (!isMarker(marker)) {
       continue
     }
     if (marked.length >= MAX_MARKED) {
@@ -159,7 +164,8 @@ export function findMarkedProviders(
         {}
       )
     }
-    marked.push(markedEntry(wrapper, metatype))
+    const entry = markedEntry(wrapper, metatype)
+    marked.push(marker === true ? entry : { ...entry, marker })
   }
   return marked
 }

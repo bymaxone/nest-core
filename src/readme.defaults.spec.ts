@@ -105,6 +105,7 @@ describe('README option tables', () => {
     expect([...blocks].sort()).toEqual(
       [
         'bodyDepth',
+        'capabilities',
         'envelope',
         'environment',
         'handlerTimeout',

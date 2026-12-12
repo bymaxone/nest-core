@@ -37,6 +37,7 @@ describe('the tables the options are read by', () => {
     expect(Object.keys(OPTION_SHAPE).sort()).toEqual(
       [
         'bodyDepth',
+        'capabilities',
         'envelope',
         'environment',
         'handlerTimeout',

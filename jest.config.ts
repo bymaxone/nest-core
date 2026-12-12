@@ -34,7 +34,9 @@ const config: Config = {
     '^@bymax-one/nest-core/openapi$': '<rootDir>/openapi/index.ts',
     '^@bymax-one/nest-core/metrics$': '<rootDir>/metrics/index.ts',
     '^@bymax-one/nest-core/http$': '<rootDir>/http/index.ts',
-    '^@bymax-one/nest-core/metrics-admin$': '<rootDir>/metrics-admin/index.ts'
+    '^@bymax-one/nest-core/metrics-admin$': '<rootDir>/metrics-admin/index.ts',
+    '^@bymax-one/nest-core/capabilities$': '<rootDir>/capabilities/index.ts',
+    '^@bymax-one/nest-core/admin$': '<rootDir>/admin/index.ts'
   },
   transform: {
     '^.+\\.ts$': [

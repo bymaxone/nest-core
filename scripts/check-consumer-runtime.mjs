@@ -96,6 +96,13 @@ const SUBPATHS = {
   './openapi': ['applyBymaxOpenApi'],
   './http': ['applyHttpFloors'],
   './metrics-admin': ['MetricsAdminModule', 'MetricsCatalogueService', 'MetricsSeriesService'],
+  './capabilities': [
+    'BymaxCapabilityContributor',
+    'BYMAX_CAPABILITY_CONTRACT_VERSION',
+    'BYMAX_CORE_CAPABILITIES',
+    'CapabilitiesService'
+  ],
+  './admin': ['BymaxCoreAdminModule', 'RuntimeDescriptionService'],
   './idempotency': ['BYMAX_IDEMPOTENCY_STORE', 'InMemoryIdempotencyStore'],
   './metrics': ['BymaxMetricsContributor', 'BYMAX_METRICS_CONTRIBUTOR_METADATA']
 }

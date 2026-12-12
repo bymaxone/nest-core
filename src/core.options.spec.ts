@@ -8,7 +8,12 @@
  * runtime.
  * Mocks: none (pure function).
  */
-import { BymaxCoreModuleOptions, DEFAULT_CORE_OPTIONS, normalizeCoreOptions } from './core.options'
+import {
+  DEFAULT_MAX_BODY_DEPTH,
+  BymaxCoreModuleOptions,
+  DEFAULT_CORE_OPTIONS,
+  normalizeCoreOptions
+} from './core.options'
 
 describe('normalizeCoreOptions', () => {
   /**
@@ -53,7 +58,8 @@ describe('normalizeCoreOptions', () => {
         operationSecurity: {},
         includeCoreSchemas: true
       },
-      telemetry: { enabled: false, exposeTraceId: false }
+      telemetry: { enabled: false, exposeTraceId: false },
+      capabilities: { enabled: false, maxAgeSeconds: 300 }
     })
   })
 
@@ -117,7 +123,8 @@ describe('normalizeCoreOptions', () => {
       },
       handlerTimeout: { enabled: true, timeoutMs: 5000, excludePaths: ['/uploads'] },
       shutdown: { deadlineMs: 20000 },
-      telemetry: { enabled: true, exposeTraceId: true }
+      telemetry: { enabled: true, exposeTraceId: true },
+      capabilities: { enabled: true, maxAgeSeconds: 0 }
     })
 
     expect(normalizeCoreOptions(given())).toEqual({
@@ -618,4 +625,23 @@ describe('metrics.scrapeTimeoutMs', () => {
       )
     }
   )
+
+  it.each([0, 1, 86_400])('accepts a public document max-age of %d seconds', (maxAgeSeconds) => {
+    expect(
+      normalizeCoreOptions({ capabilities: { maxAgeSeconds } }).capabilities.maxAgeSeconds
+    ).toBe(maxAgeSeconds)
+  })
+
+  it.each([-1, 86_401, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'refuses a public document max-age of %d',
+    (maxAgeSeconds) => {
+      expect(() => normalizeCoreOptions({ capabilities: { maxAgeSeconds } })).toThrow(
+        'capabilities.maxAgeSeconds'
+      )
+    }
+  )
+
+  it('publishes the default depth ceiling under the name the options module keeps', () => {
+    expect(DEFAULT_MAX_BODY_DEPTH).toBe(32)
+  })
 })

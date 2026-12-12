@@ -1,0 +1,65 @@
+/**
+ * Unit tests for the administration module options.
+ *
+ * Layer: unit.
+ * Goal: prove valid options resolve frozen with their defaults, and that each malformed option is
+ * refused with a message that starts `[BymaxCoreAdminModule]`, names the option and holds no value.
+ * Mocks: none.
+ */
+import { resolveCoreAdminOptions } from './admin.options'
+
+const SERVICE = { name: 'billing', version: '3.1.0' }
+
+describe('resolveCoreAdminOptions', () => {
+  it('mints an instance id and is not global by default', () => {
+    const resolved = resolveCoreAdminOptions({ runtime: { service: SERVICE } })
+
+    expect(resolved.runtime.service).toStrictEqual(SERVICE)
+    expect(resolved.runtime.instanceId).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/)
+    expect(resolved.isGlobal).toBe(false)
+    expect(Object.isFrozen(resolved)).toBe(true)
+    expect(Object.isFrozen(resolved.runtime)).toBe(true)
+    expect(Object.isFrozen(resolved.runtime.service)).toBe(true)
+  })
+
+  it('keeps what is given', () => {
+    const resolved = resolveCoreAdminOptions({
+      runtime: { service: SERVICE, instanceId: 'a'.repeat(100) },
+      isGlobal: true
+    })
+
+    expect(resolved.runtime.instanceId).toBe('a'.repeat(100))
+    expect(resolved.isGlobal).toBe(true)
+  })
+
+  it.each([
+    ['options', undefined],
+    ['runtime', {}],
+    ['runtime.service', { runtime: {} }],
+    ['runtime.service.name', { runtime: { service: { version: '1' } } }],
+    ['runtime.service.name', { runtime: { service: { name: '', version: '1' } } }],
+    ['runtime.service.name', { runtime: { service: { name: 'a'.repeat(101), version: '1' } } }],
+    ['runtime.service.version', { runtime: { service: { name: 'a', version: 'v\u001b[2J' } } }],
+    ['runtime.instanceId', { runtime: { service: SERVICE, instanceId: 'a\nb' } }],
+    ['runtime.instanceId', { runtime: { service: SERVICE, instanceId: 7 } }],
+    ['isGlobal', { runtime: { service: SERVICE }, isGlobal: 'yes' }]
+  ])('refuses %s', (name, given) => {
+    expect(() => resolveCoreAdminOptions(given)).toThrow(
+      new RegExp(`^\\[BymaxCoreAdminModule\\] .*${name.replaceAll('.', '\\.')}`)
+    )
+  })
+
+  it('refuses an option it does not document', () => {
+    expect(() => resolveCoreAdminOptions({ runtime: { service: SERVICE }, extra: 1 })).toThrow(
+      /^\[BymaxCoreAdminModule\] /
+    )
+  })
+
+  it('never writes the refused value', () => {
+    const value = `secret-token\u0000`
+
+    expect(() =>
+      resolveCoreAdminOptions({ runtime: { service: { name: value, version: '1' } } })
+    ).toThrow(expect.objectContaining({ message: expect.not.stringContaining('secret') }))
+  })
+})
