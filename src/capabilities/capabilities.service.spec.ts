@@ -8,6 +8,7 @@
  */
 import type { BymaxCoreModuleOptions } from '../core.options'
 import { normalizeCoreOptions } from '../core.options'
+import { OpenApiServedState } from '../openapi/openapi.served-state'
 import { CapabilitiesService } from './capabilities.service'
 import type { CapabilityEntry } from './capability.contract'
 import { BYMAX_CORE_CAPABILITIES } from './capability.contract'
@@ -18,9 +19,11 @@ function service(
   entries: Required<CapabilityEntry>[] = [],
   options: BymaxCoreModuleOptions = { capabilities: { enabled: true } }
 ): CapabilitiesService {
-  return new CapabilitiesService(normalizeCoreOptions(options), {
-    contributions: () => [{ capabilities: entries }]
-  })
+  return new CapabilitiesService(
+    normalizeCoreOptions(options),
+    { contributions: () => [{ capabilities: entries }] },
+    new OpenApiServedState()
+  )
 }
 
 const ON = { name: 'app.zeta', isEnabled: true, isPublic: true }
@@ -41,11 +44,15 @@ describe('CapabilitiesService', () => {
   })
 
   it('publishes nothing while capabilities are disabled', () => {
-    const subject = new CapabilitiesService(normalizeCoreOptions(), {
-      contributions: () => {
-        throw new Error('a disabled feature read the contributions')
-      }
-    })
+    const subject = new CapabilitiesService(
+      normalizeCoreOptions(),
+      {
+        contributions: () => {
+          throw new Error('a disabled feature read the contributions')
+        }
+      },
+      new OpenApiServedState()
+    )
 
     expect(subject.getPublicDocument()).toStrictEqual({ contractVersion: 1, capabilities: {} })
   })
@@ -54,7 +61,8 @@ describe('CapabilitiesService', () => {
     const contributions = jest.fn(() => [{ capabilities: [ON] }])
     const subject = new CapabilitiesService(
       normalizeCoreOptions({ capabilities: { enabled: true } }),
-      { contributions }
+      { contributions },
+      new OpenApiServedState()
     )
 
     subject.onApplicationBootstrap()
@@ -89,7 +97,8 @@ describe('CapabilitiesService', () => {
 describe('coreCapabilities', () => {
   it('reports every name of the tuple, off where the feature is off', () => {
     const entries = coreCapabilities(
-      normalizeCoreOptions({ health: { enabled: false }, metrics: { enabled: false } })
+      normalizeCoreOptions({ health: { enabled: false }, metrics: { enabled: false } }),
+      false
     )
 
     expect(entries.map(({ name }) => name)).toEqual([...BYMAX_CORE_CAPABILITIES])
@@ -102,10 +111,7 @@ describe('coreCapabilities', () => {
   })
 
   it('reports the features that are on', () => {
-    const entries = coreCapabilities({
-      ...normalizeCoreOptions({ metrics: { enabled: true } }),
-      openapi: { ...normalizeCoreOptions().openapi, enabled: true }
-    })
+    const entries = coreCapabilities(normalizeCoreOptions({ metrics: { enabled: true } }), true)
 
     expect(Object.fromEntries(entries.map(({ name, isEnabled }) => [name, isEnabled]))).toEqual({
       'core.openapi': true,

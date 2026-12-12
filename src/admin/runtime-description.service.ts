@@ -9,7 +9,12 @@ import { Inject, Injectable } from '@nestjs/common'
 import type { CapabilityEntry } from '../capabilities/capability.contract'
 import { coreCapabilities } from '../capabilities/core-capabilities'
 import type { ResolvedCoreOptions } from '../core.options'
-import { BYMAX_CAPABILITY_REGISTRY, BYMAX_CORE_OPTIONS } from '../core.tokens'
+import {
+  BYMAX_CAPABILITY_REGISTRY,
+  BYMAX_CORE_OPTIONS,
+  BYMAX_OPENAPI_SERVED_STATE
+} from '../core.tokens'
+import type { OpenApiServedState } from '../openapi/openapi.served-state'
 import { isProductionRuntime, runtimeEnvironmentName } from '../runtime.environment'
 import { CORE_VERSION } from '../version'
 import type { ResolvedCoreAdminOptions } from './admin.options'
@@ -35,7 +40,7 @@ export interface RuntimeFeatures {
   readonly isHealthEnabled: boolean
   /** The metrics endpoint and registry. */
   readonly isMetricsEnabled: boolean
-  /** The OpenAPI option is on and production does not suppress it. */
+  /** The OpenAPI option is on, `applyBymaxOpenApi` mounted the document and this is not production. */
   readonly isOpenApiServed: boolean
   /** Trace correlation. */
   readonly isTelemetryEnabled: boolean
@@ -87,13 +92,13 @@ interface ContributionSource {
 }
 
 /** The switches of the resolved core options. */
-function featuresOf(options: ResolvedCoreOptions): RuntimeFeatures {
+function featuresOf(options: ResolvedCoreOptions, isOpenApiServed: boolean): RuntimeFeatures {
   return Object.freeze({
     isEnvelopeEnabled: options.envelope.enabled,
     isTimingEnabled: options.timing.enabled,
     isHealthEnabled: options.health.enabled,
     isMetricsEnabled: options.metrics.enabled,
-    isOpenApiServed: options.openapi.enabled,
+    isOpenApiServed,
     isTelemetryEnabled: options.telemetry.enabled,
     isHandlerTimeoutEnabled: options.handlerTimeout.enabled,
     isBodyDepthEnabled: options.bodyDepth.enabled,
@@ -110,11 +115,13 @@ export class RuntimeDescriptionService {
    * @param admin - The administration options.
    * @param options - Resolved core options.
    * @param registry - What the contributors said.
+   * @param openapi - Whether the OpenAPI document was mounted.
    */
   constructor(
     @Inject(BYMAX_CORE_ADMIN_OPTIONS) private readonly admin: ResolvedCoreAdminOptions,
     @Inject(BYMAX_CORE_OPTIONS) private readonly options: ResolvedCoreOptions,
-    @Inject(BYMAX_CAPABILITY_REGISTRY) private readonly registry: ContributionSource
+    @Inject(BYMAX_CAPABILITY_REGISTRY) private readonly registry: ContributionSource,
+    @Inject(BYMAX_OPENAPI_SERVED_STATE) private readonly openapi: OpenApiServedState
   ) {}
 
   /**
@@ -124,6 +131,7 @@ export class RuntimeDescriptionService {
    */
   describeRuntime(): RuntimeDescription {
     const name = runtimeEnvironmentName(this.options.environment)
+    const isOpenApiServed = this.openapi.isServed(this.options)
     const libraries = [...this.registry.contributions()]
       .sort((left, right) => left.package.localeCompare(right.package))
       .map(({ package: packageName, version, capabilities }) =>
@@ -142,10 +150,10 @@ export class RuntimeDescriptionService {
       core: Object.freeze({
         package: '@bymax-one/nest-core' as const,
         version: CORE_VERSION,
-        capabilities: coreCapabilities(this.options)
+        capabilities: coreCapabilities(this.options, isOpenApiServed)
       }),
       libraries: Object.freeze(libraries),
-      features: featuresOf(this.options)
+      features: featuresOf(this.options, isOpenApiServed)
     })
   }
 }

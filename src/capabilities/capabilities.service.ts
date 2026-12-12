@@ -9,7 +9,12 @@ import { Inject, Injectable } from '@nestjs/common'
 import type { OnApplicationBootstrap } from '@nestjs/common'
 
 import type { ResolvedCoreOptions } from '../core.options'
-import { BYMAX_CAPABILITY_REGISTRY, BYMAX_CORE_OPTIONS } from '../core.tokens'
+import {
+  BYMAX_CAPABILITY_REGISTRY,
+  BYMAX_CORE_OPTIONS,
+  BYMAX_OPENAPI_SERVED_STATE
+} from '../core.tokens'
+import type { OpenApiServedState } from '../openapi/openapi.served-state'
 import { BYMAX_CAPABILITY_CONTRACT_VERSION } from './capability.contract'
 import type { CapabilityEntry } from './capability.contract'
 import { coreCapabilities } from './core-capabilities'
@@ -39,9 +44,14 @@ interface ContributionSource {
 interface Published {
   readonly document: PublicCapabilities
   readonly etag: string
+  /** Whether the OpenAPI document was mounted when this was built. */
+  readonly isOpenApiServed: boolean
 }
 
-/** Serves the public capability document, computed once. */
+/**
+ * Serves the public capability document. Contributions are fixed at boot; the one value that can
+ * change later is whether the OpenAPI document is mounted, and the document is rebuilt when it does.
+ */
 @Injectable()
 export class CapabilitiesService implements OnApplicationBootstrap {
   private published: Published | undefined
@@ -49,10 +59,12 @@ export class CapabilitiesService implements OnApplicationBootstrap {
   /**
    * @param options - Resolved core options.
    * @param registry - What the contributors said.
+   * @param openapi - Whether the OpenAPI document was mounted.
    */
   constructor(
     @Inject(BYMAX_CORE_OPTIONS) private readonly options: ResolvedCoreOptions,
-    @Inject(BYMAX_CAPABILITY_REGISTRY) private readonly registry: ContributionSource
+    @Inject(BYMAX_CAPABILITY_REGISTRY) private readonly registry: ContributionSource,
+    @Inject(BYMAX_OPENAPI_SERVED_STATE) private readonly openapi: OpenApiServedState
   ) {}
 
   /** Compute the document at bootstrap. */
@@ -63,7 +75,7 @@ export class CapabilitiesService implements OnApplicationBootstrap {
   /**
    * The public document, frozen. With `capabilities.enabled` off it holds no capability.
    *
-   * @returns The same object on every call.
+   * @returns The same object for as long as the document does not change.
    */
   getPublicDocument(): PublicCapabilities {
     return this.publish().document
@@ -80,12 +92,13 @@ export class CapabilitiesService implements OnApplicationBootstrap {
     })
   }
 
-  /** Build the document once, with its names sorted so equal content serializes equally. */
+  /** Build the document, with its names sorted so equal content serializes equally. */
   private publish(): Published {
-    if (this.published !== undefined) return this.published
+    const isOpenApiServed = this.openapi.isServed(this.options)
+    if (this.published?.isOpenApiServed === isOpenApiServed) return this.published
     const entries = this.options.capabilities.enabled
       ? [
-          ...coreCapabilities(this.options),
+          ...coreCapabilities(this.options, isOpenApiServed),
           ...this.registry.contributions().flatMap(({ capabilities }) => capabilities)
         ]
       : []
@@ -100,7 +113,7 @@ export class CapabilitiesService implements OnApplicationBootstrap {
       capabilities: Object.freeze(capabilities)
     })
     const digest = createHash('sha256').update(JSON.stringify(document)).digest('base64url')
-    this.published = { document, etag: `"${digest}"` }
+    this.published = { document, etag: `"${digest}"`, isOpenApiServed }
     return this.published
   }
 }

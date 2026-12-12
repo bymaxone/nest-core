@@ -25,6 +25,7 @@ import { Test } from '@nestjs/testing'
 import request from 'supertest'
 
 import { BymaxCoreModule } from '@bymax-one/nest-core'
+import { applyBymaxOpenApi } from '@bymax-one/nest-core/openapi'
 import { BymaxCoreAdminModule, RuntimeDescriptionService } from '@bymax-one/nest-core/admin'
 import {
   BYMAX_CAPABILITY_CONTRACT_VERSION,
@@ -227,6 +228,64 @@ describe('capabilities', () => {
     ).rejects.toMatchObject({
       claimed: 'realtime',
       contributors: ['CopiedCapabilities', 'RealtimeCapabilities']
+    })
+  })
+
+  describe('core.openapi', () => {
+    const DOCUMENTED = { ...ENABLED, openapi: { enabled: true }, environment: 'test' }
+    const previous = process.env['NODE_ENV']
+
+    afterEach(() => {
+      process.env['NODE_ENV'] = previous
+    })
+
+    /** What the public document and the description say about the OpenAPI document. */
+    function reported(running: INestApplication): unknown {
+      const description = running.get(RuntimeDescriptionService).describeRuntime()
+      return [
+        running.get(CapabilitiesService).getPublicDocument().capabilities['core.openapi'],
+        description.features.isOpenApiServed,
+        description.core.capabilities.find(({ name }) => name === 'core.openapi')?.isEnabled
+      ]
+    }
+
+    /** An application with the document enabled, initialized but not asked to mount it. */
+    async function documented(register: 'forRoot' | 'forRootAsync'): Promise<INestApplication> {
+      const core =
+        register === 'forRoot'
+          ? BymaxCoreModule.forRoot(DOCUMENTED)
+          : BymaxCoreModule.forRootAsync({ useFactory: () => DOCUMENTED })
+      const moduleRef = await Test.createTestingModule({
+        imports: [core, BymaxCoreAdminModule.forRoot({ runtime: RUNTIME })]
+      }).compile()
+      return moduleRef.createNestApplication({ logger: false })
+    }
+
+    it.each(['forRoot', 'forRootAsync'] as const)(
+      'is off while the document was not mounted and on once it was, with %s',
+      async (register) => {
+        app = await documented(register)
+        const capabilities = app.get(CapabilitiesService)
+        const before = capabilities.getPublicCacheHeaders().etag
+
+        expect(reported(app)).toEqual([false, false, false])
+
+        await applyBymaxOpenApi(app)
+        await app.init()
+
+        expect(reported(app)).toEqual([true, true, true])
+        expect(capabilities.getPublicCacheHeaders().etag).not.toBe(before)
+      }
+    )
+
+    it('stays off in production, whatever applyBymaxOpenApi is asked', async () => {
+      process.env['NODE_ENV'] = 'production'
+      app = await documented('forRoot')
+
+      await applyBymaxOpenApi(app)
+      await app.init()
+
+      expect(reported(app)).toEqual([false, false, false])
     })
   })
 })

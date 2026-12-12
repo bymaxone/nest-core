@@ -32,7 +32,7 @@ import { ApplicationConfig, DiscoveryService, Reflector } from '@nestjs/core'
 import type * as Swagger from '@nestjs/swagger'
 
 import type { ResolvedCoreOptions, ResolvedOpenApiOptions } from '../core.options'
-import { BYMAX_CORE_OPTIONS } from '../core.tokens'
+import { BYMAX_CORE_OPTIONS, BYMAX_OPENAPI_SERVED_STATE } from '../core.tokens'
 import { escapeUnseen } from '../escape-unseen'
 import { assertObjectPrototypeClean } from '../object-prototype'
 import { isProductionRuntime, runtimeEnvironmentName } from '../runtime.environment'
@@ -43,6 +43,7 @@ import type { HandlerIdMap, ResolvedContribution } from './openapi.contribution'
 import { augmentDocument, unsecuredOperations } from './openapi.document'
 import { loadSwagger } from './openapi.loader'
 import type { SwaggerModuleSurface } from './openapi.loader'
+import type { OpenApiServedState } from './openapi.served-state'
 import { own } from './openapi.shape'
 
 /** Why the document was not mounted. */
@@ -370,7 +371,21 @@ function scanApplication(
   )
 }
 
-/** Mount the document and its UI, handing the peer options with no prototype. */
+/**
+ * Record the mount where the capability document and the runtime description read it. An
+ * application that bound the core options itself has no such record, and nothing reads one there.
+ */
+function recordServed(app: INestApplication): void {
+  let state: OpenApiServedState
+  try {
+    state = app.get<OpenApiServedState>(BYMAX_OPENAPI_SERVED_STATE)
+  } catch {
+    return
+  }
+  state.markServed()
+}
+
+/** Mount the document and its UI, handing the peer options with no prototype, and record it. */
 function mountDocument(
   swagger: SwaggerModuleSurface,
   app: INestApplication,
@@ -385,6 +400,7 @@ function mountDocument(
     document,
     withoutPrototype({ jsonDocumentUrl: options.jsonPath })
   )
+  recordServed(app)
 }
 
 /** Log that the document is up, and where: the only feedback a developer gets that it is. */

@@ -421,17 +421,20 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // and validates contributions, its two option blocks and the split-out body-depth options; the growth is code. `./openapi`
 // 11807 B (measured 11797 B): the shared marker scan takes the marker to look for. `./capabilities`, 1344 B (measured
 // 1314 B), and `./admin`, 6470 B (measured 6440 B), are new subpaths.
+// `core.openapi` follows the mount: root 32575 B (measured 32545 B), `./openapi` 11888 B (measured 11858 B),
+// `./capabilities` 1456 B (measured 1426 B) and `./admin` 6559 B (measured 6529 B). The growth is the served-state
+// record, its token and the rebuild of the document when the mount happens; 30 B of headroom each.
 const BUDGETS = [
-  { name: '. (root)', path: 'dist/index.mjs', brotli: 32398 },
+  { name: '. (root)', path: 'dist/index.mjs', brotli: 32575 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
   { name: './health', path: 'dist/health/index.mjs', brotli: 0.5 * 1024 },
-  { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11807 },
+  { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11888 },
   { name: './metrics', path: 'dist/metrics/index.mjs', brotli: 0.5 * 1024 },
   { name: './http', path: 'dist/http/index.mjs', brotli: 9402 },
   { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7338 },
   { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 7040 },
-  { name: './capabilities', path: 'dist/capabilities/index.mjs', brotli: 1344 },
-  { name: './admin', path: 'dist/admin/index.mjs', brotli: 6470 }
+  { name: './capabilities', path: 'dist/capabilities/index.mjs', brotli: 1456 },
+  { name: './admin', path: 'dist/admin/index.mjs', brotli: 6559 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

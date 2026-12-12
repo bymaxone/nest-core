@@ -8,6 +8,7 @@
  */
 import type { BymaxCoreModuleOptions } from '../core.options'
 import { normalizeCoreOptions } from '../core.options'
+import { OpenApiServedState } from '../openapi/openapi.served-state'
 import { CORE_VERSION } from '../version'
 import { resolveCoreAdminOptions } from './admin.options'
 import { RuntimeDescriptionService } from './runtime-description.service'
@@ -16,14 +17,16 @@ import type { RuntimeLibrary } from './runtime-description.service'
 /** A service over `options` and `libraries`. */
 function service(
   options: BymaxCoreModuleOptions = {},
-  libraries: RuntimeLibrary[] = []
+  libraries: RuntimeLibrary[] = [],
+  openapi = new OpenApiServedState()
 ): RuntimeDescriptionService {
   return new RuntimeDescriptionService(
     resolveCoreAdminOptions({
       runtime: { service: { name: 'billing', version: '3.1.0' }, instanceId: 'one' }
     }),
     normalizeCoreOptions(options),
-    { contributions: () => libraries }
+    { contributions: () => libraries },
+    openapi
   )
 }
 
@@ -125,15 +128,26 @@ describe('RuntimeDescriptionService', () => {
     expect(Object.entries(features).filter(([, on]) => on)).toEqual([[feature, true]])
   })
 
-  it('reports the document as served only outside production', () => {
+  it('reports the document as served only once mounted, enabled and outside production', () => {
     process.env['NODE_ENV'] = 'test'
+    const state = new OpenApiServedState()
+    const served = (enabled: boolean): boolean =>
+      service({ openapi: { enabled } }, [], state).describeRuntime().features.isOpenApiServed
 
-    expect(service({ openapi: { enabled: true } }).describeRuntime().features.isOpenApiServed).toBe(
-      true
-    )
+    expect(served(true)).toBe(false)
+    state.markServed()
+    expect(served(true)).toBe(true)
+    expect(served(false)).toBe(false)
+  })
+
+  it('reports a mounted document as off once the runtime is production', () => {
+    process.env['NODE_ENV'] = 'test'
+    const state = new OpenApiServedState()
+    state.markServed()
+    const subject = service({ openapi: { enabled: true } }, [], state)
+
     process.env['NODE_ENV'] = 'production'
-    expect(service({ openapi: { enabled: true } }).describeRuntime().features.isOpenApiServed).toBe(
-      false
-    )
+
+    expect(subject.describeRuntime().features.isOpenApiServed).toBe(false)
   })
 })

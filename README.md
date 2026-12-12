@@ -2262,13 +2262,17 @@ both; and past 200 contributors.
 
 `BYMAX_CORE_CAPABILITIES` is the tuple of them.
 
-| Name                  | On when                               | Public |
-| --------------------- | ------------------------------------- | ------ |
-| `core.openapi`        | `openapi.enabled`, outside production | yes    |
-| `core.routeCatalogue` | never: not offered yet                | no     |
-| `core.metrics`        | `metrics.enabled`                     | no     |
-| `core.health`         | `health.enabled`                      | no     |
-| `core.rateLimit`      | never: not offered yet                | no     |
+| Name                  | On when                           | Public |
+| --------------------- | --------------------------------- | ------ |
+| `core.openapi`        | the document is served, see below | yes    |
+| `core.routeCatalogue` | never: not offered yet            | no     |
+| `core.metrics`        | `metrics.enabled`                 | no     |
+| `core.health`         | `health.enabled`                  | no     |
+| `core.rateLimit`      | never: not offered yet            | no     |
+
+`core.openapi` is on when `openapi.enabled` is set, `applyBymaxOpenApi` has mounted the document in
+this application and the runtime is not production. It is read on each call, so the document and its
+`etag` change when the mount happens.
 
 ### Serving the public document
 
@@ -2373,7 +2377,8 @@ export class RuntimeController {
 
 `RuntimeFeatures`: `isEnvelopeEnabled`, `isTimingEnabled`, `isHealthEnabled`, `isMetricsEnabled`,
 `isOpenApiServed`, `isTelemetryEnabled`, `isHandlerTimeoutEnabled`, `isBodyDepthEnabled` and
-`isCapabilitiesEnabled`; while the last is off, `libraries` is empty.
+`isCapabilitiesEnabled`; while the last is off, `libraries` is empty. `isOpenApiServed` follows the
+same rule as `core.openapi`.
 
 ### What must stay private
 
