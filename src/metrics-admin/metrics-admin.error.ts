@@ -70,13 +70,15 @@ interface ForeignFailure {
   readonly cause: { readonly code: unknown }
 }
 
-/** A field when it is a bare token, which has no room for a header or a URL. */
-function token(read: () => unknown): string | undefined {
+/** An error class name, and a system or library error code: the shapes worth keeping. */
+const ERROR_NAME = /^(?:[A-Z][A-Za-z]{0,40})?Error$/
+const ERROR_CODE = /^[A-Z][A-Z0-9_]{1,63}$/
+
+/** A field when it has the given shape, so that a header or a URL written into it is dropped. */
+function shaped(shape: RegExp, read: () => unknown): string | undefined {
   try {
     const value = read()
-    return typeof value === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(value)
-      ? value
-      : undefined
+    return typeof value === 'string' && shape.test(value) ? value : undefined
   } catch {
     return undefined
   }
@@ -90,8 +92,9 @@ function sanitised(failure: unknown): Error {
   if (failure instanceof StoreFault) return failure
   const foreign = failure as ForeignFailure
   const cause = new Error('the store request failed')
-  cause.name = token(() => foreign.name) ?? 'Error'
-  const code = token(() => foreign.code) ?? token(() => foreign.cause.code)
+  cause.name = shaped(ERROR_NAME, () => foreign.name) ?? 'Error'
+  const code =
+    shaped(ERROR_CODE, () => foreign.code) ?? shaped(ERROR_CODE, () => foreign.cause.code)
   return code === undefined ? cause : Object.assign(cause, { code })
 }
 

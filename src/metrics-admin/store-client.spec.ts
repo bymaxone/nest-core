@@ -1,7 +1,6 @@
 /**
  * Tests for the store client: GET only, the deadline and caller signal, the streamed byte cap, and
- * every failure mapped to core.store_unavailable with the original on cause and nothing secret in
- * the message.
+ * every failure mapped to core.store_unavailable with nothing secret in the message or on cause.
  * @layer infrastructure
  */
 import { inspect } from 'node:util'

@@ -83,6 +83,27 @@ describe('MetricsAdminError', () => {
     expect(inspect(cause)).not.toContain('secret')
   })
 
+  it.each([
+    ['a credential with the shape of an identifier', 's3cr3t', 's3cr3t'],
+    ['a mixed-case credential', 'AbC123def', 'AbC123def'],
+    ['text before the shape', 'x TypeError', 'x ECONNRESET'],
+    ['text after the shape', 'TypeError x', 'ECONNRESET x'],
+    ['one character too many', `${'A'.repeat(42)}Error`, 'A'.repeat(65)],
+    ['a single character', 'E', 'E']
+  ])('drops a name and code that are %s', (_label, name, code) => {
+    const cause = storeUnavailable({ name, code }).cause as Error
+    expect(cause.name).toBe('Error')
+    expect(cause).not.toHaveProperty('code')
+  })
+
+  it.each([
+    ['Error', 'E1'],
+    ['AbortError', 'UND_ERR_SOCKET'],
+    [`${'a'.repeat(40).replace('a', 'A')}AError`, 'A'.repeat(64)]
+  ])('keeps the name %s and the code %s', (name, code) => {
+    expect(storeUnavailable({ name, code }).cause).toMatchObject({ name, code })
+  })
+
   it('keeps a failure this package raised, with its own words', () => {
     const fault = new StoreFault('unexpected response')
     expect(storeUnavailable(fault).cause).toBe(fault)
