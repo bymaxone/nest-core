@@ -15,8 +15,10 @@
  *      `headers` and `signal`, with no spread and no `body`. Any other `fetch` call, in any file
  *      and under any callee spelling, fails: no file is exempt.
  *   2. A reference named `fetch` that is not that callee, a type position, a declaration name, or
- *      one of the three reads a validator makes (`x.fetch !== undefined`, `typeof x.fetch`,
- *      `{ fetch: x.fetch }`) fails, since a copy can be called later where the gate cannot see it.
+ *      one of the three reads the options validator makes fails, since a copy can be called later
+ *      where the gate cannot see it. Those reads are `typeof raw.fetch`, `raw.fetch !== undefined`
+ *      and `fetch: raw.fetch`, and they count only in `metrics-admin.options.ts` and only on `raw`.
+ *      An element access whose key is not a number literal fails, so no spelling of a key hides one.
  *   3. A `method` property anywhere in the subpath must be the literal `GET`.
  *   4. No value import or `require` of anything but a relative path or `@nestjs/common`: in
  *      particular no `http`, `https`, `net`, `tls`, `dgram`, `child_process`, `cluster`, `module`,
@@ -45,7 +47,7 @@
  */
 
 import { readdirSync, readFileSync } from 'node:fs'
-import { basename, dirname, join, relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import ts from 'typescript'
@@ -53,8 +55,12 @@ import ts from 'typescript'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const DIR = process.argv[2] ? resolve(process.argv[2]) : join(ROOT, 'src', 'metrics-admin')
 
-/** The only file allowed to read the `fetch` option without calling it. */
+/** The only file allowed to hold the request call, by its path under the subpath. */
 const STORE_CLIENT = 'store-client.ts'
+
+/** The only file allowed to read the `fetch` option without calling it, and the name it reads it from. */
+const OPTIONS_FILE = 'metrics-admin.options.ts'
+const OPTIONS_NAME = 'raw'
 
 /** The only keys a fetch init may hold. */
 const INIT_KEYS = new Set(['method', 'redirect', 'headers', 'signal'])
@@ -281,7 +287,7 @@ function isStoreFetchCallee(node) {
 /** Why a `fetch` call is not the one allowed request, or null. `seen` counts calls per file. */
 function fetchCallViolation(call, file, seen) {
   seen.count += 1
-  if (basename(file) !== STORE_CLIENT) return `calls fetch outside ${STORE_CLIENT}`
+  if (file !== STORE_CLIENT) return `calls fetch outside ${STORE_CLIENT}`
   if (seen.count > 1) return 'calls fetch more than once'
   if (!isStoreFetchCallee(call.expression)) {
     return 'calls fetch other than through (this.options.fetch ?? globalThis.fetch)'
@@ -324,12 +330,23 @@ function destinationViolation(node, file, seen) {
   return named ? bindingViolation(node) : null
 }
 
-/** Whether a non-call `x.fetch` is one of the three reads an options validator makes. */
-function isOptionRead(node) {
+/**
+ * Whether a non-call `raw.fetch` is one of the three reads the options validator makes, written in
+ * the options file with its own `raw`: `typeof raw.fetch`, `raw.fetch !== undefined` and the
+ * initializer of a plain `fetch:` key. Every other spelling of a read fails closed.
+ */
+function isOptionRead(node, file) {
   const parent = node.parent
-  if (!ts.isPropertyAccessExpression(node)) return false
+  if (file !== OPTIONS_FILE || !ts.isPropertyAccessExpression(node)) return false
+  if (!ts.isIdentifier(node.expression) || node.expression.text !== OPTIONS_NAME) return false
   if (ts.isTypeOfExpression(parent)) return true
-  if (ts.isPropertyAssignment(parent) && parent.initializer === node) return true
+  if (
+    ts.isPropertyAssignment(parent) &&
+    parent.initializer === node &&
+    parent.name.text === 'fetch'
+  ) {
+    return true
+  }
   return (
     ts.isBinaryExpression(parent) &&
     [ts.SyntaxKind.ExclamationEqualsEqualsToken, ts.SyntaxKind.EqualsEqualsEqualsToken].includes(
@@ -549,6 +566,11 @@ function check(source, file) {
       DENIED_MEMBERS.has(node.argumentExpression.text)
     ) {
       add(node, `uses ${node.argumentExpression.text}, which calls a member by reference`)
+    } else if (
+      ts.isElementAccessExpression(node) &&
+      !ts.isNumericLiteral(node.argumentExpression)
+    ) {
+      add(node, 'reads a member by a key other than a number literal')
     }
     if (ts.isIdentifier(node) && node.text === 'fetch' && !isNonValueFetch(node)) {
       const own =
@@ -567,7 +589,7 @@ function check(source, file) {
         ))
           break
       }
-      if (!calleeOfJudged && !isOptionRead(own))
+      if (!calleeOfJudged && !isOptionRead(own, file))
         add(node, 'references fetch other than by calling it with a literal GET')
     }
     ts.forEachChild(node, visit)

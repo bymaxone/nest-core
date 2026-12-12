@@ -285,7 +285,8 @@ export class MetricsSeriesService {
         ? metric.name
         : groupBy
             .map(
-              (name) => `${name}=${Object.hasOwn(series.metric, name) ? series.metric[name] : ''}`
+              (name) =>
+                `${name}=${Object.entries(series.metric).find(([key]) => key === name)?.[1] ?? ''}`
             )
             .join(',')
     const points = series.values.flatMap(([seconds, text]): [number, number][] => {

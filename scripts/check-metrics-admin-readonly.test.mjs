@@ -419,6 +419,103 @@ describe('metrics-admin read-only gate: what fails', () => {
     assert.match(result.output, /references fetch other than by calling it/)
   })
 
+  // Scenario: every form an options read can take, in the options file and elsewhere.
+  // Rule: only `typeof raw.fetch`, `raw.fetch !== undefined` and `fetch: raw.fetch`, written with the
+  // validator's `raw` in metrics-admin.options.ts, are exempt; every other form fails closed.
+  const OPTIONS = 'metrics-admin.options.ts'
+  const optionReadForms = [
+    [
+      'an alias key over the global',
+      "const f = { alias: globalThis.fetch }.alias\n  await f(o.target, { method: 'GET' })",
+      OPTIONS
+    ],
+    [
+      'a fetch key over the global',
+      "const f = { fetch: globalThis.fetch }.fetch\n  await f(o.target, { method: 'GET' })",
+      OPTIONS
+    ],
+    [
+      'an alias key over raw',
+      "const f = { alias: raw.fetch }.alias\n  await f(o.target, { method: 'GET' })",
+      OPTIONS
+    ],
+    [
+      'a computed key over raw',
+      "const f = { ['fe' + 'tch']: raw.fetch }['fe' + 'tch']\n  await f(o.target, { method: 'GET' })",
+      OPTIONS
+    ],
+    [
+      'a computed key over the global',
+      "const f = { ['fe' + 'tch']: globalThis.fetch }['fe' + 'tch']\n  await f(o.target, { method: 'GET' })",
+      OPTIONS
+    ],
+    [
+      'a shorthand over the global',
+      "const f = { fetch }.fetch\n  await f(o.target, { method: 'GET' })",
+      OPTIONS
+    ],
+    [
+      'a spread of raw',
+      "const c = { ...raw }\n  await c.fetch(o.target, { method: 'GET' })",
+      OPTIONS
+    ],
+    [
+      'a renaming destructure',
+      "const { fetch: f } = raw\n  await f(o.target, { method: 'GET' })",
+      OPTIONS
+    ],
+    [
+      'a shorthand destructure',
+      "const { fetch } = raw\n  await fetch(o.target, { method: 'GET' })",
+      OPTIONS
+    ],
+    [
+      'a quoted key over raw',
+      "const f = { 'fetch': raw.fetch }.fetch\n  await f(o.target, { method: 'GET' })",
+      OPTIONS
+    ],
+    [
+      'a nested object',
+      "const f = { a: { fetch: raw.fetch } }.a.fetch\n  await f(o.target, { method: 'GET' })",
+      OPTIONS
+    ],
+    [
+      'an element access',
+      "const f = raw['fetch']\n  await f(o.target, { method: 'GET' })",
+      OPTIONS
+    ],
+    ['a typeof of another object', 'return typeof o.fetch', OPTIONS],
+    ['a comparison of another object', 'return o.fetch !== undefined', OPTIONS],
+    ['a fetch key outside the options file', 'return { fetch: raw.fetch }', 'other.ts'],
+    ['a typeof outside the options file', 'return typeof raw.fetch', 'other.ts'],
+    ['a comparison outside the options file', 'return raw.fetch !== undefined', 'other.ts'],
+    [
+      'a fetch key in a nested options file',
+      'return { fetch: raw.fetch }',
+      'deep/metrics-admin.options.ts'
+    ]
+  ]
+  for (const [label, snippet, file] of optionReadForms) {
+    it(`fails ${label}`, () => {
+      const result = run({
+        [file]: `export async function read(raw: any, o: any) {\n  ${snippet}\n}\n`
+      })
+      assert.notEqual(result.status, 0, result.output)
+      assert.match(
+        result.output,
+        /references fetch other than by calling it|calls fetch|reads a member by a key/
+      )
+    })
+  }
+
+  // Scenario: a second store-client.ts in a subdirectory carries a fetch call of its own.
+  // Rule: the one call site is the root store-client.ts; a same-named file elsewhere is not it.
+  it('fails the call site in a nested store-client.ts', () => {
+    const result = run({ 'deep/store-client.ts': STORE_CLIENT })
+    assert.notEqual(result.status, 0, result.output)
+    assert.match(result.output, /calls fetch outside store-client\.ts/)
+  })
+
   // Scenario: the gate is pointed at a nested directory.
   // Rule: nested sources are read.
   it('reads nested directories', () => {
