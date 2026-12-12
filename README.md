@@ -1822,7 +1822,7 @@ core module owns, so enable that one too.
 | Option                  | Default   | Meaning                                                                                                                                                                    |
 | ----------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `storeUrl`              | none      | Absolute `http(s)` base URL, no credentials, query or fragment. Unset: reads refuse with `core.not_configured`. A malformed one fails boot with `MetricsAdminConfigError`. |
-| `authorization`         | none      | The `Authorization` header sent to the store. Never logged, returned or placed in an error.                                                                                |
+| `authorization`         | none      | The `Authorization` header sent to the store. Never logged, returned or placed in an error. A value `Headers` refuses fails boot.                                          |
 | `selector`              | none      | Label equalities added to every query, for a store shared with other services. A caller cannot override it.                                                                |
 | `scrapeIntervalSeconds` | `15`      | The store's scrape interval. The rate window is at least four scrapes, so a rate is never taken over one sample.                                                           |
 | `retentionHours`        | `360`     | How long the store keeps samples; reported by `describeConfig`.                                                                                                            |
@@ -1840,7 +1840,8 @@ the rate window never exceeds `maxWindowMs`. Without a `selector`, a Prometheus 
 service that publishes the same metric names into one result; set `selector` to pin your own.
 
 **Errors.** Every failure is a `MetricsAdminError` (an `HttpException`) whose body is `{ code, message }`, with the
-original error on `cause`. A message holds no URL, header or response body.
+failure it wraps on `cause`. A message holds no URL, header or response body. For a transport or parser failure,
+`cause` keeps the name and code only.
 
 | Code                     | Status | When                                                                                                                                |
 | ------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------- |
