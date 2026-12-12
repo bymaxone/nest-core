@@ -28,7 +28,10 @@ import { Test } from '@nestjs/testing'
 import request from 'supertest'
 
 import { BymaxCoreModule } from '../core.module'
+import type { ResolvedCoreOptions } from '../core.options'
+import { BYMAX_CORE_OPTIONS, BYMAX_OPENAPI_SERVED_STATE } from '../core.tokens'
 import { applyBymaxOpenApi } from './openapi.bootstrap'
+import type { OpenApiServedState } from './openapi.served-state'
 import { bootApp, ExampleController, logged, LOG_CONTEXT } from './__tests__/bootstrap.harness'
 
 /** Every operation id in a document, in document order. */
@@ -158,6 +161,19 @@ describe('applyBymaxOpenApi', () => {
     const outcome = await applyBymaxOpenApi(app)
 
     expect(outcome).toEqual({ mounted: false, reason: 'production' })
+  })
+
+  // The mount is what turns `core.openapi` on, so it has to reach the state the core module holds.
+  it('records the mount on the served state', async () => {
+    process.env['NODE_ENV'] = 'development'
+    app = await bootApp({ openapi: { enabled: true } })
+    const state = app.get<OpenApiServedState>(BYMAX_OPENAPI_SERVED_STATE)
+    const options = app.get<ResolvedCoreOptions>(BYMAX_CORE_OPTIONS)
+    const before = state.isServed(options)
+
+    await applyBymaxOpenApi(app)
+
+    expect([before, state.isServed(options)]).toEqual([false, true])
   })
 
   /**
