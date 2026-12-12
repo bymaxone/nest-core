@@ -27,8 +27,6 @@ import type { INestApplication, Type } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import request from 'supertest'
 
-import { DiscoveryService } from '@nestjs/core'
-
 import { BymaxCoreModule } from '../core.module'
 import { applyBymaxOpenApi } from './openapi.bootstrap'
 import { bootApp, ExampleController, logged, LOG_CONTEXT } from './__tests__/bootstrap.harness'
@@ -277,22 +275,6 @@ describe('applyBymaxOpenApi', () => {
   })
 
   /**
-   * The original resolution failure survives. Edge case: chained cause.
-   *
-   * The guidance replaces Nest's message, so without chaining the underlying
-   * error the actual container failure would be lost — leaving no way to tell a
-   * missing registration apart from a different resolution problem.
-   */
-  it('chains the container failure as the error cause', async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [BareModule] }).compile()
-    app = moduleRef.createNestApplication()
-
-    await expect(applyBymaxOpenApi(app)).rejects.toMatchObject({
-      cause: expect.any(Error)
-    })
-  })
-
-  /**
    * The scrape route is removed when disabled under every versioning shape, and is documented
    * nowhere under a version segment: the controllers are `VERSION_NEUTRAL`, so each row names the
    * path a versioned controller would have produced beside `/metrics`.
@@ -402,33 +384,6 @@ describe('applyBymaxOpenApi', () => {
       paths['/api/health/live']?.get.responses[200].content['application/json']?.schema
     ).toEqual({
       $ref: '#/components/schemas/BymaxHealthResponse'
-    })
-  })
-
-  /**
-   * An unavailable provider scan degrades to no contributions. Edge case.
-   *
-   * `DiscoveryModule` is imported only when a marker scan can run, and while
-   * enabling the document now imports it, a consumer can still reach this
-   * helper on an application that does not. Refusing to mount a document
-   * because an optional library description could not be collected would be a
-   * poor trade for a feature that is documentation.
-   */
-  it('mounts the document when the provider scan is unavailable', async () => {
-    process.env['NODE_ENV'] = 'test'
-    app = await bootApp({ openapi: { enabled: true } })
-    const realGet = app.get.bind(app)
-    jest.spyOn(app, 'get').mockImplementation((token: unknown, ...rest: unknown[]) => {
-      if (token === DiscoveryService) {
-        throw new Error('not provided')
-      }
-      return (realGet as (...args: unknown[]) => unknown)(token, ...rest)
-    })
-
-    await expect(applyBymaxOpenApi(app)).resolves.toEqual({
-      mounted: true,
-      path: 'docs',
-      discarded: []
     })
   })
 

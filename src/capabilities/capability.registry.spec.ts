@@ -43,11 +43,10 @@ function scanner(...types: { new (): unknown }[]): ProviderScanner {
         metatype,
         instance: new metatype(),
         name: metatype.name,
-        token: metatype,
         isDependencyTreeStatic: () => true,
         isTransient: false
       }))
-  } as unknown as ProviderScanner
+  } satisfies ProviderScanner
 }
 
 /** A registry over `types`. */

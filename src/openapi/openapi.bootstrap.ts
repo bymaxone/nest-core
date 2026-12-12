@@ -27,7 +27,7 @@
  * @layer Bootstrap
  */
 import { Logger } from '@nestjs/common'
-import type { INestApplication } from '@nestjs/common'
+import type { INestApplication, InjectionToken } from '@nestjs/common'
 import { ApplicationConfig, DiscoveryService, ModulesContainer, Reflector } from '@nestjs/core'
 import type * as Swagger from '@nestjs/swagger'
 
@@ -97,19 +97,29 @@ const OPTIONS_UNRESOLVED_MESSAGE =
   'or import it into the module you bootstrap.'
 
 /**
+ * Every instance bound to `token`, in whichever modules bind it. The containers are read directly
+ * because `app.get` on an unbound token ends the process on a `NestFactory` application.
+ */
+function boundInstances<T>(app: INestApplication, token: InjectionToken): readonly T[] {
+  return [...app.get(ModulesContainer).values()].flatMap(({ providers }) => {
+    const instance = providers.get(token)?.instance as T | undefined
+    return instance === undefined ? [] : [instance]
+  })
+}
+
+/**
  * Read the resolved options out of the running application.
  *
  * @param app - The initialized Nest application.
  * @returns The resolved core options snapshot.
- * @throws Error When `BymaxCoreModule` is not registered, rethrown with guidance
- *   rather than surfacing Nest's generic unknown-token message.
+ * @throws Error When no module binds `BYMAX_CORE_OPTIONS`, with what to register.
  */
 function resolveCoreOptions(app: INestApplication): ResolvedCoreOptions {
-  try {
-    return app.get<ResolvedCoreOptions>(BYMAX_CORE_OPTIONS)
-  } catch (cause) {
-    throw new Error(OPTIONS_UNRESOLVED_MESSAGE, { cause })
+  const [options] = boundInstances<ResolvedCoreOptions>(app, BYMAX_CORE_OPTIONS)
+  if (options === undefined) {
+    throw new Error(OPTIONS_UNRESOLVED_MESSAGE)
   }
+  return options
 }
 
 /**
@@ -223,15 +233,10 @@ function readContributions(
   app: INestApplication,
   handlers: HandlerIdMap
 ): readonly ResolvedContribution[] {
-  let discovery: DiscoveryService
-  let reflector: Reflector
-  try {
-    discovery = app.get(DiscoveryService)
-    reflector = app.get(Reflector)
-  } catch {
-    return []
-  }
-  return collectContributions(discovery, reflector, handlers)
+  const [discovery] = boundInstances<DiscoveryService>(app, DiscoveryService)
+  return discovery === undefined
+    ? []
+    : collectContributions(discovery, app.get(Reflector), handlers)
 }
 
 /**
@@ -371,15 +376,10 @@ function scanApplication(
   )
 }
 
-/**
- * Mark every served state the application holds as mounted. The containers are read directly
- * because `app.get` on an unbound token ends the process on a `NestFactory` application.
- */
+/** Mark every served state the application holds as mounted. */
 function recordServed(app: INestApplication): void {
-  for (const { providers } of app.get(ModulesContainer).values()) {
-    const wrapper = providers.get(BYMAX_OPENAPI_SERVED_STATE)
-    const state = wrapper?.instance as OpenApiServedState | undefined
-    state?.markServed()
+  for (const state of boundInstances<OpenApiServedState>(app, BYMAX_OPENAPI_SERVED_STATE)) {
+    state.markServed()
   }
 }
 
