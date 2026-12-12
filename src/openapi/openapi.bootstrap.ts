@@ -115,7 +115,7 @@ function boundInstances<T>(app: INestApplication, token: InjectionToken): readon
  * @throws Error When no module binds `BYMAX_CORE_OPTIONS`, with what to register.
  */
 function resolveCoreOptions(app: INestApplication): ResolvedCoreOptions {
-  const [options] = boundInstances<ResolvedCoreOptions>(app, BYMAX_CORE_OPTIONS)
+  const options = boundInstances<ResolvedCoreOptions>(app, BYMAX_CORE_OPTIONS).at(-1)
   if (options === undefined) {
     throw new Error(OPTIONS_UNRESOLVED_MESSAGE)
   }

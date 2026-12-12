@@ -13,6 +13,7 @@ import { DiscoveryModule, NestFactory } from '@nestjs/core'
 import { Test } from '@nestjs/testing'
 
 import { normalizeCoreOptions } from '../core.options'
+import type { ResolvedCoreOptions } from '../core.options'
 import { BYMAX_CORE_OPTIONS } from '../core.tokens'
 import { ExampleController } from './__tests__/bootstrap.harness'
 import { applyBymaxOpenApi } from './openapi.bootstrap'
@@ -71,6 +72,26 @@ describe('applyBymaxOpenApi with a binding missing', () => {
       path: 'docs',
       discarded: []
     })
+  })
+
+  // Two modules may bind the options; the one read is the one `app.get` answers with.
+  it('reads the last binding where the options are bound twice', async () => {
+    const bound = (path: string): Type<unknown> =>
+      rootModule({
+        providers: [
+          {
+            provide: BYMAX_CORE_OPTIONS,
+            useValue: normalizeCoreOptions({ openapi: { enabled: true, path } })
+          }
+        ]
+      })
+    app = await NestFactory.create(rootModule({ imports: [bound('first'), bound('last')] }), {
+      logger: false
+    })
+
+    const answered = app.get<ResolvedCoreOptions>(BYMAX_CORE_OPTIONS).openapi.path
+
+    await expect(applyBymaxOpenApi(app)).resolves.toMatchObject({ path: answered })
   })
 
   // Without the options there is nothing to read, and the caller is told what to register.
