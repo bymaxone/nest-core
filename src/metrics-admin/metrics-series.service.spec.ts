@@ -193,6 +193,18 @@ describe('querySeries: bounds and validation before any request', () => {
     expect(seen).toHaveLength(1)
   })
 
+  it('counts the evaluation timestamps of a window that is not a whole number of steps', async () => {
+    const { service, seen } = seriesService({ maxPoints: 5 }, ok)
+    await service.querySeries(base({ to: T0 + 4_500, stepSeconds: 1 }))
+    expect(seen).toHaveLength(1)
+    await expect(
+      service.querySeries(base({ to: T0 + 5_000, stepSeconds: 1 }))
+    ).rejects.toMatchObject({
+      code: 'core.limit_exceeded'
+    })
+    expect(seen).toHaveLength(1)
+  })
+
   it('refuses a step longer than the window, so the rate window cannot outgrow it', async () => {
     const { service, seen } = seriesService({}, ok)
     for (const stepSeconds of [1_000_000_000, 61]) {

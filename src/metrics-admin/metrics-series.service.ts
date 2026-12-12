@@ -161,7 +161,7 @@ export class MetricsSeriesService {
     if (stepSeconds * 1000 > to - from) {
       throw limitExceeded('stepSeconds', 'is longer than the window')
     }
-    if ((to - from) / 1000 / stepSeconds + 1 > this.options.maxPoints) {
+    if (Math.floor((to - from) / (1000 * stepSeconds)) + 1 > this.options.maxPoints) {
       throw limitExceeded('stepSeconds', 'would return more points than maxPoints')
     }
   }
