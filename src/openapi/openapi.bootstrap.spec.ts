@@ -30,6 +30,8 @@ import request from 'supertest'
 import { DiscoveryService } from '@nestjs/core'
 
 import { BymaxCoreModule } from '../core.module'
+import { normalizeCoreOptions } from '../core.options'
+import { BYMAX_CORE_OPTIONS } from '../core.tokens'
 import { applyBymaxOpenApi } from './openapi.bootstrap'
 import { bootApp, ExampleController, logged, LOG_CONTEXT } from './__tests__/bootstrap.harness'
 
@@ -186,6 +188,21 @@ describe('applyBymaxOpenApi', () => {
       },
       LOG_CONTEXT
     )
+  })
+
+  it('mounts the document where the options were bound without the core module', async () => {
+    process.env['NODE_ENV'] = 'development'
+    const provider = {
+      provide: BYMAX_CORE_OPTIONS,
+      useValue: normalizeCoreOptions({ openapi: { enabled: true } })
+    }
+    const moduleRef = await Test.createTestingModule({
+      controllers: [ExampleController],
+      providers: [provider]
+    }).compile()
+    app = moduleRef.createNestApplication({ logger: false })
+
+    await expect(applyBymaxOpenApi(app)).resolves.toMatchObject({ mounted: true })
   })
 
   /**
