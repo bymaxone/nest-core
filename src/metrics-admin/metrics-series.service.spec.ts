@@ -436,11 +436,22 @@ describe('querySeries: the result', () => {
     const { service, seen } = seriesService({}, ok)
     const controller = new AbortController()
     await service.querySeries(base({ signal: controller.signal }))
-    expect(seen[0]?.init.signal).toBeInstanceOf(AbortSignal)
+    const reason = new Error('caller gone')
+    controller.abort(reason)
+    expect(seen[0]?.init.signal?.reason).toBe(reason)
   })
 })
 
 describe('describeConfig', () => {
+  it('passes the caller signal to the reachability probe', async () => {
+    const { service, seen } = seriesService({}, ok)
+    const controller = new AbortController()
+    await service.describeConfig(controller.signal)
+    const reason = new Error('caller gone')
+    controller.abort(reason)
+    expect(seen[0]?.init.signal?.reason).toBe(reason)
+  })
+
   it('reports bounds and reachability and nothing secret', async () => {
     const { service } = seriesService(
       { authorization: 'Bearer s3cr3t', selector: { service: 'x' } },
