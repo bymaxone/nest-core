@@ -990,8 +990,8 @@ A boot error about something you declared has a message that is this package's o
 | `contributor`          | an OpenAPI, metrics or capability contributor that failed or does not fit the contract | its class name                                |
 | `contributors`         | two capability contributors that claim one name or one first segment                   | both class names                              |
 | `claimed`              | the same error                                                                         | the name or the segment                       |
-| `capability`           | a capability name that is refused                                                      | the name                                      |
-| `member`               | a capability contribution with a member of the wrong type                              | the member                                    |
+| `capability`           | a refused capability entry                                                             | its name                                      |
+| `member`               | a capability contribution with a refused member                                        | the member                                    |
 | `provider`             | a marked provider that is not a singleton, or an indicator without the contract        | its class name or token                       |
 | `scope`                | a non-singleton marked provider, or a request-scoped filter or health binding          | the scope, such as `transient`                |
 | `providers`            | a request-scoped filter or health binding                                              | the tokens whose binding is request-scoped    |
@@ -2262,13 +2262,13 @@ both; and past 200 contributors.
 
 `BYMAX_CORE_CAPABILITIES` is the tuple of them.
 
-| Name                  | On when                        | Public |
-| --------------------- | ------------------------------ | ------ |
-| `core.openapi`        | the OpenAPI document is served | yes    |
-| `core.routeCatalogue` | never: not offered yet         | no     |
-| `core.metrics`        | `metrics.enabled`              | no     |
-| `core.health`         | `health.enabled`               | no     |
-| `core.rateLimit`      | never: not offered yet         | no     |
+| Name                  | On when                               | Public |
+| --------------------- | ------------------------------------- | ------ |
+| `core.openapi`        | `openapi.enabled`, outside production | yes    |
+| `core.routeCatalogue` | never: not offered yet                | no     |
+| `core.metrics`        | `metrics.enabled`                     | no     |
+| `core.health`         | `health.enabled`                      | no     |
+| `core.rateLimit`      | never: not offered yet                | no     |
 
 ### Serving the public document
 
