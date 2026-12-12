@@ -411,6 +411,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // `./metrics-admin`, 6480 B (measured 6455 B): the label of a grouped series escapes a backslash, comma and equals sign in
 // each value, so two different groups never share a label. Code only, one replace call; the doc of the rule sits in the
 // types-only `series-result.ts`. 25 B of headroom.
+// `./metrics-admin`, 6680 B (measured 6659 B, about 520 B of it docblocks): the boot refusal of an `authorization` value
+// `Headers` refuses, and the reduction of a foreign failure to its name and code. No module entered the bundle.
 const BUDGETS = [
   { name: '. (root)', path: 'dist/index.mjs', brotli: 29.8 * 1024 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
@@ -419,7 +421,7 @@ const BUDGETS = [
   { name: './metrics', path: 'dist/metrics/index.mjs', brotli: 0.5 * 1024 },
   { name: './http', path: 'dist/http/index.mjs', brotli: 9402 },
   { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7338 },
-  { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 6480 }
+  { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 6680 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`
