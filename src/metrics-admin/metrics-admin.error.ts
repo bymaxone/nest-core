@@ -63,10 +63,17 @@ export function limitExceeded(parameter: string, reason: string): MetricsAdminEr
 /** A failure this package raised itself: its message is library text, so it is kept on `cause`. */
 export class StoreFault extends Error {}
 
-/** A field of a foreign failure when it is a bare token, which has no room for a header or a URL. */
-function token(failure: unknown, field: 'name' | 'code'): string | undefined {
+/** The fields of a foreign failure worth keeping. */
+interface ForeignFailure {
+  readonly name: unknown
+  readonly code: unknown
+  readonly cause: { readonly code: unknown }
+}
+
+/** A field when it is a bare token, which has no room for a header or a URL. */
+function token(read: () => unknown): string | undefined {
   try {
-    const value: unknown = (failure as Record<string, unknown>)[field]
+    const value = read()
     return typeof value === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(value)
       ? value
       : undefined
@@ -81,9 +88,10 @@ function token(failure: unknown, field: 'name' | 'code'): string | undefined {
  */
 function sanitised(failure: unknown): Error {
   if (failure instanceof StoreFault) return failure
+  const foreign = failure as ForeignFailure
   const cause = new Error('the store request failed')
-  cause.name = token(failure, 'name') ?? 'Error'
-  const code = token(failure, 'code') ?? token((failure as { cause?: unknown })?.cause, 'code')
+  cause.name = token(() => foreign.name) ?? 'Error'
+  const code = token(() => foreign.code) ?? token(() => foreign.cause.code)
   return code === undefined ? cause : Object.assign(cause, { code })
 }
 
