@@ -415,6 +415,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // reduction of a foreign failure to a name and code of a known shape. No module entered the bundle. 30 B of headroom.
 // `./metrics-admin`, 6970 B (measured 6944 B): the refusal of a selector or filters that `Object.entries` would not
 // read whole, and of a selector value with a control character. No module entered the bundle. 26 B of headroom.
+// `./metrics-admin`, 7040 B (measured 7016 B): filters are read from a class instance, so its prototypes are walked
+// for anything but methods, and a filter whose value is `undefined` is dropped. Code only, no module added.
 const BUDGETS = [
   { name: '. (root)', path: 'dist/index.mjs', brotli: 29.8 * 1024 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
@@ -423,7 +425,7 @@ const BUDGETS = [
   { name: './metrics', path: 'dist/metrics/index.mjs', brotli: 0.5 * 1024 },
   { name: './http', path: 'dist/http/index.mjs', brotli: 9402 },
   { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7338 },
-  { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 6970 }
+  { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 7040 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

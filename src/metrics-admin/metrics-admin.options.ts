@@ -45,14 +45,27 @@ function isWholeRecord(value: object): boolean {
 }
 
 /**
+ * Whether every string key on the prototypes of `value` names a method, `__proto__` aside. An
+ * accessor or a value found there is a member `Object.entries` would leave out.
+ */
+function inheritsOnlyMethods(value: object): boolean {
+  const prototype = Object.getPrototypeOf(value) as object | null
+  if (prototype === null) return true
+  const methodsOnly = Reflect.ownKeys(prototype).every((key) => {
+    const member = Object.getOwnPropertyDescriptor(prototype, key)
+    if (typeof key === 'symbol' || key === '__proto__') return true
+    return member?.enumerable === false && typeof member.value === 'function'
+  })
+  return methodsOnly && inheritsOnlyMethods(prototype)
+}
+
+/**
  * Whether `value` holds its filters as declared values of its own, whatever its class: a request
- * pipeline hands over class instances. A `Map` or a `Set` keeps its entries outside its properties.
+ * pipeline hands over class instances.
  */
 export function isFilterRecord(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null) return false
-  if (value instanceof Map || value instanceof Set) return false
-  for (const name in value) if (!Object.hasOwn(value, name)) return false
-  return hasDeclaredMembers(value)
+  return inheritsOnlyMethods(value) && hasDeclaredMembers(value)
 }
 
 /** Whether `value` holds a control character no PromQL escape covers (tab, line feed and carriage return have one). */

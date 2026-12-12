@@ -175,7 +175,29 @@ describe('querySeries: bounds and validation before any request', () => {
     ['have a getter', Object.defineProperty({}, 'queue', { enumerable: true, get: () => 'q' })],
     ['have a member that is not enumerable', Object.defineProperty({}, 'queue', { value: 'q' })],
     ['have a symbol key', { [Symbol('queue')]: 'q' }],
-    ['are a number', 1]
+    ['are a number', 1],
+    [
+      'have a getter declared in their class',
+      new (class {
+        get queue(): string {
+          return 'q'
+        }
+      })()
+    ],
+    [
+      'keep a private field behind a getter',
+      new (class {
+        readonly #queue = 'q'
+        get queue(): string {
+          return this.#queue
+        }
+      })()
+    ],
+    [
+      'inherit a member that is not enumerable',
+      Object.create(Object.defineProperty({}, 'queue', { value: 'q' }))
+    ],
+    ['inherit an enumerable method', Object.create({ queue: () => 'q' })]
   ])('refuses filters that %s, rather than dropping them', async (_title, filters) => {
     const { service, seen } = seriesService({}, ok)
     await expect(
@@ -191,14 +213,43 @@ describe('querySeries: bounds and validation before any request', () => {
   it('applies the filters a class instance holds as its own fields', async () => {
     class QueueFilters {
       queue = 'q'
+      describe(): string {
+        return this.queue
+      }
     }
     const { service, seen } = seriesService({}, ok)
     await service.querySeries(base({ filters: { ...new QueueFilters() } }))
     await service.querySeries(
       base({ filters: new QueueFilters() as unknown as Record<string, string> })
     )
-    expect(queryOf(seen)).toBe('sum (rate(app_jobs_total{queue="q"}[60s]))')
-    expect(seen).toHaveLength(2)
+    expect(seen.map(({ url }) => url.searchParams.get('query'))).toEqual([
+      'sum (rate(app_jobs_total{queue="q"}[60s]))',
+      'sum (rate(app_jobs_total{queue="q"}[60s]))'
+    ])
+  })
+
+  it('does not apply an optional filter a DTO carries as undefined', async () => {
+    class QueueFiltersDto {
+      queue?: string = 'q'
+      unsent?: string = undefined
+    }
+    const { service, seen } = seriesService({}, ok)
+    // The spread compiles without a cast: the public type accepts an unsent optional field.
+    await service.querySeries(base({ filters: { ...new QueueFiltersDto() } }))
+    await service.querySeries(
+      base({ filters: new QueueFiltersDto() as unknown as Record<string, string> })
+    )
+    expect(seen.map(({ url }) => url.searchParams.get('query'))).toEqual([
+      'sum (rate(app_jobs_total{queue="q"}[60s]))',
+      'sum (rate(app_jobs_total{queue="q"}[60s]))'
+    ])
+  })
+
+  it('refuses a filter whose value is null, which is not the same as unsent', async () => {
+    await refused(
+      { filters: { queue: null } as unknown as Record<string, string> },
+      'core.invalid_query'
+    )
   })
 
   it('refuses filters whose class prototype carries an enumerable member', async () => {

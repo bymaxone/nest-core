@@ -42,8 +42,11 @@ export interface SeriesQuery {
   readonly stepSeconds: number
   /** Catalogue labels to break the series down by. */
   readonly groupBy?: readonly string[]
-  /** Label equalities; each name a catalogue label, each value bounded and escaped. */
-  readonly filters?: Readonly<Record<string, string>>
+  /**
+   * Label equalities; each name a catalogue label, each value bounded and escaped. A filter whose
+   * value is `undefined` is not applied.
+   */
+  readonly filters?: Readonly<Record<string, string | undefined>>
   /** Histograms and summaries only. Default `0.99`. */
   readonly quantile?: number
   /** Series kept before the rest fold into one remainder. */
@@ -204,12 +207,15 @@ export class MetricsSeriesService {
 
   private equalities(
     metric: CatalogueMetric,
-    filters: Readonly<Record<string, string>> | undefined
+    filters: SeriesQuery['filters']
   ): (readonly [string, string])[] {
     const fixed = this.options.selector
     const asked: unknown = filters ?? {}
     if (!isFilterRecord(asked)) throw invalidQuery('filters', FILTER_RECORD_RULE)
-    const given = Object.entries(asked as Record<string, string>).map(([name, value]) => {
+    const sent = Object.entries(asked as Record<string, string>).filter(
+      ([, value]: [string, string | undefined]) => value !== undefined
+    )
+    const given = sent.map(([name, value]) => {
       this.catalogueLabel(metric, 'filters', name)
       if (fixed.some(([fixedName]) => fixedName === name))
         throw invalidQuery('filters', 'cannot override the fixed selector')

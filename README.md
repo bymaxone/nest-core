@@ -1759,7 +1759,7 @@ routes, and you decide who may call them. Everything is read-only, and a gate in
 if the subpath calls `fetch` with anything but a literal `GET`.
 
 ```ts
-import { Controller, Get, Inject, Module, Query } from '@nestjs/common'
+import { Controller, Get, Inject, Module, Param, Query } from '@nestjs/common'
 import {
   MetricsAdminModule,
   MetricsCatalogueService,
@@ -1767,6 +1767,11 @@ import {
   type CatalogueMetric,
   type SeriesResult
 } from '@bymax-one/nest-core/metrics-admin'
+
+// With a `ValidationPipe` and `transform: true`, the handler receives an instance of this class.
+export class SeriesFilters {
+  queue?: string
+}
 
 @Controller('admin/metrics')
 export class AdminMetricsController {
@@ -1780,10 +1785,11 @@ export class AdminMetricsController {
     return this.catalogue.listMetrics()
   }
 
-  @Get('series')
-  read(@Query('metric') metric: string): Promise<SeriesResult> {
+  @Get('series/:metric')
+  read(@Param('metric') metric: string, @Query() filters: SeriesFilters): Promise<SeriesResult> {
     const to = Date.now()
-    return this.series.querySeries({ metric, from: to - 3_600_000, to, stepSeconds: 60 })
+    const window = { from: to - 3_600_000, to, stepSeconds: 60 }
+    return this.series.querySeries({ metric, ...window, filters: { ...filters } })
   }
 }
 
@@ -1811,7 +1817,8 @@ core module owns, so enable that one too.
   filter value, quantile) is validated and escaped. A counter is served as a rate (`per_second`, or `cores` for a
   `*_seconds_total`), a gauge is combined with `aggregation` (`sum`, `avg` or `max`), a histogram or a summary is read
   at one of `QUANTILES`. `groupBy` names the catalogue labels to break a series down by and `filters` the label
-  equalities to keep, an object of own values (a DTO instance works); a name outside the catalogue is refused. Series past `topN` fold into one remainder series
+  equalities to keep, an object of own values (a DTO instance works); a filter whose value is
+  `undefined` is not applied, and a name outside the catalogue is refused. Series past `topN` fold into one remainder series
   (its entry has `isRemainder` set), and `isComplete` is `false` when any did.
   A window with no samples gives an empty series, not an error.
 - `describeConfig()` returns `isStoreConfigured`, `isStoreReachable`, `maxPoints`, `maxWindowMs`, `retentionHours`,
