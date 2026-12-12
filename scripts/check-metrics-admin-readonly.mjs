@@ -9,15 +9,19 @@
  * non-spec source file, so quoting, layout and comments do not matter. Parentheses and the `as`,
  * `satisfies`, `!` and `<T>` wrappers around a callee are looked through.
  *
- *   1. The only `fetch` call is in `store-client.ts` at the root of the subpath. Its second argument
- *      is an inline object literal whose keys are exactly the identifiers `method`, `redirect`,
- *      `headers` and `signal`, none repeated, with `method` the string literal `GET`. Any other
- *      key, a computed or quoted key, a spread, a shorthand, or an init that is not an inline
- *      literal fails. The callee may be a name, a member, or either operand of a `??`.
- *   2. The only other reference to `fetch` is a read of `raw.fetch` in `metrics-admin.options.ts`,
- *      as the operand of `typeof`, as one side of `=== undefined` or `!== undefined`, or as the
- *      value of a property named `fetch`. Any other member access, `.call`, `.apply`, `.bind`, or
- *      a bare `fetch` fails; type positions and declaration names are not references.
+ *   1. Every token spelling `fetch`, as a name or as a string, must sit in an allowed position;
+ *      anywhere else fails, whatever syntax carries it (a key, a binding, a parameter, a
+ *      destructuring or assignment pattern, an element access). The allowed positions are the
+ *      one call in `store-client.ts`, the three reads of `raw.fetch` in `resolveMetricsAdminOptions`
+ *      (`typeof`, `=== undefined` / `!== undefined`, the value of the `fetch` key of the object it
+ *      returns through `Object.freeze`), the words `'fetch'` in the options file's known-key list
+ *      and in its `MetricsAdminConfigError`, and type positions, which erase at build time.
+ *   2. `store-client.ts` at the root holds exactly one `fetch` call. Its second argument is an
+ *      inline object literal whose keys are exactly the identifiers `method`, `redirect`,
+ *      `headers` and `signal`, none repeated, with `method` the string literal `GET`. The callee
+ *      may be a name, a member, or either operand of a `??`.
+ *   A computed key or an element access whose argument is not a plain literal fails, because the
+ *   member it names cannot be read from the syntax.
  *   3. A `method` property anywhere in the subpath must be the literal `GET`.
  *   4. No value import or `require` of anything but a relative path or `@nestjs/common`: in
  *      particular no `http`, `https`, `net`, `tls`, `dgram`, `child_process`, `cluster`, `module`,
@@ -46,6 +50,9 @@ const DIR = process.argv[2] ? resolve(process.argv[2]) : join(ROOT, 'src', 'metr
 /** The only file allowed to read the `fetch` option without calling it, and the name it reads it from. */
 const OPTIONS_FILE = 'metrics-admin.options.ts'
 const OPTIONS_NAME = 'raw'
+
+/** The one function of the options file that may read the `fetch` option. */
+const OPTIONS_FUNCTION = 'resolveMetricsAdminOptions'
 
 /** The only file, as a path relative to the directory read, that may call `fetch`. */
 const STORE_CLIENT = 'store-client.ts'
@@ -139,15 +146,36 @@ function initViolation(call, file) {
   return null
 }
 
-/** Whether `own` is one of the three reads of the fetch option the options file may make. */
+/** The name of the function declaration `node` sits directly in, or undefined. */
+function enclosingFunction(node) {
+  for (let up = node.parent; up !== undefined; up = up.parent) {
+    if (ts.isFunctionLike(up)) return ts.isFunctionDeclaration(up) ? up.name?.text : undefined
+  }
+  return undefined
+}
+
+/** Whether `object` is the literal in `return Object.freeze(<object>)`. */
+function isFrozenReturn(object) {
+  const call = object.parent
+  return (
+    ts.isCallExpression(call) &&
+    ts.isPropertyAccessExpression(call.expression) &&
+    call.expression.expression.text === 'Object' &&
+    call.expression.name.text === 'freeze' &&
+    ts.isReturnStatement(call.parent)
+  )
+}
+
+/** Whether `own` is one of the three reads of the fetch option the options function makes. */
 function isOptionRead(own, file) {
   if (file !== OPTIONS_FILE || !ts.isPropertyAccessExpression(own)) return false
   if (!ts.isIdentifier(own.expression) || own.expression.text !== OPTIONS_NAME) return false
+  if (enclosingFunction(own) !== OPTIONS_FUNCTION) return false
   const parent = own.parent
   if (ts.isTypeOfExpression(parent)) return true
   if (ts.isPropertyAssignment(parent)) {
     return (
-      parent.initializer === own && ts.isIdentifier(parent.name) && parent.name.text === 'fetch'
+      ts.isIdentifier(parent.name) && parent.name.text === 'fetch' && isFrozenReturn(parent.parent)
     )
   }
   return (
@@ -172,6 +200,53 @@ function isJudgedCallee(own, source) {
       return false
   }
   return false
+}
+
+/** Whether a `fetch` token only names a type or a type member, which erases at build time. */
+function isTypePosition(node) {
+  const parent = node.parent
+  if (ts.isLiteralTypeNode(parent) || ts.isTypeQueryNode(parent) || ts.isQualifiedName(parent)) {
+    return true
+  }
+  return ts.isPropertySignature(parent) || ts.isMethodSignature(parent)
+}
+
+/** Whether a string `fetch` is one of the two uses the options file makes of the word. */
+function isOptionsWord(node, file) {
+  if (file !== OPTIONS_FILE) return false
+  const parent = node.parent
+  if (ts.isArrayLiteralExpression(parent)) return true
+  return (
+    ts.isNewExpression(parent) &&
+    ts.isIdentifier(parent.expression) &&
+    parent.expression.text === 'MetricsAdminConfigError' &&
+    parent.arguments?.[0] === node
+  )
+}
+
+/** Why a token spelling `fetch` is not in a position this subpath allows, or null. */
+function tokenViolation(node, file, source) {
+  const isName = ts.isIdentifier(node) && node.text === 'fetch'
+  const isWord = ts.isStringLiteralLike(node) && node.text === 'fetch'
+  if ((!isName && !isWord) || isTypePosition(node)) return null
+  if (isWord) return isOptionsWord(node, file) ? null : 'spells fetch as a string'
+  const own =
+    ts.isPropertyAccessExpression(node.parent) && node.parent.name === node ? node.parent : node
+  if (isJudgedCallee(own, source)) return null
+  if (isOptionRead(own, file)) return null
+  if (ts.isPropertyAssignment(node.parent) && node.parent.name === node) {
+    if (isOptionRead(node.parent.initializer, file)) return null
+  }
+  return 'references fetch other than in the one call or the three option reads'
+}
+
+/** Whether an element access or computed key names its member by a plain literal. */
+function isPlainLiteral(expression) {
+  return (
+    ts.isStringLiteral(expression) ||
+    ts.isNoSubstitutionTemplateLiteral(expression) ||
+    ts.isNumericLiteral(expression)
+  )
 }
 
 /** Whether a node is a type position or the name of a declaration, where `fetch` is not a value. */
@@ -199,6 +274,7 @@ function moduleViolation(specifier) {
 /** Collects every violation in one source file. */
 function check(source, file) {
   const found = []
+  let calls = 0
   const add = (node, reason) => {
     const { line } = source.getLineAndCharacterOfPosition(node.getStart())
     found.push(`${file}:${line + 1}: ${reason}`)
@@ -238,6 +314,7 @@ function check(source, file) {
         }
       }
       if (isFetchCall(node)) {
+        calls += 1
         const reason = initViolation(node, file)
         if (reason !== null) add(node, reason)
       }
@@ -277,26 +354,24 @@ function check(source, file) {
       ts.isPropertyAssignment(node) &&
       ts.isIdentifier(node.name) &&
       node.name.text === 'method' &&
-      !(ts.isStringLiteralLike(unwrap(node.initializer)) && unwrap(node.initializer).text === 'GET')
+      !(ts.isStringLiteral(unwrap(node.initializer)) && unwrap(node.initializer).text === 'GET')
     ) {
       add(node, "sets a method other than the literal 'GET'")
     }
-    const isFetchName = ts.isIdentifier(node) && node.text === 'fetch' && !isNonValueFetch(node)
-    const isFetchKey =
-      ts.isElementAccessExpression(node) &&
-      ts.isStringLiteralLike(node.argumentExpression) &&
-      node.argumentExpression.text === 'fetch'
-    if (isFetchName || isFetchKey) {
-      const own =
-        isFetchName && ts.isPropertyAccessExpression(node.parent) && node.parent.name === node
-          ? node.parent
-          : node
-      if (!isJudgedCallee(own, source) && !isOptionRead(own, file))
-        add(node, 'references fetch other than by calling it with a literal GET')
+    const reason = tokenViolation(node, file, source)
+    if (reason !== null) add(node, reason)
+    if (
+      (ts.isElementAccessExpression(node) && !isPlainLiteral(node.argumentExpression)) ||
+      (ts.isComputedPropertyName(node) && !isPlainLiteral(node.expression))
+    ) {
+      add(node, 'names a member by an expression the gate cannot read')
     }
     ts.forEachChild(node, visit)
   }
   visit(source)
+  if (file === STORE_CLIENT && calls !== 1) {
+    found.push(`${file}:1: holds ${calls} fetch calls, and must hold exactly one`)
+  }
   return found
 }
 
