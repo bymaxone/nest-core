@@ -119,6 +119,10 @@ describe('resolveMetricsAdminOptions: what each refusal says', () => {
 describe('resolveMetricsAdminOptions: a bound holds exactly at its limit', () => {
   it.each([
     ['topN', 1, 0],
+    ['maxTopN', 50, 51],
+    ['scrapeIntervalSeconds', 3600, 3601],
+    ['maxPoints', 11_000, 11_001],
+    ['maxResponseBytes', 256 * 1024 * 1024, 256 * 1024 * 1024 + 1],
     ['retentionHours', 24 * 365 * 10, 24 * 365 * 10 + 1],
     ['maxWindowMs', 365 * 24 * 3_600_000, 365 * 24 * 3_600_000 + 1],
     ['timeoutMs', 2 ** 31 - 1, 2 ** 31]
