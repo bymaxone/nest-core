@@ -72,6 +72,24 @@ describe('metrics-admin read-only gate: what passes', () => {
     assert.equal(result.status, 0, result.output)
   })
 
+  // Scenario: the resolver defaults an absent argument to an empty object and counts something else.
+  // Rule: writes to the parameter that assign `{}`, and writes to other names, do not fail the read.
+  it('passes the read when the only write to the parameter assigns an empty object', () => {
+    const result = run({
+      'metrics-admin.options.ts': [
+        'export function resolveMetricsAdminOptions(given: unknown) {',
+        '  let seen = 0',
+        '  seen = 1',
+        '  if (given === undefined) given = {}',
+        '  const raw = given as { fetch?: unknown }',
+        '  return Object.freeze({ fetch: raw.fetch })',
+        '}',
+        ''
+      ].join('\n')
+    })
+    assert.equal(result.status, 0, result.output)
+  })
+
   // Scenario: every key the client passes, in the order it passes them.
   // Rule: the whole listed set passes.
   it('passes an init with every listed key', () => {
@@ -378,6 +396,42 @@ describe('metrics-admin read-only gate: what fails', () => {
     [
       'with raw taken from the second parameter',
       'export function resolveMetricsAdminOptions(a: any, given: any) {\n  const raw = given as any\n  return Object.freeze({ fetch: raw.fetch })\n}\n'
+    ],
+    [
+      'with raw declared let and reassigned',
+      'export function resolveMetricsAdminOptions(given: any) {\n  let raw = given\n  raw = globalThis as any\n  return Object.freeze({ fetch: raw.fetch })\n}\n'
+    ],
+    [
+      'with raw declared let',
+      'export function resolveMetricsAdminOptions(given: any) {\n  let raw = given\n  return Object.freeze({ fetch: raw.fetch })\n}\n'
+    ],
+    [
+      'with raw declared var',
+      'export function resolveMetricsAdminOptions(given: any) {\n  var raw = given\n  return Object.freeze({ fetch: raw.fetch })\n}\n'
+    ],
+    [
+      'with given replaced by the global object',
+      'export function resolveMetricsAdminOptions(given: any) {\n  given = globalThis\n  const raw = given as any\n  return Object.freeze({ fetch: raw.fetch })\n}\n'
+    ],
+    [
+      'with given replaced through a compound assignment',
+      'export function resolveMetricsAdminOptions(given: any) {\n  given ||= globalThis\n  const raw = given as any\n  return Object.freeze({ fetch: raw.fetch })\n}\n'
+    ],
+    [
+      'with given replaced by destructuring',
+      'export function resolveMetricsAdminOptions(given: any) {\n  ;({ x: given } = { x: globalThis })\n  const raw = given as any\n  return Object.freeze({ fetch: raw.fetch })\n}\n'
+    ],
+    [
+      'with given replaced by an array pattern',
+      'export function resolveMetricsAdminOptions(given: any) {\n  ;[given] = [globalThis]\n  const raw = given as any\n  return Object.freeze({ fetch: raw.fetch })\n}\n'
+    ],
+    [
+      'with given replaced by a non-empty object',
+      'export function resolveMetricsAdminOptions(given: any) {\n  given = { fetch: 1 }\n  const raw = given as any\n  return Object.freeze({ fetch: raw.fetch })\n}\n'
+    ],
+    [
+      'with given replaced through a cast',
+      'export function resolveMetricsAdminOptions(given: any) {\n  ;(given as any) = globalThis\n  const raw = given as any\n  return Object.freeze({ fetch: raw.fetch })\n}\n'
     ],
     ['compared with another identifier', `${FN}\n  return raw.fetch === other\n}\n`],
     [

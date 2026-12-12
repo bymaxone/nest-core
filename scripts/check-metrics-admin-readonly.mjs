@@ -166,6 +166,36 @@ function declaresRaw(node) {
 }
 
 /**
+ * Whether the only write to the parameter `name` in `fn` assigns an empty object (the default for
+ * absent options); any other assignment or destructuring write could swap in another object
+ * before `raw` is taken from it.
+ */
+function onlyDefaultsGiven(fn, name) {
+  let clean = true
+  const visit = (node) => {
+    if (ts.isBinaryExpression(node) && isAssignmentOperator(node.operatorToken.kind)) {
+      const left = unwrap(node.left)
+      const writes =
+        ts.isObjectLiteralExpression(left) ||
+        ts.isArrayLiteralExpression(left) ||
+        (ts.isIdentifier(left) && left.text === name)
+      const empty =
+        ts.isObjectLiteralExpression(unwrap(node.right)) &&
+        unwrap(node.right).properties.length === 0
+      if (writes && !empty) clean = false
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(fn)
+  return clean
+}
+
+/** Whether `kind` is `=` or a compound assignment operator. */
+function isAssignmentOperator(kind) {
+  return kind >= ts.SyntaxKind.FirstAssignment && kind <= ts.SyntaxKind.LastAssignment
+}
+
+/**
  * Whether `raw` in `fn` is declared once, as `const raw = <the first parameter>` (a cast is looked
  * through), so it can only be the options the caller handed in and never a shadowing value.
  */
@@ -180,8 +210,10 @@ function isRawTheGivenOptions(fn) {
   const [only] = declared
   return (
     declared.length === 1 &&
+    (only.parent.flags & ts.NodeFlags.Const) !== 0 &&
     first !== undefined &&
     ts.isIdentifier(first.name) &&
+    onlyDefaultsGiven(fn, first.name.text) &&
     ts.isVariableDeclaration(only) &&
     only.initializer !== undefined &&
     ts.isIdentifier(unwrap(only.initializer)) &&
