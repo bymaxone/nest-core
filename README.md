@@ -160,7 +160,7 @@ pnpm add -D @nestjs/swagger
 `@nestjs/swagger` belongs in `devDependencies` for the OpenAPI feature: the document is never
 served in production. The [route catalogue](#listing-the-routes-to-an-administrator) builds it
 there, so a deployment that enables it installs the peer in `dependencies`; without it the
-catalogue answers `peer-missing` and lists nothing.
+preparation answers `peer-missing` and the catalogue lists nothing.
 
 ## 🚀 Quick Start
 
@@ -1990,7 +1990,7 @@ it is refused whenever the runtime is not positively `development` or `test`, in
 layers. **`NODE_ENV` cannot be overridden.** A runtime that declares nothing is classified from the
 application's own [`environment`](#environment) when it supplied one, and counts as production
 otherwise. The [route catalogue](#listing-the-routes-to-an-administrator) builds the document in
-memory and publishes none of it.
+memory and mounts none of it.
 
 ---
 
