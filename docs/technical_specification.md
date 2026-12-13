@@ -559,8 +559,13 @@ export type HealthTransitionCause =
   | { readonly kind: 'timed-out'; readonly timeoutMs: number }
 
 export type HealthTransition =
-  | { readonly name: string; readonly isUp: true }
-  | { readonly name: string; readonly isUp: false; readonly cause: HealthTransitionCause }
+  | { readonly name: string; readonly isUp: true; readonly durationMs?: number }
+  | {
+      readonly name: string
+      readonly isUp: false
+      readonly cause: HealthTransitionCause
+      readonly durationMs?: number
+    }
 
 export interface IHealthTransitionSink {
   record(transition: HealthTransition): void

@@ -12,17 +12,21 @@ describe('redactCredentials', () => {
   it.each([
     'redis://user:secret@host:6379',
     'failed to connect to postgres://admin@db/app',
-    'amqp://@broker'
+    'amqp://@broker',
+    'postgres://app:aGVsbG8/d29ybGQ@db/x',
+    'postgres://app:12/a?b#c d@db/x'
   ])('replaces the whole of %s', (text) => {
     expect(redactCredentials(text)).toBe('[redacted]')
   })
 
-  it.each(['connection refused', 'https://host:443/path@v2', 'mail user@example.com'])(
-    'keeps %s',
-    (text) => {
-      expect(redactCredentials(text)).toBe(text)
-    }
-  )
+  it.each([
+    'connection refused',
+    'https://host:443/path',
+    'mail user@example.com',
+    'user@host: see https://docs'
+  ])('keeps %s', (text) => {
+    expect(redactCredentials(text)).toBe(text)
+  })
 })
 
 describe('snapshotDetail', () => {

@@ -12,12 +12,6 @@ const MAX_DETAIL_TEXT = 200
 /** The most detail keys kept for one check. */
 const MAX_DETAIL_KEYS = 20
 
-/**
- * A URL with credentials: `://`, then an `@` before the next `/`. It reads a `://` as the start of an
- * authority whatever precedes it.
- */
-const CREDENTIALED_URL = /:\/\/[^/]*@/
-
 /** A value a kept detail may hold. */
 export type DetailValue = string | number | boolean | null
 
@@ -45,14 +39,23 @@ export interface CheckObservation {
 }
 
 /**
- * Replace a string that holds a URL with credentials. Applied before any truncation: a cut that
+ * Whether a string may hold a URL with credentials: an `@` anywhere after a `://`. A password may
+ * hold `/`, `?`, `#` or a space unencoded, so no character ends the search.
+ */
+function holdsCredentials(text: string): boolean {
+  const scheme = text.indexOf('://')
+  return scheme !== -1 && text.indexOf('@', scheme) !== -1
+}
+
+/**
+ * Replace a string that may hold a URL with credentials. Applied before any truncation: a cut that
  * removed the `@` would leave the credentials unrecognizable and served.
  *
  * @param text - Any text a driver or an indicator authored.
  * @returns The text, or `"[redacted]"`.
  */
 export function redactCredentials(text: string): string {
-  return CREDENTIALED_URL.test(text) ? '[redacted]' : text
+  return holdsCredentials(text) ? '[redacted]' : text
 }
 
 /** The value as it is kept, or `undefined` for one that is dropped. */
@@ -68,7 +71,7 @@ function keptEntries(details: object): [string, DetailValue][] {
   const entries: [string, DetailValue][] = []
   for (const key of Object.keys(details)) {
     if (entries.length === MAX_DETAIL_KEYS) break
-    if (key.length > MAX_DETAIL_TEXT || CREDENTIALED_URL.test(key)) continue
+    if (key.length > MAX_DETAIL_TEXT || holdsCredentials(key)) continue
     const value = keptValue((details as Record<string, unknown>)[key])
     if (value !== undefined) entries.push([key, value])
   }

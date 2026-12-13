@@ -2528,21 +2528,21 @@ refuses.
 read when there is no check), `isDraining` and `checks`, in declared order. With health disabled
 `status` is `ok`, `checks` is empty, and `isDraining` is `false` because there is no probe.
 
-| Check field       | On                | Meaning                                                                             |
-| ----------------- | ----------------- | ----------------------------------------------------------------------------------- |
-| `name`, `status`  | every check       | `up`, `degraded` or `down`.                                                         |
-| `latencyMs`       | every check       | Whole milliseconds on a monotonic clock; the timeout bound for `timed-out`.         |
-| `checkedAt`       | every check       | When its outcome was had.                                                           |
-| `degradedAboveMs` | `up`, `degraded`  | The threshold it is held to; a `latencyMs` above it is `degraded`.                  |
-| `cause`           | `down`            | `rejected`, `reported-down` or `timed-out`.                                         |
-| `timeoutMs`       | `timed-out`       | `health.indicatorTimeoutMs`.                                                        |
-| `reason`          | `rejected`        | The top-level message, at most 300 characters; `[redacted]` for a credentialed URL. |
-| `detail`          | when there is one | The indicator's `details`, filtered.                                                |
+| Check field       | On                | Meaning                                                                                          |
+| ----------------- | ----------------- | ------------------------------------------------------------------------------------------------ |
+| `name`, `status`  | every check       | `up`, `degraded` or `down`.                                                                      |
+| `latencyMs`       | every check       | Whole milliseconds on a monotonic clock; the timeout bound for `timed-out`.                      |
+| `checkedAt`       | every check       | When its outcome was had.                                                                        |
+| `degradedAboveMs` | `up`, `degraded`  | The threshold it is held to; a `latencyMs` above it is `degraded`.                               |
+| `cause`           | `down`            | `rejected`, `reported-down` or `timed-out`.                                                      |
+| `timeoutMs`       | `timed-out`       | `health.indicatorTimeoutMs`.                                                                     |
+| `reason`          | `rejected`        | The top-level message, at most 300 characters; `[redacted]` when it may hold a credentialed URL. |
+| `detail`          | when there is one | The indicator's `details`, filtered.                                                             |
 
 `detail` keeps the first 20 own fields whose value is a string, a finite number, a boolean or
 `null`; a non-finite number is dropped, a string is cut to 200 characters, and nested objects,
-functions and field names over 200 characters are dropped. A string value holding a URL with
-credentials reads `[redacted]`. `details` that cannot be read leave the field out.
+functions and field names over 200 characters are dropped. A string value with an `@` after a
+`://` reads `[redacted]`, since it may hold credentials. `details` that cannot be read leave the field out.
 
 ```ts
 BymaxCoreAdminModule.forRoot({
