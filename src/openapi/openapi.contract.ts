@@ -103,9 +103,10 @@ export interface OpenApiFragment {
 /**
  * A library that describes its own routes in the document.
  *
- * Called once, while the document is being built, and only when the OpenAPI
- * feature is enabled — so a library implementing it costs an application that
- * never builds a document nothing beyond one metadata entry.
+ * Called each time the document is built: at the mount, and when the route
+ * catalogue of `./admin` is prepared, in any environment. So it must not depend
+ * on development-only configuration. A library implementing it costs an
+ * application that never builds a document nothing beyond one metadata entry.
  */
 export interface IOpenApiContributor {
   /**

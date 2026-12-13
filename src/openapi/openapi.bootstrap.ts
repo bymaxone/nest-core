@@ -229,7 +229,7 @@ function logServed(logger: Logger, options: ResolvedOpenApiOptions): void {
  *
  * Testing this under Jest needs one flag. `@nestjs/swagger` is loaded through a
  * dynamic `import()`, which is what keeps the peer optional for everyone who
- * never enables the document — and Jest's module registry cannot service a
+ * enables neither the document nor the route catalogue — and Jest's module registry cannot service a
  * dynamic import without `NODE_OPTIONS=--experimental-vm-modules`. Without it,
  * only the *enabled* path fails, with `dynamic import callback invoked without
  * --experimental-vm-modules`; the disabled and production paths never reach the

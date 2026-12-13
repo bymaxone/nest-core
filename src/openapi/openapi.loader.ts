@@ -1,6 +1,7 @@
 /**
  * @fileoverview Lazy `@nestjs/swagger` loader. The peer is optional: consumers
- * who never enable the OpenAPI feature never install it and never load it.
+ * who enable neither the OpenAPI feature nor the route catalogue never install
+ * it and never load it.
  *
  * Every runtime touch of `@nestjs/swagger` in the whole package stays behind the
  * dynamic `import()` executed here, so a static top-level import never leaks the

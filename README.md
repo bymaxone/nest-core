@@ -154,7 +154,8 @@ dependency: none is required, or ever loaded, unless you turn its feature on.
 pnpm add @prometheus-io/client
 pnpm add @opentelemetry/api
 pnpm add helmet
-pnpm add -D @nestjs/swagger
+pnpm add -D @nestjs/swagger   # the OpenAPI feature alone
+pnpm add @nestjs/swagger      # with the route catalogue, instead of the line above
 ```
 
 `@nestjs/swagger` belongs in `devDependencies` for the OpenAPI feature: the document is never
