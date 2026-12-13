@@ -6,7 +6,6 @@
 import { Inject, Injectable, Optional } from '@nestjs/common'
 
 import { BYMAX_METRICS_REGISTRY } from '../core.tokens'
-import type { MetricsRegistry } from '../metrics/metrics.registry'
 import { unitOf } from './metric-unit'
 import type { MetricUnit } from './metric-unit'
 import { notConfigured } from './metrics-admin.error'
@@ -34,11 +33,20 @@ function labelsOf(metric: object, type: CatalogueMetricType): readonly string[] 
   return names.filter((name: string) => name !== reserved)
 }
 
+/** What the catalogue reads of a metrics registry. */
+interface CatalogueRegistry {
+  getMetricsAsArray(): readonly {
+    readonly name: string
+    readonly type: unknown
+    readonly help: string
+  }[]
+}
+
 /** Lists the metrics this process registers. */
 @Injectable()
 export class MetricsCatalogueService {
   constructor(
-    @Optional() @Inject(BYMAX_METRICS_REGISTRY) private readonly registry?: MetricsRegistry
+    @Optional() @Inject(BYMAX_METRICS_REGISTRY) private readonly registry?: CatalogueRegistry
   ) {}
 
   /**
