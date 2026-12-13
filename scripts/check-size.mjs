@@ -425,8 +425,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // `./capabilities` 1456 B (measured 1426 B) and `./admin` 6559 B (measured 6529 B). The growth is the served-state
 // record, its token, the rebuild of the document when the mount happens and, in `./openapi`, the
 // container lookup that answers an unbound token; 30 B of headroom each.
+// Printable capability identity: root 32613 B (measured 32583 B, 30 B of headroom). The printable-string rule shared with
+// `./admin` is in the root bundle with the contribution validation; code only.
 const BUDGETS = [
-  { name: '. (root)', path: 'dist/index.mjs', brotli: 32575 },
+  { name: '. (root)', path: 'dist/index.mjs', brotli: 32613 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
   { name: './health', path: 'dist/health/index.mjs', brotli: 0.5 * 1024 },
   { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11949 },

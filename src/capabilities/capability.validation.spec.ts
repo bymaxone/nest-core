@@ -182,11 +182,23 @@ describe('readContribution', () => {
     ['package', 1],
     ['package', 'p'.repeat(215)],
     ['version', ''],
-    ['version', undefined]
+    ['version', undefined],
+    ['package', 'my\napp'],
+    ['package', '\u001b[2Jmy-app'],
+    ['version', '2.0.0\u0000'],
+    ['version', '2.0\u202e0']
   ])('refuses the member %s holding %p', (member, value) => {
     const error = refusalOf(returning(contribution({ [member]: value })))
 
     expect(error['member']).toBe(member)
+  })
+
+  it('accepts letters, marks, numbers, punctuation, symbols and spaces', () => {
+    const version = 'e\u0301 2.0.0-rc.1+build \u2713'
+
+    expect(
+      readContribution(returning(contribution({ version })), NAMES, 'Contributor').version
+    ).toBe(version)
   })
 
   it('accepts a package name of 214 characters', () => {

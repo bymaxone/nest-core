@@ -2243,8 +2243,8 @@ export class AppCapabilities implements ICapabilityContributor {
 | Member            | Where                    | Meaning                                                                          |
 | ----------------- | ------------------------ | -------------------------------------------------------------------------------- |
 | `contractVersion` | `CapabilityContribution` | `BYMAX_CAPABILITY_CONTRACT_VERSION`; another value fails the boot.               |
-| `package`         | `CapabilityContribution` | The package describing itself, 1 to 214 characters. Never published.             |
-| `version`         | `CapabilityContribution` | Its version, 1 to 214 characters. Never published.                               |
+| `package`         | `CapabilityContribution` | The package describing itself, 1 to 214 printable characters. Never published.   |
+| `version`         | `CapabilityContribution` | Its version, 1 to 214 printable characters. Never published.                     |
 | `capabilities`    | `CapabilityContribution` | At most 50 `CapabilityEntry` values.                                             |
 | `name`            | `CapabilityEntry`        | Dotted camelCase segments, at most 64 characters, listed in the decorator tuple. |
 | `isEnabled`       | `CapabilityEntry`        | Whether this deployment has the feature switched on.                             |
