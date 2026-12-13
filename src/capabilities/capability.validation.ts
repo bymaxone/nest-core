@@ -44,8 +44,9 @@ function refused(message: string, label: string, fields: Record<string, unknown>
 /** Whether `value` is a plain record that was not made from a proxy. */
 function isPlainData(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || copiedFromProxy(value)) return false
-  // A copy of a record has this prototype, whatever the record had; anything else is kept as it is.
-  return Object.getPrototypeOf(value) === Object.prototype
+  // A copy of a record has this prototype, or none when it is shared with a strictly copied member.
+  const prototype: unknown = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
 }
 
 /**
