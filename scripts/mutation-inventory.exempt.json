@@ -28,6 +28,10 @@
     "reason": "Counts the unhandled rejections of the readers handed a promise with foreign own slots in a child process: all of its code runs in a child Node process started by lastLineFromChild, so the Jest environment that records per-test mutant coverage sees none of it and Stryker never selects the test under coverageAnalysis perTest. The child does load the instrumented sandbox copy and inherits the active-mutant variable, so run with coverage analysis off the process specs do kill mutants; under perTest they are simply never run."
   },
   {
+    "file": "src/metrics-admin/no-suppressions.spec.ts",
+    "reason": "Reads the text of the metrics administration sources with `readFileSync` and imports nothing from src/, only node:fs and node:path, so it executes no mutated source and perTest never selects it. It checks the source text against a rule, as promise-statics.scan.spec.ts does."
+  },
+  {
     "file": "src/mutate-const-tables.spec.ts",
     "reason": "Runs scripts/mutate-const-tables.mjs as a child process against throwaway projects and imports nothing from src, so it executes no mutated source."
   },
