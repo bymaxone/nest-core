@@ -2459,7 +2459,7 @@ Each entry holds `method`, `path` (global prefix and URI version included), `ope
 | `unspecified` | The document states no readable requirement. It is not the same as public.   |
 
 A scheme the document does not declare has a `name` and no `type`. Cookie and header names are never
-reported. A route your guards protect and the document does not describe shows as `unspecified`, so
+reported. A route your guards protect and the document states no requirement for shows as `unspecified`, so
 state `openapi.security`. The catalogue is deployment-wide, not per tenant; where metrics are
 enabled, their `route` label exposes route templates too.
 
