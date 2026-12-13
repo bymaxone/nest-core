@@ -3,7 +3,6 @@
  * and answers as a Prometheus store would, and a series service built over a stub registry.
  * @layer test
  */
-import type { MetricsRegistry } from '../../metrics/metrics.registry'
 import { resolveMetricsAdminOptions } from '../metrics-admin.options'
 import type { MetricsAdminOptions } from '../metrics-admin.options'
 import { MetricsCatalogueService } from '../metrics-catalogue.service'
@@ -60,7 +59,7 @@ export function seriesService(
 ): { service: MetricsSeriesService; seen: Seen[] } {
   const { fetch: fake, seen } = fakeFetch(answer)
   const { noStore, metrics, ...given } = options
-  const registry = { getMetricsAsArray: () => metrics ?? METRICS } as unknown as MetricsRegistry
+  const registry = { getMetricsAsArray: () => metrics ?? METRICS }
   const resolved = resolveMetricsAdminOptions(
     noStore === true
       ? { fetch: fake, ...given }

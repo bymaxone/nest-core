@@ -103,10 +103,10 @@ describe('resolveMetricsAdminOptions', () => {
   })
 
   it('keeps what is valid', () => {
-    const fetcher = jest.fn()
+    const fetcher: typeof fetch = jest.fn()
     const resolved = resolveMetricsAdminOptions({
       authorization: 'Bearer t',
-      fetch: fetcher as unknown as typeof fetch,
+      fetch: fetcher,
       isGlobal: true,
       topN: 3,
       maxTopN: 4

@@ -443,7 +443,7 @@ describe('querySeries: the result', () => {
       getMetricsAsArray: () => [
         { name: 'app_x_total', help: 'X.', type: 'counter', labelNames: ['toString'] }
       ]
-    } as unknown as ConstructorParameters<typeof MetricsCatalogueService>[0]
+    }
     const { fetch: fake } = fakeFetch(
       () => new Response(matrix([{ metric: { other: '1' }, values: [[1700000000, '1']] }]))
     )

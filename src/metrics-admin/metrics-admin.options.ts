@@ -45,8 +45,8 @@ function isWholeRecord(value: object): boolean {
 }
 
 /**
- * Whether every string key on the prototypes of `value` names a method, `__proto__` aside. An
- * accessor or a value found there is a member `Object.entries` would leave out.
+ * Whether every string key on the prototypes of `value` names a non-enumerable method, `__proto__`
+ * aside. An accessor or a value found there is a member `Object.entries` would leave out.
  */
 function inheritsOnlyMethods(value: object): boolean {
   const prototype = Object.getPrototypeOf(value) as object | null
