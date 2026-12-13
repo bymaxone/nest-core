@@ -2456,7 +2456,7 @@ Each entry holds `method`, `path` (global prefix and URI version included), `ope
 | ------------- | ---------------------------------------------------------------------------- |
 | `public`      | No credential required, including optional authentication.                   |
 | `required`    | `schemes`: those of all alternatives, flattened; `name` is the scheme's key. |
-| `unspecified` | The document states nothing. It is not the same as public.                   |
+| `unspecified` | The document states no readable requirement. It is not the same as public.   |
 
 A scheme the document does not declare has a `name` and no `type`. Cookie and header names are never
 reported. A route your guards protect and the document does not describe shows as `unspecified`, so

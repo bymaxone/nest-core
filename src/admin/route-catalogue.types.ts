@@ -21,7 +21,7 @@ export interface RouteAuthScheme {
 export type RouteAuth =
   /** No credential required, including optional authentication. */
   | { readonly kind: 'public' }
-  /** The document states nothing; not the same as public. */
+  /** The document states no readable requirement; not the same as public. */
   | { readonly kind: 'unspecified' }
   /** The alternatives, flattened and de-duplicated. */
   | { readonly kind: 'required'; readonly schemes: readonly RouteAuthScheme[] }
