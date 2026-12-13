@@ -430,6 +430,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // Route catalogue: root 32699 B (measured 32669 B), `./openapi` 11996 B (measured 11966 B) and `./admin` 16070 B
 // (measured 16040 B), 30 B of headroom each. Root holds the preparation record and its token. `./admin` holds the OpenAPI
 // document build it shares with the mount, so it is larger than `./openapi`.
+// Bounded route entries: `./admin` 16285 B (measured 16255 B), 30 B of headroom. Every string copied
+// from the document passes a printable and length check; code only, no module added.
 const BUDGETS = [
   { name: '. (root)', path: 'dist/index.mjs', brotli: 32699 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
@@ -440,7 +442,7 @@ const BUDGETS = [
   { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7338 },
   { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 7040 },
   { name: './capabilities', path: 'dist/capabilities/index.mjs', brotli: 1456 },
-  { name: './admin', path: 'dist/admin/index.mjs', brotli: 16070 }
+  { name: './admin', path: 'dist/admin/index.mjs', brotli: 16285 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

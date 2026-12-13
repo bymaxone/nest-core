@@ -8,9 +8,21 @@ import type { OpenApiDocumentLike } from '../openapi/openapi.shape'
 import { asRecord, operationsOf, own } from '../openapi/openapi.shape'
 import { isPlainRecord } from '../option-validation'
 import { PRINTABLE } from '../printable'
-import type { RouteAuth, RouteAuthScheme, RouteEntry } from './route-catalogue.types'
+import type {
+  RouteAuth,
+  RouteAuthScheme,
+  RouteEntry,
+  RouteProjection
+} from './route-catalogue.types'
 
 const MAX_SUMMARY_LENGTH = 200
+const MAX_PATH_LENGTH = 2048
+const MAX_OPERATION_ID_LENGTH = 200
+const MAX_TAG_LENGTH = 100
+const MAX_TAGS = 50
+const MAX_SCHEME_NAME_LENGTH = 100
+const MAX_SCHEME_NAMES = 20
+const MAX_HTTP_SCHEME_LENGTH = 50
 const MAX_ERROR_CODE_LENGTH = 100
 const MAX_ERROR_CODES = 100
 const ERROR_STATUS = /^(?:[45]\d\d|[45]XX)$/
@@ -21,6 +33,11 @@ const LOCATIONS: readonly unknown[] = ['header', 'query', 'cookie']
 /** The strings of a value that should be a list of them. */
 function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item) => typeof item === 'string') : []
+}
+
+/** Whether a string from the document may be shown: printable and no longer than `max`. */
+function isShowable(value: unknown, max: number): value is string {
+  return typeof value === 'string' && value.length <= max && PRINTABLE.test(value)
 }
 
 /** Code unit order, so the catalogue does not depend on the locale of the process. */
@@ -51,7 +68,7 @@ function schemeOf(name: string, declared: Readonly<Record<string, unknown>>): Ro
     ...(SCHEME_TYPES.includes(type) && { type: type as NonNullable<RouteAuthScheme['type']> }),
     ...(type === 'apiKey' &&
       LOCATIONS.includes(location) && { in: location as NonNullable<RouteAuthScheme['in']> }),
-    ...(type === 'http' && typeof scheme === 'string' && { scheme })
+    ...(type === 'http' && isShowable(scheme, MAX_HTTP_SCHEME_LENGTH) && { scheme })
   })
 }
 
@@ -64,8 +81,11 @@ function authOf(security: unknown, declared: Readonly<Record<string, unknown>>):
   if (security.length === 0 || names.some((keys) => keys.length === 0)) {
     return Object.freeze({ kind: 'public' })
   }
-  if (names.length === 0) return Object.freeze({ kind: 'unspecified' })
-  const schemes = [...new Set(names.flat())].map((name) => schemeOf(name, declared))
+  const shown = [...new Set(names.flat())]
+    .filter((name) => isShowable(name, MAX_SCHEME_NAME_LENGTH))
+    .slice(0, MAX_SCHEME_NAMES)
+  if (shown.length === 0) return Object.freeze({ kind: 'unspecified' })
+  const schemes = shown.map((name) => schemeOf(name, declared))
   return Object.freeze({ kind: 'required', schemes: Object.freeze(schemes) })
 }
 
@@ -74,7 +94,7 @@ function errorCodesOf(responses: unknown): readonly string[] {
   const codes = Object.entries(asRecord(responses))
     .filter(([status]) => ERROR_STATUS.test(status))
     .flatMap(([, response]) => strings(own(asRecord(response), 'x-bymax-error-codes')))
-    .filter((code) => code.length <= MAX_ERROR_CODE_LENGTH && PRINTABLE.test(code))
+    .filter((code) => isShowable(code, MAX_ERROR_CODE_LENGTH))
   return Object.freeze(sortedUnique(codes).slice(0, MAX_ERROR_CODES))
 }
 
@@ -87,14 +107,17 @@ function entryOf(
   declared: Readonly<Record<string, unknown>>
 ): RouteEntry {
   const operationId = own(operation, 'operationId')
+  const stated = own(operation, 'security')
+  const tags = strings(own(operation, 'tags')).filter((tag) => isShowable(tag, MAX_TAG_LENGTH))
   return Object.freeze({
     method: method.toUpperCase() as OpenApiHttpMethod,
     path,
-    operationId: typeof operationId === 'string' ? operationId : '',
+    operationId: isShowable(operationId, MAX_OPERATION_ID_LENGTH) ? operationId : '',
     summary: summaryOf(own(operation, 'summary')),
-    tags: Object.freeze(strings(own(operation, 'tags'))),
+    tags: Object.freeze(tags.slice(0, MAX_TAGS)),
     isDeprecated: own(operation, 'deprecated') === true,
-    auth: authOf(own(operation, 'security') ?? documentSecurity, declared),
+    // Only an absent key takes the default: a `null` must not read as a public default.
+    auth: authOf(stated === undefined ? documentSecurity : stated, declared),
     errorCodes: errorCodesOf(own(operation, 'responses'))
   })
 }
@@ -103,16 +126,20 @@ function entryOf(
  * Every operation of the document, sorted by path then method.
  *
  * @param document - The merged OpenAPI document.
- * @returns Frozen entries.
+ * @returns Frozen entries, and whether every operation has one. {@link RouteProjection} states what
+ *   is left out.
  */
-export function projectRoutes(document: OpenApiDocumentLike): RouteEntry[] {
+export function projectRoutes(document: OpenApiDocumentLike): RouteProjection {
   const security = own(document, 'security')
   const declared = asRecord(own(asRecord(own(document, 'components')), 'securitySchemes'))
-  return Object.entries(asRecord(own(document, 'paths')))
+  const paths = Object.entries(asRecord(own(document, 'paths')))
+  const listed = paths.filter(([path]) => isShowable(path, MAX_PATH_LENGTH))
+  const routes = listed
     .flatMap(([path, item]) =>
       operationsOf(item).map(([method, operation]) =>
         entryOf(path, method, asRecord(operation), security, declared)
       )
     )
     .sort((a, b) => ordered(a.path, b.path) || ordered(a.method, b.method))
+  return { routes, isWhole: listed.length === paths.length }
 }

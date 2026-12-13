@@ -32,7 +32,7 @@ export interface RouteEntry {
   readonly method: OpenApiHttpMethod
   /** Path template with the global prefix and version, `{param}` style. */
   readonly path: string
-  /** The operation id of the document. */
+  /** The operation id of the document, or `''` when it has none that is printable and bounded. */
   readonly operationId: string
   /** The summary without control characters, at most 200 characters, or `null`. */
   readonly summary: string | null
@@ -46,13 +46,27 @@ export interface RouteEntry {
   readonly errorCodes: readonly string[]
 }
 
+/**
+ * The entries of a document. Every string copied is printable and bounded. A path that is not, or
+ * is over 2048 characters, leaves its operations out and clears `isWhole`, since an entry cannot be
+ * named without it. Any other value that is not is left out of its entry: the operation id is `''`,
+ * a tag, a scheme name or an `http` scheme is absent, and at most 50 tags and 20 scheme names are
+ * kept. A requirement with no name that can be shown is `unspecified`.
+ */
+export interface RouteProjection {
+  /** Sorted by path, then method. */
+  readonly routes: readonly RouteEntry[]
+  /** `false` when an operation was left out for its path. */
+  readonly isWhole: boolean
+}
+
 /** The answer of `listRoutes`. */
 export interface RouteCatalogue {
   /** Sorted by path, then method. */
   readonly routes: readonly RouteEntry[]
   /** Every tag of the catalogue, sorted, whatever the query. */
   readonly tags: readonly string[]
-  /** `false` when the catalogue was cut at `maxRoutes`. */
+  /** `false` when `maxRoutes` cut the catalogue or an operation was left out for its path. */
   readonly isComplete: boolean
 }
 

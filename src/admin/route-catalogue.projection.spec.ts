@@ -11,7 +11,7 @@ import type { RouteEntry } from './route-catalogue.types'
 
 /** A document with one `GET /a` carrying `operation`. */
 function one(operation: object, rest: object = {}): RouteEntry {
-  const [entry] = projectRoutes({ paths: { '/a': { get: operation } }, ...rest })
+  const [entry] = projectRoutes({ paths: { '/a': { get: operation } }, ...rest }).routes
   return entry as RouteEntry
 }
 
@@ -71,7 +71,7 @@ describe('projectRoutes, entry', () => {
       paths: { '/b': { get: {} }, '/a': { post: {}, get: {}, parameters: [] }, '/B': { get: {} } }
     })
 
-    expect(routes.map(({ method, path }) => `${method} ${path}`)).toEqual([
+    expect(routes.routes.map(({ method, path }) => `${method} ${path}`)).toEqual([
       'GET /B',
       'GET /a',
       'POST /a',
@@ -80,7 +80,7 @@ describe('projectRoutes, entry', () => {
   })
 
   it.each([{}, { paths: null }, { paths: { '/a': null } }])('holds nothing for %p', (document) => {
-    expect(projectRoutes(document)).toEqual([])
+    expect(projectRoutes(document)).toStrictEqual({ routes: [], isWhole: true })
   })
 })
 
@@ -107,6 +107,13 @@ describe('projectRoutes, auth', () => {
       kind: 'public'
     })
   })
+
+  it.each([null, false, 0, '', 'bearer', {}])(
+    'does not take a public document default for an operation stating %j',
+    (security) => {
+      expect(one({ security }, { security: [] }).auth).toStrictEqual({ kind: 'unspecified' })
+    }
+  )
 
   it('takes the document default for an operation that states nothing', () => {
     expect(one({}, { ...SCHEMES, security: [{ bearer: [] }] }).auth).toStrictEqual({
@@ -206,4 +213,77 @@ describe('projectRoutes, errorCodes', () => {
       expect(one({ responses }).errorCodes).toEqual([])
     }
   )
+})
+
+describe('projectRoutes, bounds', () => {
+  const paths = (...names: string[]): ReturnType<typeof projectRoutes> =>
+    projectRoutes({ paths: Object.fromEntries(names.map((name) => [name, { get: {} }])) })
+
+  it.each([
+    ['an empty path', ''],
+    ['a path with a control character', '/a\nb'],
+    ['a path of 2049 characters', `/${'a'.repeat(2048)}`]
+  ])('leaves out the operations of %s and says so', (_name, path) => {
+    const projection = paths(path, '/kept')
+
+    expect(projection.routes.map((route) => route.path)).toEqual(['/kept'])
+    expect(projection.isWhole).toBe(false)
+  })
+
+  it('keeps a path of 2048 characters, braces included', () => {
+    const path = `/{id}/${'a'.repeat(2042)}`
+
+    expect(paths(path)).toMatchObject({ routes: [{ path }], isWhole: true })
+  })
+
+  it.each([
+    ['a control character', 'a\u001bb'],
+    ['201 characters', 'a'.repeat(201)]
+  ])('empties an operation id of %s', (_name, operationId) => {
+    expect(one({ operationId }).operationId).toBe('')
+  })
+
+  it('keeps an operation id of 200 characters', () => {
+    expect(one({ operationId: 'a'.repeat(200) }).operationId).toHaveLength(200)
+  })
+
+  it('drops unprintable and long tags and keeps at most 50', () => {
+    const many = Array.from({ length: 51 }, (_, index) => `t${index}`)
+    const tags = ['', 'a\u202eb', 'a'.repeat(101), 'b'.repeat(100), ...many]
+
+    expect(one({ tags }).tags).toEqual(['b'.repeat(100), ...many.slice(0, 49)])
+  })
+
+  it('drops unprintable and long scheme names and keeps at most 20', () => {
+    const many = Array.from({ length: 21 }, (_, index) => `s${index}`)
+    const names = ['a\nb', 'a'.repeat(101), 'b'.repeat(100), ...many]
+    const security = names.map((name) => ({ [name]: [] }))
+    const kept = ['b'.repeat(100), ...many.slice(0, 19)]
+
+    expect(one({ security }).auth).toStrictEqual({
+      kind: 'required',
+      schemes: kept.map((name) => ({ name }))
+    })
+  })
+
+  it('is unspecified, not public, when no scheme name can be shown', () => {
+    expect(one({ security: [{ 'a\nb': [] }] }).auth).toStrictEqual({ kind: 'unspecified' })
+  })
+
+  it.each([
+    ['a control character', 'a\nb'],
+    ['51 characters', 'a'.repeat(51)]
+  ])('leaves out an http scheme of %s', (_name, scheme) => {
+    const securitySchemes = { x: { type: 'http', scheme } }
+    const entry = one({ security: [{ x: [] }] }, { components: { securitySchemes } })
+
+    expect(entry.auth).toStrictEqual({ kind: 'required', schemes: [{ name: 'x', type: 'http' }] })
+  })
+
+  it('keeps an http scheme of 50 characters', () => {
+    const securitySchemes = { x: { type: 'http', scheme: 'a'.repeat(50) } }
+    const entry = one({ security: [{ x: [] }] }, { components: { securitySchemes } })
+
+    expect(entry.auth).toMatchObject({ schemes: [{ scheme: 'a'.repeat(50) }] })
+  })
 })

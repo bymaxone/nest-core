@@ -66,6 +66,13 @@ describe('RouteCatalogueService, before preparation', () => {
 })
 
 describe('RouteCatalogueService, held catalogue', () => {
+  it('is incomplete when the projection left an operation out', () => {
+    const { store, service } = subject()
+    store.hold(ENTRIES, false)
+
+    expect(service.listRoutes().isComplete).toBe(false)
+  })
+
   it('lists every entry and every tag, frozen', () => {
     const { store, service } = subject()
     store.hold(ENTRIES)

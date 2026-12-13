@@ -47,14 +47,15 @@ export class RouteCatalogueStore {
   /**
    * Hold the first `maxRoutes` entries.
    *
-   * @param entries - Every entry of the document, sorted.
+   * @param entries - The entries of the document, sorted.
+   * @param isWhole - Whether every operation of the document has one.
    */
-  hold(entries: readonly RouteEntry[]): void {
+  hold(entries: readonly RouteEntry[], isWhole = true): void {
     const routes = Object.freeze(entries.slice(0, this.settings.maxRoutes))
     this.held = Object.freeze({
       routes,
       tags: Object.freeze(sortedUnique(routes.flatMap(({ tags }) => tags))),
-      isComplete: routes.length === entries.length
+      isComplete: isWhole && routes.length === entries.length
     })
   }
 }

@@ -2446,7 +2446,7 @@ It throws what the document build throws, such as a failing contributor or a sta
 `listRoutes(query)` filters by `tag`, `method` and `search` (case-insensitive, over path and
 summary), and throws `400 BYMAX_ADMIN_INVALID_QUERY` for a malformed filter. It returns `routes`,
 sorted by path then method, every one of the catalogue's `tags`, and `isComplete`, `false` when
-`maxRoutes` cut the catalogue. Until one is prepared it is empty; `describeConfig()` says
+`maxRoutes` cut the catalogue or an operation was left out for its path. Until one is prepared it is empty; `describeConfig()` says
 `isEnabled`, `isPrepared`, `routeCount` and `maxRoutes`.
 
 Each entry holds `method`, `path` (global prefix and URI version included), `operationId`, `summary`
@@ -2463,6 +2463,11 @@ A scheme the document does not declare has a `name` and no `type`. Cookie and he
 reported. A route your guards protect and the document states no requirement for shows as `unspecified`, so
 state `openapi.security`. The catalogue is deployment-wide, not per tenant; where metrics are
 enabled, their `route` label exposes route templates too.
+
+Every string is printable and bounded. A path over 2048 characters or with control characters
+leaves its operations out. Elsewhere the value is left out: an `operationId` over 200 becomes `''`,
+a tag or scheme name over 100 or an `http` scheme over 50 is dropped, and an operation keeps at
+most 50 tags and 20 scheme names. A requirement with no name that can be shown is `unspecified`.
 
 ### What must stay private
 

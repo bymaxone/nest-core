@@ -76,11 +76,11 @@ export async function prepareBymaxRouteCatalogue(
   }
   // Again, after the last `await`, as the mount does.
   assertObjectPrototypeClean()
-  const entries = projectRoutes(buildOpenApiDocument(swagger, app, resolved).document)
+  const { routes, isWhole } = projectRoutes(buildOpenApiDocument(swagger, app, resolved).document)
   // The build ran host callbacks, which may have planted a name.
   assertObjectPrototypeClean()
   enabled.forEach((store) => {
-    store.hold(entries)
+    store.hold(routes, isWhole)
   })
   record(app, true)
   return { prepared: true, routeCount: Math.max(...enabled.map((s) => s.catalogue.routes.length)) }
