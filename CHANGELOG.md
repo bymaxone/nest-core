@@ -15,7 +15,7 @@ heading here.
 ### Changed
 
 - A capability contribution whose `package` or `version` holds a character that is not printable
-  (a control or format character, or a line break) now fails the boot, as an administration option
+  now fails the boot, as an administration option
   already does.
 
   **Apply to a derived backend:** nothing, unless a contributor builds either value from input that
