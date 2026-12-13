@@ -1,6 +1,6 @@
 /**
- * @fileoverview `applyBymaxOpenApi`, the single place in this package that
- * touches the application instance itself.
+ * @fileoverview `applyBymaxOpenApi`, which mounts the OpenAPI document on the
+ * application instance.
  *
  * Building an OpenAPI document requires the `INestApplication` instance, which
  * does not live in the dependency-injection container: no dynamic module can

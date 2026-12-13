@@ -1,5 +1,5 @@
 /**
- * @fileoverview What the route catalogue reports: one entry per operation this deployment answers,
+ * @fileoverview What the route catalogue reports: one entry per operation in this deployment's OpenAPI document,
  * and nothing of its schemas, examples, servers or credential names.
  * @layer Types
  */

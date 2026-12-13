@@ -61,7 +61,7 @@ function matcher(query: unknown): (entry: RouteEntry) => boolean {
       (entry.summary?.toLowerCase().includes(search) ?? false))
 }
 
-/** Lists the routes this deployment answers, to an administrator. */
+/** Lists the documented routes of this deployment, to an administrator. */
 @Injectable()
 export class RouteCatalogueService {
   /** @param store - What the bootstrap helper built. */
