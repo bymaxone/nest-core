@@ -12,14 +12,18 @@ const CORE_ENTRIES: Record<
   (typeof BYMAX_CORE_CAPABILITIES)[number],
   {
     readonly isPublic: boolean
-    readonly isOn: (options: ResolvedCoreOptions, isOpenApiServed: boolean) => boolean
+    readonly isOn: (
+      options: ResolvedCoreOptions,
+      isOpenApiServed: boolean,
+      isRouteCataloguePrepared: boolean
+    ) => boolean
   }
 > = {
   'core.openapi': { isPublic: true, isOn: (_options, isOpenApiServed) => isOpenApiServed },
-  // Neither feature exists in this package yet, so both are reported off.
-  'core.routeCatalogue': { isPublic: false, isOn: () => false },
+  'core.routeCatalogue': { isPublic: false, isOn: (_options, _served, isPrepared) => isPrepared },
   'core.metrics': { isPublic: false, isOn: (options) => options.metrics.enabled },
   'core.health': { isPublic: false, isOn: (options) => options.health.enabled },
+  // This package offers no rate limiting, so it is reported off.
   'core.rateLimit': { isPublic: false, isOn: () => false }
 }
 
@@ -32,12 +36,17 @@ const CORE_ENTRIES: Record<
  */
 export function coreCapabilities(
   options: ResolvedCoreOptions,
-  isOpenApiServed: boolean
+  isOpenApiServed: boolean,
+  isRouteCataloguePrepared = false
 ): readonly Required<CapabilityEntry>[] {
   return Object.freeze(
     BYMAX_CORE_CAPABILITIES.map((name) => {
       const { isPublic, isOn } = CORE_ENTRIES[name]
-      return Object.freeze({ name, isEnabled: isOn(options, isOpenApiServed), isPublic })
+      return Object.freeze({
+        name,
+        isEnabled: isOn(options, isOpenApiServed, isRouteCataloguePrepared),
+        isPublic
+      })
     })
   )
 }

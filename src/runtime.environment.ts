@@ -1,6 +1,6 @@
 /**
  * @fileoverview The one place that decides whether the process is running in
- * production. Features that must never exist outside development — today, the
+ * production. Features that are never served outside development — today, the
  * OpenAPI document and its UI — read this and nothing else, so the rule has a
  * single definition, a single test surface, and cannot drift between the layer
  * that resolves options and the layer that mounts routes.

@@ -7,7 +7,14 @@ import * as barrel from './index'
 describe('the admin barrel', () => {
   it('exports exactly the documented runtime names', () => {
     expect(Object.keys(barrel).sort()).toEqual(
-      ['BYMAX_CORE_ADMIN_OPTIONS', 'BymaxCoreAdminModule', 'RuntimeDescriptionService'].sort()
+      [
+        'BYMAX_ADMIN_INVALID_QUERY',
+        'BYMAX_CORE_ADMIN_OPTIONS',
+        'BymaxCoreAdminModule',
+        'RouteCatalogueService',
+        'RuntimeDescriptionService',
+        'prepareBymaxRouteCatalogue'
+      ].sort()
     )
   })
 

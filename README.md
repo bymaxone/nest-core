@@ -127,13 +127,13 @@ leave off never loads its peer, which the release gate asserts against the packe
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.`               | `BymaxCoreModule`, the error envelope and its code catalog, the request-timing middleware, the DI tokens, and every option type                                                                                                                                                                                                     |
 | `./capabilities`  | The capability contribution contract, its `@BymaxCapabilityContributor()` marker and `CapabilitiesService`, so a library that only contributes does not import the module                                                                                                                                                           |
-| `./admin`         | `BymaxCoreAdminModule` and `RuntimeDescriptionService`: a read-only description of the running deployment. Services only: no controller, no guard                                                                                                                                                                                   |
+| `./admin`         | `BymaxCoreAdminModule`, `RuntimeDescriptionService` and `RouteCatalogueService`: read-only views of the running deployment. Services only: no controller, no guard                                                                                                                                                                  |
 | `./pagination`    | `normalizePageQuery`, `buildPageResult`, `normalizeCursorQuery`, `buildCursorResult`, `encodeCursor`, `decodeCursor` and their types — pure functions, no NestJS provider involved                                                                                                                                                  |
 | `./health`        | `IHealthIndicator`, `HealthResponse`, the indicator contracts and the `@BymaxHealthIndicator()` marker, so a package that only implements an indicator does not import the module                                                                                                                                                   |
 | `./metrics`       | `IMetricsContributor` and the `@BymaxMetricsContributor()` marker, so a package that only publishes metrics imports neither the module nor its DI tokens. The one subpath whose types name `@prometheus-io/client`, which anyone implementing the contract already depends on                                                       |
 | `./http`          | `applyHttpFloors`, the one bootstrap call for the HTTP-level floors: security headers, compressed request bodies refused, and the header and request timeouts — separate so an application that never calls it never loads `helmet`                                                                                                 |
 | `./idempotency`   | `@Idempotent()`, the interceptor, the `IIdempotencyStore` port, `InMemoryIdempotencyStore` and the `BYMAX_IDEMPOTENCY_*` codes                                                                                                                                                                                                      |
-| `./openapi`       | `applyBymaxOpenApi`, the one bootstrap call that builds and mounts the OpenAPI document — separate so an application that never documents its API never loads the code that does                                                                                                                                                    |
+| `./openapi`       | `applyBymaxOpenApi`, the one bootstrap call that builds and mounts the OpenAPI document — separate so an application that imports neither it nor `./admin` never loads the code that does                                                                                                                                           |
 | `./metrics-admin` | `MetricsAdminModule`, `MetricsCatalogueService` and `MetricsSeriesService`: a read-only metric catalogue and bounded series queries over a Prometheus-compatible store. Services only: no controller, no guard, no authentication — separate so an application that never reads its own metrics back never loads the code that does |
 
 Each subpath ships as an ES module with its own `.d.ts`. `import` loads it, and so does
@@ -146,19 +146,22 @@ pnpm add @bymax-one/nest-core @nestjs/common @nestjs/core reflect-metadata rxjs
 ```
 
 Add `@prometheus-io/client` if you enable the metrics feature, `@nestjs/swagger` if you
-enable the OpenAPI feature, `@opentelemetry/api` if you enable trace
-correlation, and `helmet` if you call `applyHttpFloors`. Each is an optional peer
+enable the OpenAPI feature or the route catalogue, `@opentelemetry/api` if you
+enable trace correlation, and `helmet` if you call `applyHttpFloors`. Each is an optional peer
 dependency: none is required, or ever loaded, unless you turn its feature on.
 
 ```bash
 pnpm add @prometheus-io/client
 pnpm add @opentelemetry/api
 pnpm add helmet
-pnpm add -D @nestjs/swagger
+pnpm add -D @nestjs/swagger   # the OpenAPI feature alone
+pnpm add @nestjs/swagger      # with the route catalogue, instead of the line above
 ```
 
-`@nestjs/swagger` belongs in `devDependencies`: the document is never served in
-production, so a production install has no reason to carry it.
+`@nestjs/swagger` belongs in `devDependencies` for the OpenAPI feature: the document is never
+served in production. The [route catalogue](#listing-the-routes-to-an-administrator) builds it
+there, so a deployment that enables it installs the peer in `dependencies`; without it the
+preparation answers `peer-missing` and the catalogue lists nothing.
 
 ## 🚀 Quick Start
 
@@ -220,7 +223,7 @@ options object itself, refuses a key it does not document, so a misspelt option 
 nothing. A block must be a plain object: a `Date`, `Map`, `Set` or `RegExp` is refused. An option, or a whole block, given as `undefined` or `null` reads as unset and takes its
 default; the one exception is an option of `helmet`, where `null` is refused.
 
-**`Object.prototype` must be the standard one.** These guards are best-effort protection against accidents and pollution by a dependency; code that runs in the host process is trusted, and `SECURITY.md` states the threat model and the known limit. `BymaxCoreModule.forRoot`, `applyBymaxOpenApi` (only when it goes on to mount the document) and `applyHttpFloors` refuse to boot while `Object.prototype` of the realm holds a string key outside the ones it has by default, or one of those has been replaced: every plain object a dependency reads a name from would inherit it, and no option can shadow it. A host that extends `Object.prototype` cannot boot this package. `zone.js` is one such host: it replaces `Object.prototype.toString`, so a process that loads it, before or after this package, is refused. The error reports a count only (`count`). The guard runs again after the last `await` of `applyBymaxOpenApi` and `applyHttpFloors`, and the metrics scrape answers `503` while the guard refuses (after the bearer check, so a caller without the token learns nothing). A metric your own code registers on the registry is not wrapped, and a write of it that `@prometheus-io/client` refuses throws where you made it. A name planted after boot does not reach the OpenAPI document, even an enumerable one: the guard refuses it before `@nestjs/swagger` scans, and the document is built at boot and served from its own keys. The guard runs when this package is asked, so it cannot stop a name planted later: a `value` or `writable` planted on `Object.prototype` after boot ends the process inside Node's own `perf_hooks` when the next garbage collection is observed. A bare Node process with only a GC `PerformanceObserver` dies the same way, and no frame of this package or of `@prometheus-io/client` is on the stack, so this limit is Node's. Freeze `Object.prototype` before anything else runs (`Object.freeze(Object.prototype)`), or set `collectDefaultMetrics: false`; the first also covers a name such as `timeout`, which Node's own `http` module reads from plain objects, so a bare `http.get` throws with it planted and no code of this package involved.
+**`Object.prototype` must be the standard one.** These guards are best-effort protection against accidents and pollution by a dependency; code that runs in the host process is trusted, and `SECURITY.md` states the threat model and the known limit. `BymaxCoreModule.forRoot`, `applyBymaxOpenApi` (only when it goes on to mount the document), `prepareBymaxRouteCatalogue` (only when the catalogue is enabled) and `applyHttpFloors` refuse to boot while `Object.prototype` of the realm holds a string key outside the ones it has by default, or one of those has been replaced: every plain object a dependency reads a name from would inherit it, and no option can shadow it. A host that extends `Object.prototype` cannot boot this package. `zone.js` is one such host: it replaces `Object.prototype.toString`, so a process that loads it, before or after this package, is refused. The error reports a count only (`count`). The guard runs again after the last `await` of `applyBymaxOpenApi`, `prepareBymaxRouteCatalogue` and `applyHttpFloors`, and the metrics scrape answers `503` while the guard refuses (after the bearer check, so a caller without the token learns nothing). A metric your own code registers on the registry is not wrapped, and a write of it that `@prometheus-io/client` refuses throws where you made it. A name planted after boot does not reach the OpenAPI document, even an enumerable one: the guard refuses it before `@nestjs/swagger` scans, and the document is built at boot and served from its own keys. The guard runs when this package is asked, so it cannot stop a name planted later: a `value` or `writable` planted on `Object.prototype` after boot ends the process inside Node's own `perf_hooks` when the next garbage collection is observed. A bare Node process with only a GC `PerformanceObserver` dies the same way, and no frame of this package or of `@prometheus-io/client` is on the stack, so this limit is Node's. Freeze `Object.prototype` before anything else runs (`Object.freeze(Object.prototype)`), or set `collectDefaultMetrics: false`; the first also covers a name such as `timeout`, which Node's own `http` module reads from plain objects, so a bare `http.get` throws with it planted and no code of this package involved.
 
 **Replaced built-ins.** The same guard refuses to boot while a built-in it watches was replaced after the package loaded (the table is in [`src/object-prototype.ts`](https://github.com/bymaxone/nest-core/blob/main/src/object-prototype.ts) in the repository, which the published package does not include). What it watches is what that table captures and nothing wider: the reading of the options at boot calls built-ins it does not watch. Of `Object`, `Reflect`, `Array` and `JSON` it compares the bindings, not their static methods, so a host that replaces `Array.isArray` or `JSON.stringify` and leaves the binding in place is not seen. The CORS, deadline and scrape decisions consult the whole table, and readiness consults only what a promise's settling reads: every other decision calls built-ins as it runs, and once a scrape is admitted `@prometheus-io/client` builds the exposition with the built-ins it reads itself. Where a request reaches the CORS, deadline or scrape decision, the answer fails closed and does not follow the replacement: the CORS delegate offers no origin (`origin: false`), the request deadline stays armed and no path is excluded from it, and the scrape endpoint answers `503` once its bearer check has passed. The scrape bearer check (`crypto.hash` and `timingSafeEqual`) and the timestamp of the `504` body (`Date`) use what was captured when the package loaded, so replacing them afterwards decides nothing there. The guard does not watch what a host replaces by design: `Date` (the fake timers of `jest` and `sinon` replace it), `Promise` and its `then`, `catch` and `finally` (APM context managers wrap them), timers, `EventEmitter`, `http` and `fetch`. A test suite with fake timers, or an APM agent, therefore boots and serves without a refusal.
 
@@ -1187,8 +1190,9 @@ declaration, so it is filled from the contribution; `{"type":"object"}` and `{}`
 ### Production is a closed door
 
 `NODE_ENV` decides, and the decision is fail-closed: only `development` and `test` are
-non-production. Any other value is production, and in production the document is never built or
-mounted, whatever the configuration says. The guard runs twice, independently: the option
+non-production. Any other value is production, and in production the document is never mounted,
+whatever the configuration says; only the [route catalogue](#listing-the-routes-to-an-administrator),
+enabled on its own, builds it in memory. The guard runs twice, independently: the option
 resolver forces the feature off, and the bootstrap helper classifies the runtime again.
 Enabling it in production is a no-op with a warning naming the ignored option, so one
 configuration can be shared across environments. `NODE_ENV` cannot be overridden.
@@ -1281,10 +1285,11 @@ BymaxCoreModule.forRoot({
 **What fails the document build.** A requirement naming an undeclared scheme, and a key matching
 no operation, each fail the build and list what missed and what exists: a stale key would
 otherwise quietly document a route as authenticated, or the reverse. These checks run **only
-when the document is built**: with `openapi.enabled` false, or in production, a stale key or a
-deleted scheme sits there until someone turns the document on. Keep at least one environment
-that runs your tests with the document enabled. A key naming a route that exists only in some
-environments fails the boot in a docs-enabled environment that lacks it, so assemble the map per
+when the document is built**: at the mount, which production refuses, or when the
+[route catalogue](#listing-the-routes-to-an-administrator) is prepared, in any environment. Where
+neither happens, a stale key or a deleted scheme sits there unreported. Keep at least one
+environment that runs your tests with the document enabled. A key naming a route that exists only in some
+environments fails the boot wherever the document is built that lacks it, so assemble the map per
 feature the way you assemble the modules.
 
 **An operation that ends up requiring nothing** is a valid document, so nothing else catches it,
@@ -1393,22 +1398,22 @@ export class AuthOpenApi implements IOpenApiContributor {
 ```
 
 A marked provider is a singleton with no request-scoped dependency. A request-scoped or transient
-one, or one that depends on a request-scoped provider, has no instance to call, so `applyBymaxOpenApi` throws
-with the class and the scope on the error.
+one, or one that depends on a request-scoped provider, has no instance to call, so `applyBymaxOpenApi` and
+`prepareBymaxRouteCatalogue` throw with the class and the scope on the error.
 
-Nothing is wired by the application: enabling the document runs the scan, and a library that is
+Nothing is wired by the application: building the document runs the scan, and a library that is
 never imported contributes nothing.
 
 | Rule                  | Behavior                                                                                                                                                                       |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Marked, not shaped    | Only providers carrying the marker are called. A class that merely exposes `contributeOpenApi` is never touched.                                                               |
-| Called once           | While the document is built, after options resolve — so a contributor may derive its contribution from its own configuration.                                                  |
+| Called on every build | After options resolve, so a contributor may derive its contribution from its own configuration. The mount and the route catalogue each build the document.                     |
 | Stable order          | Contributors run sorted by class name, so two libraries describing the same operation resolve the same way on every boot.                                                      |
 | Data, not mutation    | A contributor returns fragments; this package decides what to write. That is what makes precedence enforceable.                                                                |
 | Plain data            | A contributor fragment must be plain data at every depth. A proxy in it fails the document build naming the contributor, and the error never carries what it held.             |
 | Named failures        | A marked class that cannot contribute, one that throws, or a fragment addressing a handler the application does not have all fail the document build naming the contributor.   |
 | Versioned contract    | A fragment declares `contractVersion` as `BYMAX_OPENAPI_CONTRACT_VERSION`, currently `1`. A fragment declaring another version fails the document build, naming both versions. |
-| Off with the document | With `openapi.enabled` false, no contributor runs.                                                                                                                             |
+| Off with the document | With `openapi.enabled` false, contributors run only when the route catalogue is prepared.                                                                                      |
 
 **Precedence, weakest first:** what this package infers about its own routes, then what a library
 contributed, then what the consumer configured, and above all of them whatever the operation
@@ -1985,7 +1990,8 @@ probing the service as to a developer. So unlike the metrics endpoint it is not 
 it is refused whenever the runtime is not positively `development` or `test`, in two independent
 layers. **`NODE_ENV` cannot be overridden.** A runtime that declares nothing is classified from the
 application's own [`environment`](#environment) when it supplied one, and counts as production
-otherwise.
+otherwise. The [route catalogue](#listing-the-routes-to-an-administrator) builds the document in
+memory and mounts none of it.
 
 ---
 
@@ -2004,7 +2010,7 @@ otherwise.
 | Route labels        | Taken from the matched template; an unmatched request records the constant `<unmatched>`, never the requested path, so a scan cannot grow the metric registry without bound                                                   |
 | Pagination cursors  | Opaque, not authenticated; treated as client-supplied input on the way back in                                                                                                                                                |
 | Metrics             | Opt-in; `@prometheus-io/client` never imported while it is off                                                                                                                                                                |
-| OpenAPI             | Opt-in and development-only; refused in production by two independent guards, `@nestjs/swagger` never imported while it is off                                                                                                |
+| OpenAPI             | Opt-in and development-only; refused in production by two independent guards, `@nestjs/swagger` never imported while it and the route catalogue are off                                                                       |
 | Discovered checks   | Matched by an explicit marker, never by shape; off by default, because it lets an imported library fail your readiness probe                                                                                                  |
 | Contributed metrics | Called only when marked; a name collision fails the boot naming the contributor rather than half-populating a scrape                                                                                                          |
 | Trace ids           | Read-only, never used as a metric label; published in a response body only under `telemetry.exposeTraceId` (default off)                                                                                                      |
@@ -2024,7 +2030,7 @@ otherwise.
 - **Framework:** NestJS 12 (`ConfigurableModuleBuilder`, `APP_FILTER`, `NestModule.configure`)
 - **Peers:** `@nestjs/common ^12.6`, `@nestjs/core ^12.6`, `rxjs ^7`, `reflect-metadata ^0.2`
 - **Optional peers:** `@prometheus-io/client ^0.16.1` when metrics are enabled, `@nestjs/swagger ^12.1` when
-  OpenAPI is enabled, `@opentelemetry/api ^1.10` when trace correlation is enabled, `helmet ^9`
+  OpenAPI or the route catalogue is enabled, `@opentelemetry/api ^1.10` when trace correlation is enabled, `helmet ^9`
   when `applyHttpFloors` runs — none is imported while its feature is off
 - **Adapters:** Express and Fastify for timing, the filter and health; the body-depth guard and
   `applyHttpFloors` are Express only
@@ -2111,14 +2117,20 @@ in the sections above.
 
 ### `./admin`
 
-| Export                                                    | Kind  | Description                                 |
-| --------------------------------------------------------- | ----- | ------------------------------------------- |
-| `BymaxCoreAdminModule`                                    | class | `forRoot` and `forRootAsync`.               |
-| `BymaxCoreAdminModuleOptions`, `CoreAdminRuntimeOptions`  | types | The options.                                |
-| `BymaxCoreAdminModuleAsyncOptions`                        | type  | The async wiring.                           |
-| `BYMAX_CORE_ADMIN_OPTIONS`                                | token | Where the validated options are registered. |
-| `RuntimeDescriptionService`                               | class | Describes the running deployment.           |
-| `RuntimeDescription`, `RuntimeFeatures`, `RuntimeLibrary` | types | What it returns.                            |
+| Export                                                                     | Kind     | Description                                                        |
+| -------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------ |
+| `BymaxCoreAdminModule`                                                     | class    | `forRoot` and `forRootAsync`.                                      |
+| `BymaxCoreAdminModuleOptions`, `CoreAdminRuntimeOptions`                   | types    | The options.                                                       |
+| `CoreAdminRouteCatalogueOptions`                                           | type     | The route catalogue options.                                       |
+| `BymaxCoreAdminModuleAsyncOptions`                                         | type     | The async wiring.                                                  |
+| `BYMAX_CORE_ADMIN_OPTIONS`                                                 | token    | Where the validated options are registered.                        |
+| `RuntimeDescriptionService`                                                | class    | Describes the running deployment.                                  |
+| `RuntimeDescription`, `RuntimeFeatures`, `RuntimeLibrary`                  | types    | What it returns.                                                   |
+| `prepareBymaxRouteCatalogue`                                               | function | Builds the route catalogue at bootstrap.                           |
+| `RouteCatalogueService`                                                    | class    | Lists the routes.                                                  |
+| `RouteCatalogue`, `RouteEntry`, `RouteAuth`, `RouteAuthScheme`             | types    | What it returns.                                                   |
+| `RouteCatalogueQuery`, `RouteCatalogueConfig`, `RouteCataloguePreparation` | types    | Its filters, its configuration and the outcome of the preparation. |
+| `BYMAX_ADMIN_INVALID_QUERY`                                                | code     | A malformed query, `400`.                                          |
 
 ### `./pagination`
 
@@ -2265,7 +2277,7 @@ both; and past 200 contributors.
 | Name                  | On when                           | Public |
 | --------------------- | --------------------------------- | ------ |
 | `core.openapi`        | the document is served, see below | yes    |
-| `core.routeCatalogue` | never: not offered yet            | no     |
+| `core.routeCatalogue` | a route catalogue was prepared    | no     |
 | `core.metrics`        | `metrics.enabled`                 | no     |
 | `core.health`         | `health.enabled`                  | no     |
 | `core.rateLimit`      | never: not offered yet            | no     |
@@ -2380,6 +2392,83 @@ export class RuntimeController {
 `isCapabilitiesEnabled`; while the last is off, `libraries` is empty. `isOpenApiServed` follows the
 same rule as `core.openapi`.
 
+### Listing the routes to an administrator
+
+`RouteCatalogueService` answers "which documented routes does this deployment expose?" in every
+environment, production included. It never serves the OpenAPI document:
+`prepareBymaxRouteCatalogue` builds it in memory at bootstrap with the same pipeline
+`applyBymaxOpenApi` uses, keeps one entry per operation and discards the rest. It needs the optional
+peer `@nestjs/swagger` as a production dependency, `BymaxCoreModule` and `routeCatalogue.enabled`, and does not depend on
+`openapi.enabled`.
+
+```ts
+import type { INestApplication } from '@nestjs/common'
+import { prepareBymaxRouteCatalogue } from '@bymax-one/nest-core/admin'
+
+/** Call it after the global prefix and versioning are set, before `app.listen()`. */
+export function prepareAdminViews(app: INestApplication): Promise<unknown> {
+  return prepareBymaxRouteCatalogue(app)
+}
+```
+
+```ts
+import { Controller, Get, Inject, Query, UseGuards } from '@nestjs/common'
+import type { CanActivate } from '@nestjs/common'
+import { RouteCatalogueService } from '@bymax-one/nest-core/admin'
+import type { RouteCatalogue, RouteCatalogueQuery } from '@bymax-one/nest-core/admin'
+
+/** Your own authorization: this one lets nobody in. */
+class AdminGuard implements CanActivate {
+  canActivate(): boolean {
+    return false
+  }
+}
+
+@Controller('admin/routes')
+@UseGuards(AdminGuard)
+export class RoutesController {
+  constructor(@Inject(RouteCatalogueService) private readonly routes: RouteCatalogueService) {}
+
+  @Get()
+  list(@Query() query: RouteCatalogueQuery): RouteCatalogue {
+    return this.routes.listRoutes(query)
+  }
+}
+```
+
+Register it with `routeCatalogue: { enabled: true }` in `BymaxCoreAdminModule.forRoot`.
+`CoreAdminRouteCatalogueOptions`: `enabled` (default `false`) and `maxRoutes` (default 2000, an
+integer from 1 to 10000; anything else fails the boot). The preparation answers
+`{ prepared: true, routeCount }`, or `prepared: false` with `reason` `disabled` or `peer-missing`.
+It throws what the document build throws, such as a failing contributor or a stale
+`openapi.operationSecurity` key, and without `BymaxCoreAdminModule` registered.
+
+`listRoutes(query)` filters by `tag`, `method` and `search` (case-insensitive, over path and
+summary), and throws `400 BYMAX_ADMIN_INVALID_QUERY` for a malformed filter. It returns `routes`,
+sorted by path then method, every one of the catalogue's `tags`, and `isComplete`, `false` when
+`maxRoutes` cut the catalogue or a path was left out. Until one is prepared it is empty; `describeConfig()` says
+`isEnabled`, `isPrepared`, `routeCount` and `maxRoutes`.
+
+Each entry holds `method`, `path` (global prefix and URI version included), `operationId`, `summary`
+(at most 200 printable characters, or `null`), `tags`, `isDeprecated`, `errorCodes` (from
+`x-bymax-error-codes` on the 4xx and 5xx responses, at most 100) and `auth`:
+
+| `auth.kind`   | Means                                                                        |
+| ------------- | ---------------------------------------------------------------------------- |
+| `public`      | No credential required, including optional authentication.                   |
+| `required`    | `schemes`: those of all alternatives, flattened; `name` is the scheme's key. |
+| `unspecified` | The document states no readable requirement. It is not the same as public.   |
+
+A scheme the document does not declare has a `name` and no `type`. Cookie and header names are never
+reported. A route your guards protect and the document states no requirement for shows as `unspecified`, so
+state `openapi.security`. The catalogue is deployment-wide, not per tenant; where metrics are
+enabled, their `route` label exposes route templates too.
+
+Every string is printable and bounded. A path over 2048 characters or with unprintable ones
+leaves its operations out. Bar `summary`, values are dropped: an `operationId` over 200 becomes `''`,
+a tag or scheme name over 100 or an `http` scheme over 50 is dropped, and an operation keeps at
+most 50 tags and 20 scheme names. A requirement naming only unshowable schemes is `unspecified`.
+
 ### What must stay private
 
 Publish a feature a visitor can already see, such as a sign-in method or a public page. Never publish
@@ -2407,6 +2496,7 @@ administrators only, since versions and the process id help fingerprint a deploy
   of refusals raised before routing. Request timing and the envelope's path handling are
   asserted end to end on both Express and Fastify.
 - **It never serves the OpenAPI document in production,** whatever the configuration says.
+  The route catalogue lists routes read from it and serves neither the document nor any route.
 - **It mounts no metrics-administration route and authorizes no caller.** `./metrics-admin` is services only; the
   routes, the guard and the audience are yours, and it only ever sends `GET` to the store: `pnpm check:metrics-admin-readonly` fails the build when a `fetch` call in the subpath is not a literal `GET`, as a guard against an accidental write rather than a security boundary. It accepts no query
   language: no PromQL, LogQL or TraceQL text crosses its boundary.

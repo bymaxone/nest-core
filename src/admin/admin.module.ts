@@ -6,10 +6,13 @@
  */
 import { Module } from '@nestjs/common'
 import type { DynamicModule, InjectionToken, OptionalFactoryDependency } from '@nestjs/common'
+import { DiscoveryModule } from '@nestjs/core'
 
 import { resolveCoreAdminOptions } from './admin.options'
 import type { BymaxCoreAdminModuleOptions } from './admin.options'
 import { BYMAX_CORE_ADMIN_OPTIONS } from './admin.tokens'
+import { RouteCatalogueService } from './route-catalogue.service'
+import { RouteCatalogueStore } from './route-catalogue.store'
 import { RuntimeDescriptionService } from './runtime-description.service'
 
 /** Async wiring for {@link BymaxCoreAdminModule.forRootAsync}. */
@@ -26,7 +29,17 @@ export interface BymaxCoreAdminModuleAsyncOptions {
   readonly isGlobal?: boolean
 }
 
-/** Read-only administration services. */
+/** What both registrations provide besides the options. */
+const SERVICES = [RuntimeDescriptionService, RouteCatalogueStore, RouteCatalogueService]
+
+/** What both registrations export. */
+const EXPORTS = [BYMAX_CORE_ADMIN_OPTIONS, RuntimeDescriptionService, RouteCatalogueService]
+
+/**
+ * Read-only administration services. It imports `DiscoveryModule` itself: the route catalogue reads
+ * the OpenAPI contributors through `DiscoveryService`, and `BymaxCoreModule.forRoot` imports the
+ * module only for a feature of its own that scans, which in production may be none.
+ */
 @Module({})
 export class BymaxCoreAdminModule {
   /**
@@ -39,11 +52,9 @@ export class BymaxCoreAdminModule {
     return {
       module: BymaxCoreAdminModule,
       global: resolved.isGlobal,
-      providers: [
-        { provide: BYMAX_CORE_ADMIN_OPTIONS, useValue: resolved },
-        RuntimeDescriptionService
-      ],
-      exports: [BYMAX_CORE_ADMIN_OPTIONS, RuntimeDescriptionService]
+      imports: [DiscoveryModule],
+      providers: [{ provide: BYMAX_CORE_ADMIN_OPTIONS, useValue: resolved }, ...SERVICES],
+      exports: [...EXPORTS]
     }
   }
 
@@ -52,7 +63,7 @@ export class BymaxCoreAdminModule {
     return {
       module: BymaxCoreAdminModule,
       global: options.isGlobal ?? false,
-      imports: options.imports ?? [],
+      imports: [DiscoveryModule, ...(options.imports ?? [])],
       providers: [
         {
           provide: BYMAX_CORE_ADMIN_OPTIONS,
@@ -60,9 +71,9 @@ export class BymaxCoreAdminModule {
           useFactory: async (...args: never[]) =>
             resolveCoreAdminOptions(await options.useFactory(...args))
         },
-        RuntimeDescriptionService
+        ...SERVICES
       ],
-      exports: [BYMAX_CORE_ADMIN_OPTIONS, RuntimeDescriptionService]
+      exports: [...EXPORTS]
     }
   }
 }

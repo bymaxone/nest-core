@@ -39,6 +39,7 @@ import {
   BYMAX_CORRELATION_PROVIDER,
   BYMAX_METRICS_REGISTRY,
   BYMAX_OPENAPI_SERVED_STATE,
+  BYMAX_ROUTE_CATALOGUE_STATE,
   BYMAX_TIMING_SINK,
   BYMAX_TRACE_CONTEXT,
   BYMAX_UNEXPECTED_ERROR_SINK
@@ -60,6 +61,7 @@ import {
 } from './metrics/metrics.providers'
 import { assertObjectPrototypeClean } from './object-prototype'
 import { OpenApiServedState } from './openapi/openapi.served-state'
+import { RouteCatalogueState } from './openapi/route-catalogue.state'
 import { selectAsyncExceptionFilter } from './passthrough.providers'
 import { readOptions } from './read-options'
 import { BymaxShutdownDeadline } from './shutdown/shutdown-deadline'
@@ -103,6 +105,7 @@ function buildCapabilityProviders(): Provider[] {
   return [
     { provide: BYMAX_CAPABILITY_REGISTRY, useClass: CapabilityRegistry },
     { provide: BYMAX_OPENAPI_SERVED_STATE, useClass: OpenApiServedState },
+    { provide: BYMAX_ROUTE_CATALOGUE_STATE, useClass: RouteCatalogueState },
     CapabilitiesService
   ]
 }
@@ -111,6 +114,7 @@ function buildCapabilityProviders(): Provider[] {
 const CAPABILITY_EXPORTS = [
   BYMAX_CAPABILITY_REGISTRY,
   BYMAX_OPENAPI_SERVED_STATE,
+  BYMAX_ROUTE_CATALOGUE_STATE,
   CapabilitiesService
 ]
 

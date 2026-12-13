@@ -13,6 +13,10 @@ import { readOptions } from '../read-options'
 /** The longest a service name, a service version or an instance id may be. */
 const MAX_IDENTITY_LENGTH = 100
 
+/** The route catalogue bounds. */
+const DEFAULT_MAX_ROUTES = 2000
+const MAX_ROUTES_CEILING = 10_000
+
 /** What identifies the application and this process of it. */
 export interface CoreAdminRuntimeOptions {
   /** The application's own name and version, 1 to 100 printable characters each. */
@@ -21,10 +25,20 @@ export interface CoreAdminRuntimeOptions {
   readonly instanceId?: string
 }
 
+/** The route catalogue block. */
+export interface CoreAdminRouteCatalogueOptions {
+  /** Allow `prepareBymaxRouteCatalogue` to build the catalogue. Default `false`. */
+  readonly enabled?: boolean
+  /** The most routes held, 1 to 10000. Default 2000. */
+  readonly maxRoutes?: number
+}
+
 /** What a host passes to `BymaxCoreAdminModule.forRoot`. */
 export interface BymaxCoreAdminModuleOptions {
   /** What `RuntimeDescriptionService` reports about the application. */
   readonly runtime: CoreAdminRuntimeOptions
+  /** What `RouteCatalogueService` reports. */
+  readonly routeCatalogue?: CoreAdminRouteCatalogueOptions
   /** Register globally. Default `false`: an administration surface is wired where it is used. */
   readonly isGlobal?: boolean
 }
@@ -36,6 +50,8 @@ export interface ResolvedCoreAdminOptions {
     readonly service: { readonly name: string; readonly version: string }
     readonly instanceId: string
   }
+  /** The route catalogue block, defaults applied. */
+  readonly routeCatalogue: { readonly enabled: boolean; readonly maxRoutes: number }
   /** Whether the module is global. */
   readonly isGlobal: boolean
 }
@@ -43,7 +59,8 @@ export interface ResolvedCoreAdminOptions {
 /** The tables the options are read by. */
 const SERVICE_KEYS = { name: 0, version: 0 } as const
 const RUNTIME_KEYS = { service: SERVICE_KEYS, instanceId: 0 } as const
-const ADMIN_KEYS = { runtime: RUNTIME_KEYS, isGlobal: 0 } as const
+const CATALOGUE_KEYS = { enabled: 0, maxRoutes: 0 } as const
+const ADMIN_KEYS = { runtime: RUNTIME_KEYS, routeCatalogue: CATALOGUE_KEYS, isGlobal: 0 } as const
 
 /** A printable string of 1 to 100 characters, or a refusal naming the option. */
 function identity(name: string, value: unknown): string {
@@ -62,6 +79,27 @@ function required<T extends object>(name: string, value: unknown, keys: object):
   const block = checkedBlock<T>(name, value, keys as Record<string, unknown>)
   if (block === undefined) throw refusal(name, 'an object', value)
   return block
+}
+
+/** The route catalogue block: out of range is refused, never clamped. */
+function routeCatalogueOptions(given: unknown): ResolvedCoreAdminOptions['routeCatalogue'] {
+  const block = checkedBlock<CoreAdminRouteCatalogueOptions>(
+    'routeCatalogue',
+    given,
+    CATALOGUE_KEYS
+  )
+  const maxRoutes = block?.maxRoutes ?? DEFAULT_MAX_ROUTES
+  if (!Number.isInteger(maxRoutes) || maxRoutes < 1 || maxRoutes > MAX_ROUTES_CEILING) {
+    throw refusal(
+      'routeCatalogue.maxRoutes',
+      `an integer from 1 to ${MAX_ROUTES_CEILING}`,
+      maxRoutes
+    )
+  }
+  return Object.freeze({
+    enabled: booleanOption('routeCatalogue.enabled', block?.enabled, false),
+    maxRoutes
+  })
 }
 
 /**
@@ -95,6 +133,7 @@ export function resolveCoreAdminOptions(given: unknown): ResolvedCoreAdminOption
         instanceId:
           instanceId === undefined ? randomUUID() : identity('runtime.instanceId', instanceId)
       }),
+      routeCatalogue: routeCatalogueOptions(raw.routeCatalogue),
       isGlobal: booleanOption('isGlobal', raw.isGlobal, false)
     })
   } catch (error) {

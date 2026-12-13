@@ -261,12 +261,10 @@ export interface OpenApiOptions {
    * inherit the document default and be documented as authenticated when it is
    * not, or the reverse.
    *
-   * That check runs only when the document is built. With
-   * {@link OpenApiOptions.enabled} false, or in a production runtime where the
-   * feature is forced off, a stale key is not reported — refusing to boot a
-   * service over a documentation setting it never serves would be the wrong
-   * trade. The cost is that the error waits for an environment that has the
-   * document switched on.
+   * That check runs only when the document is built: at the mount, which a
+   * production runtime refuses, or when the route catalogue of `./admin` is
+   * prepared, in any environment. Where neither happens a stale key is not
+   * reported.
    *
    * @example
    *   {
@@ -397,8 +395,8 @@ export interface BymaxCoreModuleOptions {
   /** Capability contributions and the public document. Default: disabled. */
   capabilities?: CapabilitiesOptions
   /**
-   * The environment this deployment is running in, for the features that must
-   * never exist outside development — today, the OpenAPI document and its UI.
+   * The environment this deployment is running in, for the features that are
+   * never served outside development — today, the OpenAPI document and its UI.
    *
    * **`NODE_ENV` always wins.** This is consulted only when the process
    * declares nothing: `NODE_ENV` unset, or set to whitespace. It cannot make a

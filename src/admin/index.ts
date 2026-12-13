@@ -5,7 +5,11 @@
  */
 export { BymaxCoreAdminModule } from './admin.module'
 export type { BymaxCoreAdminModuleAsyncOptions } from './admin.module'
-export type { BymaxCoreAdminModuleOptions, CoreAdminRuntimeOptions } from './admin.options'
+export type {
+  BymaxCoreAdminModuleOptions,
+  CoreAdminRouteCatalogueOptions,
+  CoreAdminRuntimeOptions
+} from './admin.options'
 export { BYMAX_CORE_ADMIN_OPTIONS } from './admin.tokens'
 export { RuntimeDescriptionService } from './runtime-description.service'
 export type {
@@ -13,3 +17,15 @@ export type {
   RuntimeFeatures,
   RuntimeLibrary
 } from './runtime-description.service'
+export { BYMAX_ADMIN_INVALID_QUERY } from './admin.errors'
+export { prepareBymaxRouteCatalogue } from './prepare-route-catalogue'
+export { RouteCatalogueService } from './route-catalogue.service'
+export type {
+  RouteAuth,
+  RouteAuthScheme,
+  RouteCatalogue,
+  RouteCatalogueConfig,
+  RouteCataloguePreparation,
+  RouteCatalogueQuery,
+  RouteEntry
+} from './route-catalogue.types'

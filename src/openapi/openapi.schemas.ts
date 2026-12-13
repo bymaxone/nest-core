@@ -8,7 +8,7 @@
  * `@ApiProperty` would load the peer in every application that imports this
  * package, including the ones that never enable the feature. Data has no such
  * effect: these objects cost one property lookup and are copied into the
- * document only when the bootstrap helper actually runs.
+ * document only when it is built.
  *
  * The dialect is OpenAPI 3.0, the version `@nestjs/swagger` produces by default,
  * so nullability is expressed with `nullable` rather than a union type.

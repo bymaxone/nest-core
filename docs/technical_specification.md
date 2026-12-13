@@ -683,7 +683,7 @@ Domain-specific codes are the application's responsibility: throw an `HttpExcept
 - `dependencies` stays empty. The consumer controls every version.
 - The NestJS peers are required: package managers do not auto-install optional peers, and the server subpath cannot resolve without them.
 - The same versions are mirrored in `devDependencies` so the package builds and tests in isolation.
-- The optional peers are reached exclusively through a lazy dynamic import inside a single loader each, so a consumer who leaves the corresponding feature disabled never resolves the module. `@nestjs/swagger` belongs in a consumer's `devDependencies`: the document is never served in production.
+- The optional peers are reached exclusively through a lazy dynamic import inside a single loader each, so a consumer who leaves the corresponding feature disabled never resolves the module. `@nestjs/swagger` belongs in a consumer's `devDependencies`, since the document is never served in production, unless the deployment prepares the route catalogue of `./admin`, which builds the document at runtime in every environment.
 
 ### 12.2 Engines
 
