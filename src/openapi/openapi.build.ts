@@ -143,8 +143,8 @@ function defaultOperationId(controllerKey: string, methodKey: string, version?: 
 /**
  * Collect what the libraries in this application contribute to the document.
  *
- * Returns nothing when the provider scan is unavailable. Enabling the document
- * imports `DiscoveryModule`, so an ordinary application always has a scanner;
+ * Returns nothing when the provider scan is unavailable. Enabling the document,
+ * or registering `BymaxCoreAdminModule`, imports `DiscoveryModule`, so an ordinary application always has a scanner;
  * this fallback covers the container that somehow does not — a consumer
  * assembling providers by hand, or a future in which the token moves. Failing
  * to mount over a library's optional description would be a poor trade for a

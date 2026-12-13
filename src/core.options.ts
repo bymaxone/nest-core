@@ -395,8 +395,8 @@ export interface BymaxCoreModuleOptions {
   /** Capability contributions and the public document. Default: disabled. */
   capabilities?: CapabilitiesOptions
   /**
-   * The environment this deployment is running in, for the features that must
-   * never exist outside development — today, the OpenAPI document and its UI.
+   * The environment this deployment is running in, for the features that are
+   * never served outside development — today, the OpenAPI document and its UI.
    *
    * **`NODE_ENV` always wins.** This is consulted only when the process
    * declares nothing: `NODE_ENV` unset, or set to whitespace. It cannot make a

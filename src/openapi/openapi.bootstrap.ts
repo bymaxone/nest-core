@@ -6,7 +6,7 @@
  * does not live in the dependency-injection container: no dynamic module can
  * reach it, and no amount of provider wiring changes that. So the feature is
  * configured like every other one — through the options `BymaxCoreModule`
- * already accepts — and only the mounting step is handed the application, in one
+ * already accepts — and the mounting step is handed the application in one
  * documented call.
  *
  * This helper is also the second of the two independent production guards. The

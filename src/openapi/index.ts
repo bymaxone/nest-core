@@ -11,8 +11,8 @@
  * one is not, so the reversible arrangement comes first. Revisit it when a
  * library that only contributes fragments finds this bundle's weight material.
  *
- * This subpath is separate from the package root so an application that never
- * documents its API never pays for the code that does.
+ * This subpath is separate from the package root so an application that imports
+ * neither it nor `./admin` never pays for the code that builds the document.
  * @layer public-api
  */
 

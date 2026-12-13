@@ -133,7 +133,7 @@ leave off never loads its peer, which the release gate asserts against the packe
 | `./metrics`       | `IMetricsContributor` and the `@BymaxMetricsContributor()` marker, so a package that only publishes metrics imports neither the module nor its DI tokens. The one subpath whose types name `@prometheus-io/client`, which anyone implementing the contract already depends on                                                       |
 | `./http`          | `applyHttpFloors`, the one bootstrap call for the HTTP-level floors: security headers, compressed request bodies refused, and the header and request timeouts — separate so an application that never calls it never loads `helmet`                                                                                                 |
 | `./idempotency`   | `@Idempotent()`, the interceptor, the `IIdempotencyStore` port, `InMemoryIdempotencyStore` and the `BYMAX_IDEMPOTENCY_*` codes                                                                                                                                                                                                      |
-| `./openapi`       | `applyBymaxOpenApi`, the one bootstrap call that builds and mounts the OpenAPI document — separate so an application that never documents its API never loads the code that does                                                                                                                                                    |
+| `./openapi`       | `applyBymaxOpenApi`, the one bootstrap call that builds and mounts the OpenAPI document — separate so an application that neither documents its API nor lists its routes never loads the code that does                                                                                                                             |
 | `./metrics-admin` | `MetricsAdminModule`, `MetricsCatalogueService` and `MetricsSeriesService`: a read-only metric catalogue and bounded series queries over a Prometheus-compatible store. Services only: no controller, no guard, no authentication — separate so an application that never reads its own metrics back never loads the code that does |
 
 Each subpath ships as an ES module with its own `.d.ts`. `import` loads it, and so does
@@ -1289,7 +1289,7 @@ when the document is built**: at the mount, which production refuses, or when th
 [route catalogue](#listing-the-routes-to-an-administrator) is prepared, in any environment. Where
 neither happens, a stale key or a deleted scheme sits there unreported. Keep at least one
 environment that runs your tests with the document enabled. A key naming a route that exists only in some
-environments fails the boot in a docs-enabled environment that lacks it, so assemble the map per
+environments fails the boot wherever the document is built that lacks it, so assemble the map per
 feature the way you assemble the modules.
 
 **An operation that ends up requiring nothing** is a valid document, so nothing else catches it,
@@ -1398,10 +1398,10 @@ export class AuthOpenApi implements IOpenApiContributor {
 ```
 
 A marked provider is a singleton with no request-scoped dependency. A request-scoped or transient
-one, or one that depends on a request-scoped provider, has no instance to call, so `applyBymaxOpenApi` throws
-with the class and the scope on the error.
+one, or one that depends on a request-scoped provider, has no instance to call, so `applyBymaxOpenApi` and
+`prepareBymaxRouteCatalogue` throw with the class and the scope on the error.
 
-Nothing is wired by the application: enabling the document runs the scan, and a library that is
+Nothing is wired by the application: building the document runs the scan, and a library that is
 never imported contributes nothing.
 
 | Rule                  | Behavior                                                                                                                                                                       |
@@ -2030,7 +2030,7 @@ memory and mounts none of it.
 - **Framework:** NestJS 12 (`ConfigurableModuleBuilder`, `APP_FILTER`, `NestModule.configure`)
 - **Peers:** `@nestjs/common ^12.6`, `@nestjs/core ^12.6`, `rxjs ^7`, `reflect-metadata ^0.2`
 - **Optional peers:** `@prometheus-io/client ^0.16.1` when metrics are enabled, `@nestjs/swagger ^12.1` when
-  OpenAPI is enabled, `@opentelemetry/api ^1.10` when trace correlation is enabled, `helmet ^9`
+  OpenAPI or the route catalogue is enabled, `@opentelemetry/api ^1.10` when trace correlation is enabled, `helmet ^9`
   when `applyHttpFloors` runs — none is imported while its feature is off
 - **Adapters:** Express and Fastify for timing, the filter and health; the body-depth guard and
   `applyHttpFloors` are Express only
