@@ -1,5 +1,5 @@
 /**
- * @fileoverview The one definition of a printable string.
+ * @fileoverview What counts as a printable string.
  * @layer Utility
  */
 
