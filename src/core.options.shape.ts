@@ -6,6 +6,7 @@
 import type { BymaxCoreModuleOptions } from './core.options'
 import {
   BODY_DEPTH_KEYS,
+  CAPABILITIES_KEYS,
   ENVELOPE_KEYS,
   HEALTH_KEYS,
   METRICS_KEYS,
@@ -32,5 +33,6 @@ export const OPTION_SHAPE = {
   handlerTimeout: HANDLER_TIMEOUT_KEYS,
   shutdown: SHUTDOWN_KEYS,
   openapi: { ...OPENAPI_KEYS, servers: [SERVER_KEYS] },
-  telemetry: TELEMETRY_KEYS
+  telemetry: TELEMETRY_KEYS,
+  capabilities: CAPABILITIES_KEYS
 } satisfies Record<keyof BymaxCoreModuleOptions | 'isGlobal', Shape | readonly [Shape] | 0>

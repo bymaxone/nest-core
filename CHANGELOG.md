@@ -12,6 +12,15 @@ heading here.
 
 ## [Unreleased]
 
+### Added
+
+- **`@bymax-one/nest-core/capabilities`: a contract for saying which features a deployment offers.** A provider marked with `@BymaxCapabilityContributor(names)` contributes entries once at boot; `CapabilitiesService`, exported by `BymaxCoreModule`, returns the public ones as booleans with `cache-control` and `etag` headers. A contribution that breaks the contract, or two that collide, fail the boot by name. Off by default: the new `capabilities.enabled` and `capabilities.maxAgeSeconds` options. The package's own `core.openapi` entry is on only once `applyBymaxOpenApi` has mounted the document.
+- **`@bymax-one/nest-core/admin`: `BymaxCoreAdminModule` and `RuntimeDescriptionService`,** a read-only description of the running deployment: the application, the process, this package, the contributed libraries and the core's switches. No controller and no guard.
+
+### Fixed
+
+- **`applyBymaxOpenApi` no longer ends a `NestFactory` application on a binding it does not have.** Without `BYMAX_CORE_OPTIONS` it rejects with its guidance, an error that now has no `cause`; without `DiscoveryModule` it mounts the document with no library contributions.
+
 ## [1.8.1] - 2026-12-12
 
 ### Added

@@ -99,6 +99,18 @@ const SUBPATHS = [
     distName: 'metrics/index',
     specifier: '@bymax-one/nest-core/metrics',
     exports: ['BymaxMetricsContributor', 'BYMAX_METRICS_CONTRIBUTOR_METADATA']
+  },
+  {
+    label: './capabilities',
+    distName: 'capabilities/index',
+    specifier: '@bymax-one/nest-core/capabilities',
+    exports: ['BymaxCapabilityContributor', 'BYMAX_CORE_CAPABILITIES', 'CapabilitiesService']
+  },
+  {
+    label: './admin',
+    distName: 'admin/index',
+    specifier: '@bymax-one/nest-core/admin',
+    exports: ['BymaxCoreAdminModule', 'RuntimeDescriptionService']
   }
 ]
 

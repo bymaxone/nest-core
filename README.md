@@ -126,6 +126,8 @@ leave off never loads its peer, which the release gate asserts against the packe
 | Subpath           | Contents                                                                                                                                                                                                                                                                                                                            |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.`               | `BymaxCoreModule`, the error envelope and its code catalog, the request-timing middleware, the DI tokens, and every option type                                                                                                                                                                                                     |
+| `./capabilities`  | The capability contribution contract, its `@BymaxCapabilityContributor()` marker and `CapabilitiesService`, so a library that only contributes does not import the module                                                                                                                                                           |
+| `./admin`         | `BymaxCoreAdminModule` and `RuntimeDescriptionService`: a read-only description of the running deployment. Services only: no controller, no guard                                                                                                                                                                                   |
 | `./pagination`    | `normalizePageQuery`, `buildPageResult`, `normalizeCursorQuery`, `buildCursorResult`, `encodeCursor`, `decodeCursor` and their types — pure functions, no NestJS provider involved                                                                                                                                                  |
 | `./health`        | `IHealthIndicator`, `HealthResponse`, the indicator contracts and the `@BymaxHealthIndicator()` marker, so a package that only implements an indicator does not import the module                                                                                                                                                   |
 | `./metrics`       | `IMetricsContributor` and the `@BymaxMetricsContributor()` marker, so a package that only publishes metrics imports neither the module nor its DI tokens. The one subpath whose types name `@prometheus-io/client`, which anyone implementing the contract already depends on                                                       |
@@ -416,6 +418,15 @@ with code `1` `deadlineMs` later. Leave `deadlineMs` unset in test processes.
 | `enabled`       | `boolean` | `false` | Reads the active span and carries its ids into timing samples and the log seam. |
 | `exposeTraceId` | `boolean` | `false` | Also publishes `traceId` in the error-envelope body served to the client.       |
 
+### `capabilities`
+
+| Option          | Type      | Default | Description                                                                      |
+| --------------- | --------- | ------- | -------------------------------------------------------------------------------- |
+| `enabled`       | `boolean` | `false` | Collects capability contributions at boot. While off, no contributor runs.       |
+| `maxAgeSeconds` | `number`  | `300`   | The `max-age` of the public capability document, an integer from `0` to `86400`. |
+
+How to contribute and serve them: [Capabilities and administration](#-capabilities-and-administration).
+
 ### `openapi`
 
 | Option               | Type                                       | Default       | Description                                                                                                                                                                                              |
@@ -465,6 +476,7 @@ that reads it from the request's own context, such as `AsyncLocalStorage`.
 | `BYMAX_UNEXPECTED_ERROR_SINK`  | `IUnexpectedErrorSink`                        | no sink; the cause of a `500 BYMAX_INTERNAL_ERROR` is not recorded anywhere                       |
 | `BYMAX_METRICS_REGISTRY`       | the `@prometheus-io/client` `Registry`        | bound when metrics are enabled; on `forRootAsync` always registered, guarded-placeholder when off |
 | `BYMAX_TRACE_CONTEXT`          | `ITraceContextProvider` (`getTraceContext()`) | the module's reader with telemetry on; otherwise a no-op, replaceable only with `forRoot`         |
+| `BYMAX_CORE_ADMIN_OPTIONS`     | The resolved options of `./admin`             | bound by `BymaxCoreAdminModule`                                                                   |
 
 ## 🚨 Error Envelope
 
@@ -975,7 +987,11 @@ A boot error about something you declared has a message that is this package's o
 
 | Property               | On the error about                                                                     | Holds                                         |
 | ---------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `contributor`          | an OpenAPI or metrics contributor that failed or does not fit the contract             | its class name                                |
+| `contributor`          | an OpenAPI, metrics or capability contributor that failed or does not fit the contract | its class name                                |
+| `contributors`         | two capability contributors that claim one name or one first segment                   | both class names                              |
+| `claimed`              | the same error                                                                         | the name or the segment                       |
+| `capability`           | a refused capability entry                                                             | its name                                      |
+| `member`               | a capability contribution with a refused member                                        | the member                                    |
 | `provider`             | a marked provider that is not a singleton, or an indicator without the contract        | its class name or token                       |
 | `scope`                | a non-singleton marked provider, or a request-scoped filter or health binding          | the scope, such as `transient`                |
 | `providers`            | a request-scoped filter or health binding                                              | the tokens whose binding is request-scoped    |
@@ -2058,29 +2074,51 @@ in the sections above.
 
 ### `.` (root)
 
-| Export                                                                                                                                                                                                                               | Kind      | Description                                                                                                                                                                                                                                                                                                                                |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `BymaxCoreModule`                                                                                                                                                                                                                    | class     | The dynamic module: `forRoot` and `forRootAsync`.                                                                                                                                                                                                                                                                                          |
-| `BymaxCoreModuleOptions`, `EnvelopeOptions`, `TimingOptions`, `BodyDepthOptions`, `HealthOptions`, `MetricsOptions`, `TelemetryOptions`, `OpenApiOptions`, `OpenApiServerDescriptor`, `OpenApiSecurityScheme`, `ResolvedCoreOptions` | types     | The options surface and its resolved shape.                                                                                                                                                                                                                                                                                                |
-| `OpenApiSecurityRequirement`, `OpenApiHttpMethod`, `OpenApiOperationKey`, `OperationSecurityMap`                                                                                                                                     | types     | The operation-key contract a sibling library targets to ship its own security map.                                                                                                                                                                                                                                                         |
-| `OpenApiOperationIdFactory`                                                                                                                                                                                                          | type      | Names the operations in the generated document.                                                                                                                                                                                                                                                                                            |
-| `BYMAX_CORE_OPTIONS`, `BYMAX_CORRELATION_PROVIDER`, `BYMAX_TIMING_SINK`, `BYMAX_HEALTH_INDICATORS`, `BYMAX_HEALTH_TRANSITION_SINK`, `BYMAX_UNEXPECTED_ERROR_SINK`, `BYMAX_METRICS_REGISTRY`, `BYMAX_TRACE_CONTEXT`                   | tokens    | The DI tokens; see the [token table](#-di-tokens).                                                                                                                                                                                                                                                                                         |
-| `IHealthTransitionSink`, `HealthTransition`, `HealthTransitionCause`                                                                                                                                                                 | types     | The readiness-transition contract; also on `./health`.                                                                                                                                                                                                                                                                                     |
-| `ICorrelationIdProvider`                                                                                                                                                                                                             | type      | The correlation-provider contract.                                                                                                                                                                                                                                                                                                         |
-| `ITraceContextProvider`, `TraceContext`                                                                                                                                                                                              | types     | The trace-context contract and the identifiers it resolves.                                                                                                                                                                                                                                                                                |
-| `BymaxExceptionFilter`                                                                                                                                                                                                               | class     | The envelope exception filter.                                                                                                                                                                                                                                                                                                             |
-| `NonErrorThrownError`                                                                                                                                                                                                                | class     | The `Error` this package logs or chains for something your code threw that is not an `Error`; the value is its `cause`. `instanceof` answers for an instance made by any entry of this package.                                                                                                                                            |
-| `FilterErrorContext`                                                                                                                                                                                                                 | type      | The neutral request context passed to the filter's observability seam.                                                                                                                                                                                                                                                                     |
-| `IUnexpectedErrorSink`, `UnexpectedErrorReport`                                                                                                                                                                                      | types     | Receives the cause behind each collapsed `500 BYMAX_INTERNAL_ERROR`; see [Recording the cause of a 500](#recording-the-cause-of-a-500).                                                                                                                                                                                                    |
-| `buildErrorEnvelope`                                                                                                                                                                                                                 | function  | Pure builder assembling an `ErrorEnvelope`.                                                                                                                                                                                                                                                                                                |
-| `ErrorEnvelope`, `ErrorDetails`, `BuildErrorEnvelopeInput`                                                                                                                                                                           | types     | The envelope contract and its builder input.                                                                                                                                                                                                                                                                                               |
-| `BymaxTimingMiddleware`                                                                                                                                                                                                              | class     | The request-timing middleware, applied to every route when timing is enabled.                                                                                                                                                                                                                                                              |
-| `BymaxBodyDepthMiddleware`                                                                                                                                                                                                           | class     | Refuses a body nested deeper than `bodyDepth.maxDepth` with a `400`; applied to every route, after the timing middleware, only when `bodyDepth.enabled` is true.                                                                                                                                                                           |
-| `UNMATCHED_ROUTE`                                                                                                                                                                                                                    | constant  | The bounded label recorded when a request matched no route (`<unmatched>`).                                                                                                                                                                                                                                                                |
-| `TimingInterceptor`                                                                                                                                                                                                                  | class     | **Deprecated, registered nowhere.** `BymaxTimingMiddleware` replaced it as the recorder because guards run before interceptors, so it never saw a request a guard rejected; wiring it by hand next to the middleware records a second sample for every request that reaches a handler. Kept so code that wired it by hand keeps compiling. |
-| `ITimingSink`, `RequestTimingSample`                                                                                                                                                                                                 | types     | The timing-sink contract and its sample shape.                                                                                                                                                                                                                                                                                             |
-| `BYMAX_BAD_GATEWAY` … `BYMAX_VALIDATION_FAILED`                                                                                                                                                                                      | constants | The full error-code catalog (see [Error envelope](#-error-envelope)).                                                                                                                                                                                                                                                                      |
-| `codeForStatus`                                                                                                                                                                                                                      | function  | Derives a catalog code from an HTTP status.                                                                                                                                                                                                                                                                                                |
+| Export                                                                                                                                                                                                                                                      | Kind      | Description                                                                                                                                                                                                                                                                                                                                |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `BymaxCoreModule`                                                                                                                                                                                                                                           | class     | The dynamic module: `forRoot` and `forRootAsync`.                                                                                                                                                                                                                                                                                          |
+| `CapabilitiesOptions`, `BymaxCoreModuleOptions`, `EnvelopeOptions`, `TimingOptions`, `BodyDepthOptions`, `HealthOptions`, `MetricsOptions`, `TelemetryOptions`, `OpenApiOptions`, `OpenApiServerDescriptor`, `OpenApiSecurityScheme`, `ResolvedCoreOptions` | types     | The options surface and its resolved shape.                                                                                                                                                                                                                                                                                                |
+| `OpenApiSecurityRequirement`, `OpenApiHttpMethod`, `OpenApiOperationKey`, `OperationSecurityMap`                                                                                                                                                            | types     | The operation-key contract a sibling library targets to ship its own security map.                                                                                                                                                                                                                                                         |
+| `OpenApiOperationIdFactory`                                                                                                                                                                                                                                 | type      | Names the operations in the generated document.                                                                                                                                                                                                                                                                                            |
+| `BYMAX_CORE_OPTIONS`, `BYMAX_CORRELATION_PROVIDER`, `BYMAX_TIMING_SINK`, `BYMAX_HEALTH_INDICATORS`, `BYMAX_HEALTH_TRANSITION_SINK`, `BYMAX_UNEXPECTED_ERROR_SINK`, `BYMAX_METRICS_REGISTRY`, `BYMAX_TRACE_CONTEXT`                                          | tokens    | The DI tokens; see the [token table](#-di-tokens).                                                                                                                                                                                                                                                                                         |
+| `IHealthTransitionSink`, `HealthTransition`, `HealthTransitionCause`                                                                                                                                                                                        | types     | The readiness-transition contract; also on `./health`.                                                                                                                                                                                                                                                                                     |
+| `ICorrelationIdProvider`                                                                                                                                                                                                                                    | type      | The correlation-provider contract.                                                                                                                                                                                                                                                                                                         |
+| `ITraceContextProvider`, `TraceContext`                                                                                                                                                                                                                     | types     | The trace-context contract and the identifiers it resolves.                                                                                                                                                                                                                                                                                |
+| `BymaxExceptionFilter`                                                                                                                                                                                                                                      | class     | The envelope exception filter.                                                                                                                                                                                                                                                                                                             |
+| `NonErrorThrownError`                                                                                                                                                                                                                                       | class     | The `Error` this package logs or chains for something your code threw that is not an `Error`; the value is its `cause`. `instanceof` answers for an instance made by any entry of this package.                                                                                                                                            |
+| `FilterErrorContext`                                                                                                                                                                                                                                        | type      | The neutral request context passed to the filter's observability seam.                                                                                                                                                                                                                                                                     |
+| `IUnexpectedErrorSink`, `UnexpectedErrorReport`                                                                                                                                                                                                             | types     | Receives the cause behind each collapsed `500 BYMAX_INTERNAL_ERROR`; see [Recording the cause of a 500](#recording-the-cause-of-a-500).                                                                                                                                                                                                    |
+| `buildErrorEnvelope`                                                                                                                                                                                                                                        | function  | Pure builder assembling an `ErrorEnvelope`.                                                                                                                                                                                                                                                                                                |
+| `ErrorEnvelope`, `ErrorDetails`, `BuildErrorEnvelopeInput`                                                                                                                                                                                                  | types     | The envelope contract and its builder input.                                                                                                                                                                                                                                                                                               |
+| `BymaxTimingMiddleware`                                                                                                                                                                                                                                     | class     | The request-timing middleware, applied to every route when timing is enabled.                                                                                                                                                                                                                                                              |
+| `BymaxBodyDepthMiddleware`                                                                                                                                                                                                                                  | class     | Refuses a body nested deeper than `bodyDepth.maxDepth` with a `400`; applied to every route, after the timing middleware, only when `bodyDepth.enabled` is true.                                                                                                                                                                           |
+| `UNMATCHED_ROUTE`                                                                                                                                                                                                                                           | constant  | The bounded label recorded when a request matched no route (`<unmatched>`).                                                                                                                                                                                                                                                                |
+| `TimingInterceptor`                                                                                                                                                                                                                                         | class     | **Deprecated, registered nowhere.** `BymaxTimingMiddleware` replaced it as the recorder because guards run before interceptors, so it never saw a request a guard rejected; wiring it by hand next to the middleware records a second sample for every request that reaches a handler. Kept so code that wired it by hand keeps compiling. |
+| `ITimingSink`, `RequestTimingSample`                                                                                                                                                                                                                        | types     | The timing-sink contract and its sample shape.                                                                                                                                                                                                                                                                                             |
+| `BYMAX_BAD_GATEWAY` … `BYMAX_VALIDATION_FAILED`                                                                                                                                                                                                             | constants | The full error-code catalog (see [Error envelope](#-error-envelope)).                                                                                                                                                                                                                                                                      |
+| `codeForStatus`                                                                                                                                                                                                                                             | function  | Derives a catalog code from an HTTP status.                                                                                                                                                                                                                                                                                                |
+
+### `./capabilities`
+
+| Export                                                                       | Kind      | Description                                                 |
+| ---------------------------------------------------------------------------- | --------- | ----------------------------------------------------------- |
+| `BymaxCapabilityContributor`                                                 | function  | Class decorator marking a provider and naming what it adds. |
+| `BYMAX_CAPABILITY_CONTRIBUTOR_METADATA`, `BYMAX_CAPABILITY_CONTRACT_VERSION` | constants | The marker's metadata key and the contract revision, `1`.   |
+| `BYMAX_CORE_CAPABILITIES`                                                    | constant  | The names this package contributes.                         |
+| `ICapabilityContributor`, `CapabilityContribution`, `CapabilityEntry`        | types     | The contribution contract.                                  |
+| `CapabilitiesService`                                                        | class     | The public document and its cache headers.                  |
+| `PublicCapabilities`, `PublicCapabilitiesCacheHeaders`                       | types     | What it returns.                                            |
+
+### `./admin`
+
+| Export                                                    | Kind  | Description                                 |
+| --------------------------------------------------------- | ----- | ------------------------------------------- |
+| `BymaxCoreAdminModule`                                    | class | `forRoot` and `forRootAsync`.               |
+| `BymaxCoreAdminModuleOptions`, `CoreAdminRuntimeOptions`  | types | The options.                                |
+| `BymaxCoreAdminModuleAsyncOptions`                        | type  | The async wiring.                           |
+| `BYMAX_CORE_ADMIN_OPTIONS`                                | token | Where the validated options are registered. |
+| `RuntimeDescriptionService`                               | class | Describes the running deployment.           |
+| `RuntimeDescription`, `RuntimeFeatures`, `RuntimeLibrary` | types | What it returns.                            |
 
 ### `./pagination`
 
@@ -2162,6 +2200,194 @@ in the sections above.
 | `MetricsAdminConfigReport`                                                           | type                   | What `describeConfig` returns.                                                        |
 | `MetricsAdminError`, `MetricsAdminConfigError`, `MetricsAdminErrorCode`              | classes, type          | The `HttpException` every read failure is, and the error a bad option throws at boot. |
 | CORE_STORE_UNAVAILABLE, CORE_INVALID_QUERY, CORE_LIMIT_EXCEEDED, CORE_NOT_CONFIGURED | constants              | The dotted error codes.                                                               |
+
+## 🧩 Capabilities and administration
+
+A library, or the application itself, says which features it offers and whether each is on. A browser
+reads the public ones to show or hide its own menus; an administrator reads everything.
+
+### The contribution contract
+
+Mark a singleton provider with `@BymaxCapabilityContributor(names)` of
+`@bymax-one/nest-core/capabilities` and implement `ICapabilityContributor`. Its
+`contributeCapabilities()` is called once at bootstrap, only when `capabilities.enabled` is on, and
+returns a `CapabilityContribution`:
+
+```ts
+import { Injectable } from '@nestjs/common'
+import {
+  BYMAX_CAPABILITY_CONTRACT_VERSION,
+  BymaxCapabilityContributor
+} from '@bymax-one/nest-core/capabilities'
+import type {
+  CapabilityContribution,
+  ICapabilityContributor
+} from '@bymax-one/nest-core/capabilities'
+
+const NAMES = Object.freeze(['app.invoicing'] as const)
+
+@BymaxCapabilityContributor(NAMES)
+@Injectable()
+export class AppCapabilities implements ICapabilityContributor {
+  contributeCapabilities(): CapabilityContribution {
+    return {
+      contractVersion: BYMAX_CAPABILITY_CONTRACT_VERSION,
+      package: 'my-app',
+      version: '1.0.0',
+      capabilities: [{ name: 'app.invoicing', isEnabled: true, isPublic: true }]
+    }
+  }
+}
+```
+
+| Member            | Where                    | Meaning                                                                          |
+| ----------------- | ------------------------ | -------------------------------------------------------------------------------- |
+| `contractVersion` | `CapabilityContribution` | `BYMAX_CAPABILITY_CONTRACT_VERSION`; another value fails the boot.               |
+| `package`         | `CapabilityContribution` | The package describing itself, 1 to 214 characters. Never published.             |
+| `version`         | `CapabilityContribution` | Its version, 1 to 214 characters. Never published.                               |
+| `capabilities`    | `CapabilityContribution` | At most 50 `CapabilityEntry` values.                                             |
+| `name`            | `CapabilityEntry`        | Dotted camelCase segments, at most 64 characters, listed in the decorator tuple. |
+| `isEnabled`       | `CapabilityEntry`        | Whether this deployment has the feature switched on.                             |
+| `isPublic`        | `CapabilityEntry`        | Whether the public document may carry the entry. Default: `false`.               |
+
+A name is a constant: never build one from configuration, a tenant, a route or another runtime value.
+A contributor owns the first segment of its names, which no other contributor may use; `app` is the
+exception and belongs to any number of the application's own contributors, though one full name still
+has one owner. `core` belongs to this package. The boot fails, naming the class, when a contributor
+throws, is not a singleton, declares another contract version, returns something that is not plain
+data or names a capability outside its tuple; when two claim one name or one first segment, naming
+both; and past 200 contributors.
+
+### The names this package contributes
+
+`BYMAX_CORE_CAPABILITIES` is the tuple of them.
+
+| Name                  | On when                           | Public |
+| --------------------- | --------------------------------- | ------ |
+| `core.openapi`        | the document is served, see below | yes    |
+| `core.routeCatalogue` | never: not offered yet            | no     |
+| `core.metrics`        | `metrics.enabled`                 | no     |
+| `core.health`         | `health.enabled`                  | no     |
+| `core.rateLimit`      | never: not offered yet            | no     |
+
+`core.openapi` is on when `openapi.enabled` is set, `applyBymaxOpenApi` has mounted the document in
+this application and the runtime is not production. It is read on each call, so the document and its
+`etag` change when the mount happens.
+
+### Serving the public document
+
+`CapabilitiesService` is exported by `BymaxCoreModule` and has no route of its own.
+`getPublicDocument()` returns `PublicCapabilities`, the `contractVersion` and a `capabilities` record
+of booleans holding the public entries only; a name that is absent reads as `false`.
+`getPublicCacheHeaders()` returns `PublicCapabilitiesCacheHeaders`: `cache-control` and an `etag`
+that changes when and only when the document does. Mount your own route, exclude it from
+authentication and keep it under your rate limit. With Express:
+
+```ts
+import { Controller, Get, Inject, Req, Res } from '@nestjs/common'
+import { CapabilitiesService } from '@bymax-one/nest-core/capabilities'
+
+interface Reply {
+  set(headers: object): void
+  status(code: number): { end(): void }
+  json(body: unknown): void
+}
+
+@Controller('capabilities')
+export class CapabilitiesController {
+  constructor(@Inject(CapabilitiesService) private readonly capabilities: CapabilitiesService) {}
+
+  @Get()
+  read(@Req() request: { headers: Record<string, string | undefined> }, @Res() reply: Reply): void {
+    const headers = this.capabilities.getPublicCacheHeaders()
+    reply.set(headers)
+    if (request.headers['if-none-match'] === headers.etag) {
+      reply.status(304).end()
+      return
+    }
+    reply.json(this.capabilities.getPublicDocument())
+  }
+}
+```
+
+### Describing the deployment to an administrator
+
+`BymaxCoreAdminModule` of `@bymax-one/nest-core/admin` provides `RuntimeDescriptionService`. It adds
+no controller and no guard, and needs `BymaxCoreModule` registered globally, as it is by default.
+
+```ts
+import { Module } from '@nestjs/common'
+import { BymaxCoreModule } from '@bymax-one/nest-core'
+import { BymaxCoreAdminModule } from '@bymax-one/nest-core/admin'
+
+@Module({
+  imports: [
+    BymaxCoreModule.forRoot({ capabilities: { enabled: true } }),
+    BymaxCoreAdminModule.forRoot({
+      runtime: { service: { name: 'billing', version: '1.0.0' } }
+    })
+  ]
+})
+export class AppModule {}
+```
+
+`BymaxCoreAdminModuleOptions` holds `runtime` (`CoreAdminRuntimeOptions`: `service`, with `name` and
+`version`, and an optional `instanceId`, each 1 to 100 printable characters; the id defaults to a
+random UUID) and `isGlobal` (default `false`). `forRootAsync` takes
+`BymaxCoreAdminModuleAsyncOptions`: `imports`, `inject`, `useFactory` and `isGlobal`.
+
+```ts
+import { Controller, Get, Inject, UseGuards } from '@nestjs/common'
+import type { CanActivate } from '@nestjs/common'
+import { RuntimeDescriptionService } from '@bymax-one/nest-core/admin'
+import type { RuntimeDescription } from '@bymax-one/nest-core/admin'
+
+/** Your own authorization: this one lets nobody in. */
+class AdminGuard implements CanActivate {
+  canActivate(): boolean {
+    return false
+  }
+}
+
+@Controller('admin/runtime')
+@UseGuards(AdminGuard)
+export class RuntimeController {
+  constructor(
+    @Inject(RuntimeDescriptionService) private readonly runtime: RuntimeDescriptionService
+  ) {}
+
+  @Get()
+  read(): RuntimeDescription {
+    return this.runtime.describeRuntime()
+  }
+}
+```
+
+`describeRuntime()` returns a `RuntimeDescription`:
+
+| Field         | Holds                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------- |
+| `service`     | `name` and `version`, as configured.                                                        |
+| `environment` | `name` (`NODE_ENV`, else the declared `environment`, else empty) and `isProduction`.        |
+| `node`        | `version` of the running Node.js.                                                           |
+| `process`     | `pid`, `instanceId`, `startedAt` and `uptimeSeconds`.                                       |
+| `core`        | `package`, `version` and `capabilities` of this package.                                    |
+| `libraries`   | One `RuntimeLibrary` per contribution: `package`, `version` and `capabilities`, by package. |
+| `features`    | `RuntimeFeatures`, the switches below.                                                      |
+
+`RuntimeFeatures`: `isEnvelopeEnabled`, `isTimingEnabled`, `isHealthEnabled`, `isMetricsEnabled`,
+`isOpenApiServed`, `isTelemetryEnabled`, `isHandlerTimeoutEnabled`, `isBodyDepthEnabled` and
+`isCapabilitiesEnabled`; while the last is off, `libraries` is empty. `isOpenApiServed` follows the
+same rule as `core.openapi`.
+
+### What must stay private
+
+Publish a feature a visitor can already see, such as a sign-in method or a public page. Never publish
+a security control, its absence, a version, a package name or anything about a tenant: clients read
+an absent name as `false`, so a private entry is simply left out. The runtime description is for
+administrators only, since versions and the process id help fingerprint a deployment.
+
+---
 
 ## 🚫 What This Library Does NOT Do
 

@@ -103,3 +103,13 @@ export const BYMAX_METRICS_REGISTRY: unique symbol = Symbol.for(
  * resolves nothing otherwise.
  */
 export const BYMAX_TRACE_CONTEXT: unique symbol = Symbol.for('@bymax-one/nest-core:trace-context')
+
+/** Provides the capability contributions collected at bootstrap. */
+export const BYMAX_CAPABILITY_REGISTRY: unique symbol = Symbol.for(
+  '@bymax-one/nest-core:capability-registry'
+)
+
+/** Provides the record of whether the OpenAPI document was mounted. */
+export const BYMAX_OPENAPI_SERVED_STATE: unique symbol = Symbol.for(
+  '@bymax-one/nest-core:openapi-served-state'
+)

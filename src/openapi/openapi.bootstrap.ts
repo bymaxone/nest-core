@@ -27,12 +27,12 @@
  * @layer Bootstrap
  */
 import { Logger } from '@nestjs/common'
-import type { INestApplication } from '@nestjs/common'
-import { ApplicationConfig, DiscoveryService, Reflector } from '@nestjs/core'
+import type { INestApplication, InjectionToken } from '@nestjs/common'
+import { ApplicationConfig, DiscoveryService, ModulesContainer, Reflector } from '@nestjs/core'
 import type * as Swagger from '@nestjs/swagger'
 
 import type { ResolvedCoreOptions, ResolvedOpenApiOptions } from '../core.options'
-import { BYMAX_CORE_OPTIONS } from '../core.tokens'
+import { BYMAX_CORE_OPTIONS, BYMAX_OPENAPI_SERVED_STATE } from '../core.tokens'
 import { escapeUnseen } from '../escape-unseen'
 import { assertObjectPrototypeClean } from '../object-prototype'
 import { isProductionRuntime, runtimeEnvironmentName } from '../runtime.environment'
@@ -43,6 +43,7 @@ import type { HandlerIdMap, ResolvedContribution } from './openapi.contribution'
 import { augmentDocument, unsecuredOperations } from './openapi.document'
 import { loadSwagger } from './openapi.loader'
 import type { SwaggerModuleSurface } from './openapi.loader'
+import type { OpenApiServedState } from './openapi.served-state'
 import { own } from './openapi.shape'
 
 /** Why the document was not mounted. */
@@ -96,19 +97,29 @@ const OPTIONS_UNRESOLVED_MESSAGE =
   'or import it into the module you bootstrap.'
 
 /**
+ * Every instance bound to `token`, in whichever modules bind it. The containers are read directly
+ * because `app.get` on an unbound token ends the process on a `NestFactory` application.
+ */
+function boundInstances<T>(app: INestApplication, token: InjectionToken): readonly T[] {
+  return [...app.get(ModulesContainer).values()].flatMap(({ providers }) => {
+    const instance = providers.get(token)?.instance as T | undefined
+    return instance === undefined ? [] : [instance]
+  })
+}
+
+/**
  * Read the resolved options out of the running application.
  *
  * @param app - The initialized Nest application.
  * @returns The resolved core options snapshot.
- * @throws Error When `BymaxCoreModule` is not registered, rethrown with guidance
- *   rather than surfacing Nest's generic unknown-token message.
+ * @throws Error When no module binds `BYMAX_CORE_OPTIONS`, with what to register.
  */
 function resolveCoreOptions(app: INestApplication): ResolvedCoreOptions {
-  try {
-    return app.get<ResolvedCoreOptions>(BYMAX_CORE_OPTIONS)
-  } catch (cause) {
-    throw new Error(OPTIONS_UNRESOLVED_MESSAGE, { cause })
+  const options = boundInstances<ResolvedCoreOptions>(app, BYMAX_CORE_OPTIONS).at(-1)
+  if (options === undefined) {
+    throw new Error(OPTIONS_UNRESOLVED_MESSAGE)
   }
+  return options
 }
 
 /**
@@ -222,15 +233,10 @@ function readContributions(
   app: INestApplication,
   handlers: HandlerIdMap
 ): readonly ResolvedContribution[] {
-  let discovery: DiscoveryService
-  let reflector: Reflector
-  try {
-    discovery = app.get(DiscoveryService)
-    reflector = app.get(Reflector)
-  } catch {
-    return []
-  }
-  return collectContributions(discovery, reflector, handlers)
+  const [discovery] = boundInstances<DiscoveryService>(app, DiscoveryService)
+  return discovery === undefined
+    ? []
+    : collectContributions(discovery, app.get(Reflector), handlers)
 }
 
 /**
@@ -370,7 +376,14 @@ function scanApplication(
   )
 }
 
-/** Mount the document and its UI, handing the peer options with no prototype. */
+/** Mark every served state the application holds as mounted. */
+function recordServed(app: INestApplication): void {
+  for (const state of boundInstances<OpenApiServedState>(app, BYMAX_OPENAPI_SERVED_STATE)) {
+    state.markServed()
+  }
+}
+
+/** Mount the document and its UI, handing the peer options with no prototype, and record it. */
 function mountDocument(
   swagger: SwaggerModuleSurface,
   app: INestApplication,
@@ -385,6 +398,7 @@ function mountDocument(
     document,
     withoutPrototype({ jsonDocumentUrl: options.jsonPath })
   )
+  recordServed(app)
 }
 
 /** Log that the document is up, and where: the only feedback a developer gets that it is. */

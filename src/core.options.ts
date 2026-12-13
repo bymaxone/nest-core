@@ -6,8 +6,11 @@
  * @layer Config
  */
 import { bootError } from './boot-error'
+import { resolveBodyDepth } from './core.options.body-depth'
+import type { BodyDepthOptions, ResolvedBodyDepthOptions } from './core.options.body-depth'
+import { resolveCapabilities } from './core.options.capabilities'
+import type { CapabilitiesOptions, ResolvedCapabilitiesOptions } from './core.options.capabilities'
 import {
-  BODY_DEPTH_KEYS,
   ENVELOPE_KEYS,
   HEALTH_KEYS,
   METRICS_KEYS,
@@ -69,26 +72,6 @@ export interface TimingOptions {
   enabled?: boolean
   /** Samples above this threshold are flagged as slow. Positive integer. No default (unset). */
   slowRequestThresholdMs?: number
-}
-
-/** Request-body nesting limit, applied before the application's own validation runs. */
-export interface BodyDepthOptions {
-  /**
-   * Refuse a parsed request body nested deeper than {@link BodyDepthOptions.maxDepth} with a
-   * `400` through the error envelope. Default: `false`.
-   *
-   * Off by default because turning it on rejects bodies that are accepted today. Enable it:
-   * a body of a few thousand nested arrays is only a few kilobytes, and a recursive validator
-   * or transformer overflows the stack on it, so the request is answered `500`, with no
-   * credential needed. The check runs before routing, on the body the parser already produced, so it covers the Express adapter and a body parsed by
-   * Nest's own parsers; it does not cover Fastify.
-   */
-  enabled?: boolean
-  /**
-   * The deepest nesting a body may have: `[[1]]` is depth 2, a flat object or array is depth 1,
-   * and a scalar is depth 0. Must be a positive safe integer. Default: `32`.
-   */
-  maxDepth?: number
 }
 
 /** Liveness and readiness endpoint configuration. */
@@ -411,6 +394,8 @@ export interface BymaxCoreModuleOptions {
   openapi?: OpenApiOptions
   /** Trace correlation. Default: disabled. */
   telemetry?: TelemetryOptions
+  /** Capability contributions and the public document. Default: disabled. */
+  capabilities?: CapabilitiesOptions
   /**
    * The environment this deployment is running in, for the features that must
    * never exist outside development — today, the OpenAPI document and its UI.
@@ -446,12 +431,6 @@ export interface ResolvedEnvelopeOptions {
 export interface ResolvedTimingOptions {
   enabled: boolean
   slowRequestThresholdMs?: number
-}
-
-/** Fully-resolved body-depth options. */
-export interface ResolvedBodyDepthOptions {
-  enabled: boolean
-  maxDepth: number
 }
 
 /** Fully-resolved health options. */
@@ -524,6 +503,7 @@ export interface ResolvedCoreOptions {
   shutdown: ResolvedShutdownOptions
   openapi: ResolvedOpenApiOptions
   telemetry: ResolvedTelemetryOptions
+  capabilities: ResolvedCapabilitiesOptions
   /**
    * The environment the application declared, carried through so the bootstrap
    * helper classifies the runtime from the same two inputs the resolver did.
@@ -597,26 +577,6 @@ function resolveTiming(given: unknown): ResolvedTimingOptions {
         enabled,
         slowRequestThresholdMs: positiveSafeInteger('timing.slowRequestThresholdMs', threshold)
       }
-}
-
-/** The default {@link BodyDepthOptions.maxDepth}. */
-export const DEFAULT_MAX_BODY_DEPTH = 32
-
-/**
- * Resolve body-depth options against their defaults, failing at boot on a limit that could
- * never admit a body or never refuse one.
- *
- * @param raw - The consumer bodyDepth block, if any.
- * @returns The fully-populated body-depth options.
- * @throws Error When `maxDepth` is not a positive safe integer.
- */
-function resolveBodyDepth(given: unknown): ResolvedBodyDepthOptions {
-  const raw = checkedBlock<BodyDepthOptions>('bodyDepth', given, BODY_DEPTH_KEYS)
-  const maxDepth = positiveSafeInteger(
-    'bodyDepth.maxDepth',
-    raw?.maxDepth ?? DEFAULT_MAX_BODY_DEPTH
-  )
-  return { enabled: booleanOption('bodyDepth.enabled', raw?.enabled, false), maxDepth }
 }
 
 /**
@@ -790,6 +750,7 @@ function resolveCoreOptions(given?: BymaxCoreModuleOptions): ResolvedCoreOptions
     shutdown: resolveShutdown(raw?.shutdown),
     openapi: resolveOpenApi(raw?.openapi, environment),
     telemetry: resolveTelemetry(raw?.telemetry),
+    capabilities: resolveCapabilities(raw?.capabilities),
     // Spread, so no `environment` member exists when none was declared (`exactOptionalPropertyTypes`).
     ...(environment === undefined ? {} : { environment })
   })
@@ -797,3 +758,11 @@ function resolveCoreOptions(given?: BymaxCoreModuleOptions): ResolvedCoreOptions
 
 /** Every documented default, deep-frozen. */
 export const DEFAULT_CORE_OPTIONS: ResolvedCoreOptions = resolveCoreOptions()
+
+export { DEFAULT_MAX_BODY_DEPTH } from './core.options.body-depth'
+export type {
+  BodyDepthOptions,
+  CapabilitiesOptions,
+  ResolvedBodyDepthOptions,
+  ResolvedCapabilitiesOptions
+}

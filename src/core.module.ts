@@ -26,14 +26,19 @@ import {
   ModuleRef
 } from '@nestjs/core'
 
+import { CapabilitiesService } from '@bymax-one/nest-core/capabilities'
+
 import { BymaxBodyDepthMiddleware } from './body-depth/body-depth.middleware'
+import { CapabilityRegistry } from './capabilities/capability.registry'
 import { DEFAULT_HEALTH_PATH, DEFAULT_METRICS_PATH, normalizeCoreOptions } from './core.options'
 import type { BymaxCoreModuleOptions, ResolvedCoreOptions } from './core.options'
 import { OPTION_SHAPE } from './core.options.shape'
 import {
+  BYMAX_CAPABILITY_REGISTRY,
   BYMAX_CORE_OPTIONS,
   BYMAX_CORRELATION_PROVIDER,
   BYMAX_METRICS_REGISTRY,
+  BYMAX_OPENAPI_SERVED_STATE,
   BYMAX_TIMING_SINK,
   BYMAX_TRACE_CONTEXT,
   BYMAX_UNEXPECTED_ERROR_SINK
@@ -54,6 +59,7 @@ import {
   buildMetricsTimingSinkProvider
 } from './metrics/metrics.providers'
 import { assertObjectPrototypeClean } from './object-prototype'
+import { OpenApiServedState } from './openapi/openapi.served-state'
 import { selectAsyncExceptionFilter } from './passthrough.providers'
 import { readOptions } from './read-options'
 import { BymaxShutdownDeadline } from './shutdown/shutdown-deadline'
@@ -88,6 +94,25 @@ export const {
     global: extras.isGlobal !== false
   }))
   .build()
+
+/**
+ * The capability providers, registered on both paths: `CapabilitiesService` resolves and answers
+ * with an empty document while capabilities are disabled.
+ */
+function buildCapabilityProviders(): Provider[] {
+  return [
+    { provide: BYMAX_CAPABILITY_REGISTRY, useClass: CapabilityRegistry },
+    { provide: BYMAX_OPENAPI_SERVED_STATE, useClass: OpenApiServedState },
+    CapabilitiesService
+  ]
+}
+
+/** What the capability providers export. */
+const CAPABILITY_EXPORTS = [
+  BYMAX_CAPABILITY_REGISTRY,
+  BYMAX_OPENAPI_SERVED_STATE,
+  CapabilitiesService
+]
 
 /**
  * Build the feature providers registered on the synchronous path. Disabled
@@ -235,7 +260,7 @@ export function augmentModule(
   base: DynamicModule,
   providers: Provider[],
   controllers: Type[],
-  exportTokens: (string | symbol)[] = [BYMAX_CORE_OPTIONS],
+  exportTokens: NonNullable<DynamicModule['exports']> = [BYMAX_CORE_OPTIONS],
   imports: NonNullable<DynamicModule['imports']> = []
 ): DynamicModule {
   return {
@@ -370,6 +395,7 @@ export class BymaxCoreModule extends BymaxCoreModuleBase implements NestModule, 
     const providers: Provider[] = [
       { provide: BYMAX_CORE_OPTIONS, useValue: resolved },
       ...buildDefaultProviders(),
+      ...buildCapabilityProviders(),
       ...buildSyncProviders(resolved)
     ]
     // Export only the tokens `buildSyncProviders` actually bound above: the
@@ -377,7 +403,10 @@ export class BymaxCoreModule extends BymaxCoreModuleBase implements NestModule, 
     // metrics bridge replaced the interceptor's own no-op fallback (metrics
     // and timing both enabled). `BYMAX_CORRELATION_PROVIDER` and
     // `BYMAX_HEALTH_INDICATORS` are never exported here; see `augmentModule`.
-    const exportTokens: (string | symbol)[] = [BYMAX_CORE_OPTIONS]
+    const exportTokens: NonNullable<DynamicModule['exports']> = [
+      BYMAX_CORE_OPTIONS,
+      ...CAPABILITY_EXPORTS
+    ]
     if (resolved.metrics.enabled) {
       exportTokens.push(BYMAX_METRICS_REGISTRY)
       if (resolved.timing.enabled) {
@@ -394,7 +423,8 @@ export class BymaxCoreModule extends BymaxCoreModuleBase implements NestModule, 
     const scansProviders =
       (resolved.health.enabled && resolved.health.autoDiscover) ||
       resolved.metrics.enabled ||
-      resolved.openapi.enabled
+      resolved.openapi.enabled ||
+      resolved.capabilities.enabled
     const imports = scansProviders ? [DiscoveryModule] : []
     return augmentModule(
       // The builder destructures what it is given, so an unset input is an empty one.
@@ -436,6 +466,7 @@ export class BymaxCoreModule extends BymaxCoreModuleBase implements NestModule, 
       },
       ...buildDefaultProviders(),
       ...buildAsyncSlots(),
+      ...buildCapabilityProviders(),
       // Registered unconditionally, applied conditionally: the class must be
       // resolvable before `configure` can apply it, and whether timing is
       // enabled is unknown until the consumer's factory has run. An unapplied
@@ -463,7 +494,7 @@ export class BymaxCoreModule extends BymaxCoreModuleBase implements NestModule, 
       super.forRootAsync(options),
       providers,
       [createHealthController(DEFAULT_HEALTH_PATH), createMetricsController(DEFAULT_METRICS_PATH)],
-      [BYMAX_CORE_OPTIONS, BYMAX_TIMING_SINK, BYMAX_METRICS_REGISTRY],
+      [BYMAX_CORE_OPTIONS, BYMAX_TIMING_SINK, BYMAX_METRICS_REGISTRY, ...CAPABILITY_EXPORTS],
       [DiscoveryModule]
     )
   }
