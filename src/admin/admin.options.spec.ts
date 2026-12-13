@@ -7,6 +7,7 @@
  * Mocks: none.
  */
 import { resolveCoreAdminOptions } from './admin.options'
+import type { BymaxCoreAdminModuleOptions } from './admin.options'
 
 const SERVICE = { name: 'billing', version: '3.1.0' }
 
@@ -123,5 +124,68 @@ describe('resolveCoreAdminOptions, routeCatalogue', () => {
     expect(() => resolveCoreAdminOptions(given(block))).toThrow(
       new RegExp(`^\\[BymaxCoreAdminModule\\] .*${name.replaceAll('.', '\\.')}`)
     )
+  })
+})
+
+describe('resolveCoreAdminOptions, health', () => {
+  /** Options carrying the given health block. */
+  function given(health: unknown): BymaxCoreAdminModuleOptions {
+    return { runtime: { service: SERVICE }, health } as BymaxCoreAdminModuleOptions
+  }
+
+  it.each([undefined, null, {}, { degradedAboveMsByCheck: null }])(
+    'gives no threshold for %j',
+    (block) => {
+      const { health } = resolveCoreAdminOptions(given(block))
+
+      expect(health).toStrictEqual({ degradedAboveMs: undefined, degradedAboveMsByCheck: {} })
+      expect(Object.isFrozen(health)).toBe(true)
+      expect(Object.isFrozen(health.degradedAboveMsByCheck)).toBe(true)
+    }
+  )
+
+  it('keeps a copy of the thresholds it is given', () => {
+    const byCheck = { db: 5 }
+    const { health } = resolveCoreAdminOptions(
+      given({ degradedAboveMs: 1, degradedAboveMsByCheck: byCheck })
+    )
+    byCheck.db = 9
+
+    expect(health).toStrictEqual({ degradedAboveMs: 1, degradedAboveMsByCheck: { db: 5 } })
+    expect(Object.isFrozen(health.degradedAboveMsByCheck)).toBe(true)
+  })
+
+  it('takes 100 per-check thresholds and refuses 101', () => {
+    const checks = (count: number): Record<string, number> =>
+      Object.fromEntries(Array.from({ length: count }, (_, at) => [`c${at}`, 1]))
+
+    expect(() =>
+      resolveCoreAdminOptions(given({ degradedAboveMsByCheck: checks(100) }))
+    ).not.toThrow()
+    expect(() => resolveCoreAdminOptions(given({ degradedAboveMsByCheck: checks(101) }))).toThrow(
+      'health.degradedAboveMsByCheck must be an object of at most 100 checks'
+    )
+  })
+
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 2_147_483_648, '5', null])(
+    'refuses the threshold %p, general or per check',
+    (value) => {
+      expect(() => resolveCoreAdminOptions(given({ degradedAboveMs: value }))).toThrow(
+        '[BymaxCoreAdminModule] health.degradedAboveMs must be'
+      )
+      expect(() =>
+        resolveCoreAdminOptions(given({ degradedAboveMsByCheck: { db: value } }))
+      ).toThrow('[BymaxCoreAdminModule] health.degradedAboveMsByCheck entry must be')
+    }
+  )
+
+  it.each([[[1]], ['x'], [new Map([['db', 1]])]])('refuses %p as the per-check map', (value) => {
+    expect(() => resolveCoreAdminOptions(given({ degradedAboveMsByCheck: value }))).toThrow(
+      'health.degradedAboveMsByCheck must be an object'
+    )
+  })
+
+  it('refuses a key the block does not have', () => {
+    expect(() => resolveCoreAdminOptions(given({ degradedAbove: 1 }))).toThrow('health')
   })
 })

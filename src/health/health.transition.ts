@@ -81,6 +81,8 @@ export type HealthTransition =
       readonly name: string
       /** The dependency is reachable again. */
       readonly isUp: true
+      /** Milliseconds the check that observed this took. */
+      readonly durationMs?: number
     }
   | {
       /** The check's name, as {@link IHealthIndicator.name} declares it. */
@@ -89,6 +91,8 @@ export type HealthTransition =
       readonly isUp: false
       /** Why, as far as the aggregator can tell. */
       readonly cause: HealthTransitionCause
+      /** Milliseconds the check that observed this took; the bound for a timeout. */
+      readonly durationMs?: number
     }
 
 /**

@@ -10,7 +10,9 @@ describe('the admin barrel', () => {
       [
         'BYMAX_ADMIN_INVALID_QUERY',
         'BYMAX_CORE_ADMIN_OPTIONS',
+        'BYMAX_READINESS_UNAVAILABLE',
         'BymaxCoreAdminModule',
+        'HealthAdminService',
         'RouteCatalogueService',
         'RuntimeDescriptionService',
         'prepareBymaxRouteCatalogue'

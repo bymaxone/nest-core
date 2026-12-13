@@ -7,6 +7,7 @@ export { BymaxCoreAdminModule } from './admin.module'
 export type { BymaxCoreAdminModuleAsyncOptions } from './admin.module'
 export type {
   BymaxCoreAdminModuleOptions,
+  CoreAdminHealthOptions,
   CoreAdminRouteCatalogueOptions,
   CoreAdminRuntimeOptions
 } from './admin.options'
@@ -17,7 +18,16 @@ export type {
   RuntimeFeatures,
   RuntimeLibrary
 } from './runtime-description.service'
-export { BYMAX_ADMIN_INVALID_QUERY } from './admin.errors'
+export { BYMAX_ADMIN_INVALID_QUERY, BYMAX_READINESS_UNAVAILABLE } from './admin.errors'
+export { HealthAdminService } from './health-admin.service'
+export type {
+  HealthAdminConfig,
+  ReadinessCheckDetail,
+  ReadinessDetail,
+  ReadinessDownCheck,
+  ReadinessUpCheck
+} from './health-admin.types'
+export type { CheckDetail, DetailValue } from '../health/health.observation'
 export { prepareBymaxRouteCatalogue } from './prepare-route-catalogue'
 export { RouteCatalogueService } from './route-catalogue.service'
 export type {
