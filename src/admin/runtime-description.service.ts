@@ -12,9 +12,11 @@ import type { ResolvedCoreOptions } from '../core.options'
 import {
   BYMAX_CAPABILITY_REGISTRY,
   BYMAX_CORE_OPTIONS,
-  BYMAX_OPENAPI_SERVED_STATE
+  BYMAX_OPENAPI_SERVED_STATE,
+  BYMAX_ROUTE_CATALOGUE_STATE
 } from '../core.tokens'
 import type { OpenApiServedState } from '../openapi/openapi.served-state'
+import type { RouteCatalogueState } from '../openapi/route-catalogue.state'
 import { isProductionRuntime, runtimeEnvironmentName } from '../runtime.environment'
 import { CORE_VERSION } from '../version'
 import type { ResolvedCoreAdminOptions } from './admin.options'
@@ -116,12 +118,14 @@ export class RuntimeDescriptionService {
    * @param options - Resolved core options.
    * @param registry - What the contributors said.
    * @param openapi - Whether the OpenAPI document was mounted.
+   * @param catalogue - Whether the route catalogue was prepared.
    */
   constructor(
     @Inject(BYMAX_CORE_ADMIN_OPTIONS) private readonly admin: ResolvedCoreAdminOptions,
     @Inject(BYMAX_CORE_OPTIONS) private readonly options: ResolvedCoreOptions,
     @Inject(BYMAX_CAPABILITY_REGISTRY) private readonly registry: ContributionSource,
-    @Inject(BYMAX_OPENAPI_SERVED_STATE) private readonly openapi: OpenApiServedState
+    @Inject(BYMAX_OPENAPI_SERVED_STATE) private readonly openapi: OpenApiServedState,
+    @Inject(BYMAX_ROUTE_CATALOGUE_STATE) private readonly catalogue: RouteCatalogueState
   ) {}
 
   /**
@@ -150,7 +154,7 @@ export class RuntimeDescriptionService {
       core: Object.freeze({
         package: '@bymax-one/nest-core' as const,
         version: CORE_VERSION,
-        capabilities: coreCapabilities(this.options, isOpenApiServed)
+        capabilities: coreCapabilities(this.options, isOpenApiServed, this.catalogue.isPrepared())
       }),
       libraries: Object.freeze(libraries),
       features: featuresOf(this.options, isOpenApiServed)

@@ -7,41 +7,47 @@
  * Mocks: none. The module definitions are read as Nest reads them.
  */
 import type { FactoryProvider } from '@nestjs/common'
+import { DiscoveryModule } from '@nestjs/core'
 
 import { BymaxCoreAdminModule } from './admin.module'
 import { BYMAX_CORE_ADMIN_OPTIONS } from './admin.tokens'
+import { RouteCatalogueService } from './route-catalogue.service'
+import { RouteCatalogueStore } from './route-catalogue.store'
 import { RuntimeDescriptionService } from './runtime-description.service'
 
 const SERVICE = { name: 'billing', version: '3.1.0' }
 const OPTIONS = { runtime: { service: SERVICE, instanceId: 'one' } }
-const RESOLVED = { ...OPTIONS, isGlobal: false }
-const EXPORTED = [BYMAX_CORE_ADMIN_OPTIONS, RuntimeDescriptionService]
+const RESOLVED = {
+  ...OPTIONS,
+  routeCatalogue: { enabled: false, maxRoutes: 2000 },
+  isGlobal: false
+}
+const SERVICES = [RuntimeDescriptionService, RouteCatalogueStore, RouteCatalogueService]
+const EXPORTED = [BYMAX_CORE_ADMIN_OPTIONS, RuntimeDescriptionService, RouteCatalogueService]
 
 describe('BymaxCoreAdminModule', () => {
   it('registers the validated options and the service, not global by default', () => {
     expect(BymaxCoreAdminModule.forRoot(OPTIONS)).toStrictEqual({
       module: BymaxCoreAdminModule,
       global: false,
-      providers: [
-        { provide: BYMAX_CORE_ADMIN_OPTIONS, useValue: RESOLVED },
-        RuntimeDescriptionService
-      ],
+      imports: [DiscoveryModule],
+      providers: [{ provide: BYMAX_CORE_ADMIN_OPTIONS, useValue: RESOLVED }, ...SERVICES],
       exports: EXPORTED
     })
   })
 
-  it('registers asynchronously with nothing imported or injected by default', async () => {
+  it('registers asynchronously with only discovery imported and nothing injected by default', async () => {
     const definition = BymaxCoreAdminModule.forRootAsync({ useFactory: () => OPTIONS })
-    const [provider, service] = definition.providers as [FactoryProvider, unknown]
+    const [provider, ...services] = definition.providers as [FactoryProvider, ...unknown[]]
 
     expect(definition).toStrictEqual({
       module: BymaxCoreAdminModule,
       global: false,
-      imports: [],
-      providers: [provider, RuntimeDescriptionService],
+      imports: [DiscoveryModule],
+      providers: [provider, ...SERVICES],
       exports: EXPORTED
     })
-    expect(service).toBe(RuntimeDescriptionService)
+    expect(services).toStrictEqual(SERVICES)
     expect(provider.provide).toBe(BYMAX_CORE_ADMIN_OPTIONS)
     expect(provider.inject).toStrictEqual([])
     await expect(provider.useFactory()).resolves.toStrictEqual(RESOLVED)
@@ -58,7 +64,7 @@ describe('BymaxCoreAdminModule', () => {
     const [provider] = definition.providers as [FactoryProvider]
 
     expect(definition.global).toBe(true)
-    expect(definition.imports).toStrictEqual([Imported])
+    expect(definition.imports).toStrictEqual([DiscoveryModule, Imported])
     expect(provider.inject).toStrictEqual(['NAME'])
     await expect(provider.useFactory('injected')).resolves.toMatchObject({
       runtime: { service: { name: 'injected', version: '1' } }

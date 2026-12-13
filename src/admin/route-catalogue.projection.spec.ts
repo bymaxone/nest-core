@@ -1,0 +1,196 @@
+/**
+ * Unit tests for the route projection.
+ *
+ * Layer: unit.
+ * Goal: prove what an entry says of an operation's credential, summary and error codes, the order
+ * of the entries, and that nothing else of the document passes through.
+ * Mocks: none. Documents are plain objects.
+ */
+import { projectRoutes } from './route-catalogue.projection'
+import type { RouteEntry } from './route-catalogue.types'
+
+/** A document with one `GET /a` carrying `operation`. */
+function one(operation: object, rest: object = {}): RouteEntry {
+  const [entry] = projectRoutes({ paths: { '/a': { get: operation } }, ...rest })
+  return entry as RouteEntry
+}
+
+const SCHEMES = {
+  components: {
+    securitySchemes: {
+      cookie: { type: 'apiKey', in: 'cookie', name: 'secret_cookie_name' },
+      bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+      oauth: { type: 'oauth2', flows: {}, in: 'header', scheme: 'x' },
+      odd: { type: 'nope', in: 'nowhere', scheme: 7 },
+      keyless: { type: 'apiKey', in: 'body' },
+      typeless: { type: 'http', scheme: 7 }
+    }
+  }
+}
+
+describe('projectRoutes, entry', () => {
+  it('copies what an entry names and nothing else', () => {
+    const entry = one({
+      operationId: 'A_get',
+      summary: 'Read',
+      description: 'long',
+      tags: ['b', 'a', 7],
+      deprecated: true,
+      requestBody: {},
+      parameters: [],
+      responses: {}
+    })
+
+    expect(entry).toStrictEqual({
+      method: 'GET',
+      path: '/a',
+      operationId: 'A_get',
+      summary: 'Read',
+      tags: ['b', 'a'],
+      isDeprecated: true,
+      auth: { kind: 'unspecified' },
+      errorCodes: []
+    })
+    expect(Object.isFrozen(entry)).toBe(true)
+    expect(Object.isFrozen(entry.tags)).toBe(true)
+    expect(Object.isFrozen(entry.auth)).toBe(true)
+    expect(Object.isFrozen(entry.errorCodes)).toBe(true)
+  })
+
+  it('answers an operation that states nothing', () => {
+    expect(one({ operationId: 7, deprecated: 'yes', tags: 'x' })).toMatchObject({
+      operationId: '',
+      summary: null,
+      tags: [],
+      isDeprecated: false
+    })
+  })
+
+  it('sorts by path, then method, by code unit', () => {
+    const routes = projectRoutes({
+      paths: { '/b': { get: {} }, '/a': { post: {}, get: {}, parameters: [] }, '/B': { get: {} } }
+    })
+
+    expect(routes.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      'GET /B',
+      'GET /a',
+      'POST /a',
+      'GET /b'
+    ])
+  })
+
+  it.each([{}, { paths: null }, { paths: { '/a': null } }])('holds nothing for %p', (document) => {
+    expect(projectRoutes(document)).toEqual([])
+  })
+})
+
+describe('projectRoutes, auth', () => {
+  it.each([[[]], [[{}]], [[{ bearer: [] }, {}]], [[null]]])('is public for %j', (security) => {
+    expect(one({ security }, SCHEMES).auth).toStrictEqual({ kind: 'public' })
+  })
+
+  it('lets an operation requiring nothing override the document default', () => {
+    expect(one({ security: [] }, { security: [{ bearer: [] }] }).auth).toStrictEqual({
+      kind: 'public'
+    })
+  })
+
+  it('takes the document default for an operation that states nothing', () => {
+    expect(one({}, { ...SCHEMES, security: [{ bearer: [] }] }).auth).toStrictEqual({
+      kind: 'required',
+      schemes: [{ name: 'bearer', type: 'http', scheme: 'bearer' }]
+    })
+  })
+
+  it('flattens the alternatives, once each, and never says a cookie or header name', () => {
+    const security = [{ cookie: [], bearer: ['read'] }, { cookie: [] }, { oauth: [] }]
+    const { auth } = one({ security }, SCHEMES)
+
+    expect(auth).toStrictEqual({
+      kind: 'required',
+      schemes: [
+        { name: 'cookie', type: 'apiKey', in: 'cookie' },
+        { name: 'bearer', type: 'http', scheme: 'bearer' },
+        { name: 'oauth', type: 'oauth2' }
+      ]
+    })
+    expect(JSON.stringify(auth)).not.toContain('secret_cookie_name')
+    const { schemes } = auth as { schemes: readonly object[] }
+    expect(Object.isFrozen(schemes)).toBe(true)
+    expect(Object.isFrozen(schemes[0])).toBe(true)
+  })
+
+  it.each([
+    ['ghost', { name: 'ghost' }],
+    ['constructor', { name: 'constructor' }],
+    ['odd', { name: 'odd' }],
+    ['keyless', { name: 'keyless', type: 'apiKey' }],
+    ['typeless', { name: 'typeless', type: 'http' }]
+  ])('says only what the document declares of %s', (name, scheme) => {
+    expect(one({ security: [{ [name]: [] }] }, SCHEMES).auth).toStrictEqual({
+      kind: 'required',
+      schemes: [scheme]
+    })
+  })
+})
+
+describe('projectRoutes, summary', () => {
+  it('drops control and format characters and cuts at 200 characters', () => {
+    const summary = `a\u001b\u202e\u2028\n${'\u{1F600}'.repeat(300)}`
+    const shown = one({ summary }).summary as string
+
+    expect(Array.from(shown)).toHaveLength(200)
+    expect(shown).toBe(`a${'\u{1F600}'.repeat(199)}`)
+  })
+
+  it.each([7, '', '\n\t'])('is null for %p', (summary) => {
+    expect(one({ summary }).summary).toBeNull()
+  })
+})
+
+describe('projectRoutes, errorCodes', () => {
+  const codes = (responses: object): readonly string[] => one({ responses }).errorCodes
+  const listed = (...values: unknown[]): object => ({ 'x-bymax-error-codes': values })
+
+  it('unites the 4xx and 5xx responses, once each, sorted', () => {
+    expect(
+      codes({
+        '200': listed('OK_CODE'),
+        '302': listed('MOVED'),
+        default: listed('DEFAULT'),
+        '4000': listed('LONG_STATUS'),
+        '404': listed('B_CODE', 'A_CODE'),
+        '4XX': listed('C_CODE'),
+        '500': listed('A_CODE'),
+        '5XX': listed('D_CODE')
+      })
+    ).toEqual(['A_CODE', 'B_CODE', 'C_CODE', 'D_CODE'])
+  })
+
+  it.each([
+    ['a number', 7],
+    ['an empty string', ''],
+    ['a control character', 'A\nB'],
+    ['a format character', 'A\u202eB'],
+    ['101 characters', 'a'.repeat(101)]
+  ])('drops %s', (_name, code) => {
+    expect(codes({ '400': listed(code, 'KEPT') })).toEqual(['KEPT'])
+  })
+
+  it('keeps a code of 100 characters', () => {
+    expect(codes({ '400': listed('a'.repeat(100)) })).toEqual(['a'.repeat(100)])
+  })
+
+  it('keeps at most 100 codes', () => {
+    const many = Array.from({ length: 101 }, (_, index) => `C${String(index).padStart(3, '0')}`)
+
+    expect(codes({ '400': listed(...many) })).toEqual(many.slice(0, 100))
+  })
+
+  it.each([null, { '400': null }, { '400': { 'x-bymax-error-codes': 'ONE' } }])(
+    'reads nothing from %p',
+    (responses) => {
+      expect(one({ responses }).errorCodes).toEqual([])
+    }
+  )
+})

@@ -127,7 +127,7 @@ leave off never loads its peer, which the release gate asserts against the packe
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.`               | `BymaxCoreModule`, the error envelope and its code catalog, the request-timing middleware, the DI tokens, and every option type                                                                                                                                                                                                     |
 | `./capabilities`  | The capability contribution contract, its `@BymaxCapabilityContributor()` marker and `CapabilitiesService`, so a library that only contributes does not import the module                                                                                                                                                           |
-| `./admin`         | `BymaxCoreAdminModule` and `RuntimeDescriptionService`: a read-only description of the running deployment. Services only: no controller, no guard                                                                                                                                                                                   |
+| `./admin`         | `BymaxCoreAdminModule`, `RuntimeDescriptionService` and `RouteCatalogueService`: read-only views of the running deployment. Services only: no controller, no guard                                                                                                                                                                  |
 | `./pagination`    | `normalizePageQuery`, `buildPageResult`, `normalizeCursorQuery`, `buildCursorResult`, `encodeCursor`, `decodeCursor` and their types — pure functions, no NestJS provider involved                                                                                                                                                  |
 | `./health`        | `IHealthIndicator`, `HealthResponse`, the indicator contracts and the `@BymaxHealthIndicator()` marker, so a package that only implements an indicator does not import the module                                                                                                                                                   |
 | `./metrics`       | `IMetricsContributor` and the `@BymaxMetricsContributor()` marker, so a package that only publishes metrics imports neither the module nor its DI tokens. The one subpath whose types name `@prometheus-io/client`, which anyone implementing the contract already depends on                                                       |
@@ -2111,14 +2111,20 @@ in the sections above.
 
 ### `./admin`
 
-| Export                                                    | Kind  | Description                                 |
-| --------------------------------------------------------- | ----- | ------------------------------------------- |
-| `BymaxCoreAdminModule`                                    | class | `forRoot` and `forRootAsync`.               |
-| `BymaxCoreAdminModuleOptions`, `CoreAdminRuntimeOptions`  | types | The options.                                |
-| `BymaxCoreAdminModuleAsyncOptions`                        | type  | The async wiring.                           |
-| `BYMAX_CORE_ADMIN_OPTIONS`                                | token | Where the validated options are registered. |
-| `RuntimeDescriptionService`                               | class | Describes the running deployment.           |
-| `RuntimeDescription`, `RuntimeFeatures`, `RuntimeLibrary` | types | What it returns.                            |
+| Export                                                                     | Kind     | Description                                                        |
+| -------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------ |
+| `BymaxCoreAdminModule`                                                     | class    | `forRoot` and `forRootAsync`.                                      |
+| `BymaxCoreAdminModuleOptions`, `CoreAdminRuntimeOptions`                   | types    | The options.                                                       |
+| `CoreAdminRouteCatalogueOptions`                                           | type     | The route catalogue options.                                       |
+| `BymaxCoreAdminModuleAsyncOptions`                                         | type     | The async wiring.                                                  |
+| `BYMAX_CORE_ADMIN_OPTIONS`                                                 | token    | Where the validated options are registered.                        |
+| `RuntimeDescriptionService`                                                | class    | Describes the running deployment.                                  |
+| `RuntimeDescription`, `RuntimeFeatures`, `RuntimeLibrary`                  | types    | What it returns.                                                   |
+| `prepareBymaxRouteCatalogue`                                               | function | Builds the route catalogue at bootstrap.                           |
+| `RouteCatalogueService`                                                    | class    | Lists the routes.                                                  |
+| `RouteCatalogue`, `RouteEntry`, `RouteAuth`, `RouteAuthScheme`             | types    | What it returns.                                                   |
+| `RouteCatalogueQuery`, `RouteCatalogueConfig`, `RouteCataloguePreparation` | types    | Its filters, its configuration and the outcome of the preparation. |
+| `BYMAX_ADMIN_INVALID_QUERY`                                                | code     | A malformed query, `400`.                                          |
 
 ### `./pagination`
 
@@ -2265,7 +2271,7 @@ both; and past 200 contributors.
 | Name                  | On when                           | Public |
 | --------------------- | --------------------------------- | ------ |
 | `core.openapi`        | the document is served, see below | yes    |
-| `core.routeCatalogue` | never: not offered yet            | no     |
+| `core.routeCatalogue` | a route catalogue was prepared    | no     |
 | `core.metrics`        | `metrics.enabled`                 | no     |
 | `core.health`         | `health.enabled`                  | no     |
 | `core.rateLimit`      | never: not offered yet            | no     |
@@ -2380,6 +2386,78 @@ export class RuntimeController {
 `isCapabilitiesEnabled`; while the last is off, `libraries` is empty. `isOpenApiServed` follows the
 same rule as `core.openapi`.
 
+### Listing the routes to an administrator
+
+`RouteCatalogueService` answers "which routes does this deployment expose?" in every environment,
+production included. It never serves the OpenAPI document: `prepareBymaxRouteCatalogue` builds it in
+memory at bootstrap with the same pipeline `applyBymaxOpenApi` uses, keeps one entry per operation
+and discards the rest. It needs the optional peer `@nestjs/swagger`, `BymaxCoreModule` and
+`routeCatalogue.enabled`, and does not depend on `openapi.enabled`.
+
+```ts
+import type { INestApplication } from '@nestjs/common'
+import { prepareBymaxRouteCatalogue } from '@bymax-one/nest-core/admin'
+
+/** Call it after the global prefix and versioning are set, before `app.listen()`. */
+export function prepareAdminViews(app: INestApplication): Promise<unknown> {
+  return prepareBymaxRouteCatalogue(app)
+}
+```
+
+```ts
+import { Controller, Get, Inject, Query, UseGuards } from '@nestjs/common'
+import type { CanActivate } from '@nestjs/common'
+import { RouteCatalogueService } from '@bymax-one/nest-core/admin'
+import type { RouteCatalogue, RouteCatalogueQuery } from '@bymax-one/nest-core/admin'
+
+/** Your own authorization: this one lets nobody in. */
+class AdminGuard implements CanActivate {
+  canActivate(): boolean {
+    return false
+  }
+}
+
+@Controller('admin/routes')
+@UseGuards(AdminGuard)
+export class RoutesController {
+  constructor(@Inject(RouteCatalogueService) private readonly routes: RouteCatalogueService) {}
+
+  @Get()
+  list(@Query() query: RouteCatalogueQuery): RouteCatalogue {
+    return this.routes.listRoutes(query)
+  }
+}
+```
+
+Register it with `routeCatalogue: { enabled: true }` in `BymaxCoreAdminModule.forRoot`.
+`CoreAdminRouteCatalogueOptions`: `enabled` (default `false`) and `maxRoutes` (default 2000, an
+integer from 1 to 10000; anything else fails the boot). The preparation answers
+`{ prepared: true, routeCount }`, or `prepared: false` with `reason` `disabled` or `peer-missing`.
+It throws what the document build throws, such as a failing contributor or a stale
+`openapi.operationSecurity` key, and without `BymaxCoreAdminModule` registered.
+
+`listRoutes(query)` filters by `tag`, `method` and `search` (case-insensitive, over path and
+summary), and throws `400 BYMAX_ADMIN_INVALID_QUERY` for a `tag` or `search` over 100 characters or
+a `method` that is not upper case. It returns `routes`, sorted by path then method, every one of the
+catalogue's `tags`, and `isComplete`, `false` when `maxRoutes` cut the catalogue. Until one is
+prepared it is empty; `describeConfig()` says `isEnabled`, `isPrepared`, `routeCount` and
+`maxRoutes`.
+
+Each entry holds `method`, `path` (global prefix and URI version included), `operationId`, `summary`
+(at most 200 printable characters, or `null`), `tags`, `isDeprecated`, `errorCodes` (from
+`x-bymax-error-codes` on the 4xx and 5xx responses, at most 100) and `auth`:
+
+| `auth.kind`   | Means                                                                        |
+| ------------- | ---------------------------------------------------------------------------- |
+| `public`      | No credential required, including optional authentication.                   |
+| `required`    | `schemes`: the accepted alternatives, flattened; `name` is the scheme's key. |
+| `unspecified` | The document states nothing. It is not the same as public.                   |
+
+A scheme the document does not declare has a `name` and no `type`. Cookie and header names are never
+reported. A route your guards protect and the document does not describe shows as `unspecified`, so
+state `openapi.security`. The catalogue is deployment-wide, not per tenant; where metrics are
+enabled, their `route` label exposes the route inventory too.
+
 ### What must stay private
 
 Publish a feature a visitor can already see, such as a sign-in method or a public page. Never publish
@@ -2407,6 +2485,7 @@ administrators only, since versions and the process id help fingerprint a deploy
   of refusals raised before routing. Request timing and the envelope's path handling are
   asserted end to end on both Express and Fastify.
 - **It never serves the OpenAPI document in production,** whatever the configuration says.
+  The route catalogue lists routes read from it and serves neither the document nor any route.
 - **It mounts no metrics-administration route and authorizes no caller.** `./metrics-admin` is services only; the
   routes, the guard and the audience are yours, and it only ever sends `GET` to the store: `pnpm check:metrics-admin-readonly` fails the build when a `fetch` call in the subpath is not a literal `GET`, as a guard against an accidental write rather than a security boundary. It accepts no query
   language: no PromQL, LogQL or TraceQL text crosses its boundary.

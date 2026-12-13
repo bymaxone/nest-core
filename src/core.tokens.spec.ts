@@ -19,7 +19,8 @@ import {
   BYMAX_TRACE_CONTEXT,
   BYMAX_UNEXPECTED_ERROR_SINK,
   BYMAX_CAPABILITY_REGISTRY,
-  BYMAX_OPENAPI_SERVED_STATE
+  BYMAX_OPENAPI_SERVED_STATE,
+  BYMAX_ROUTE_CATALOGUE_STATE
 } from './core.tokens'
 
 describe('core DI tokens', () => {
@@ -33,7 +34,8 @@ describe('core DI tokens', () => {
     [BYMAX_METRICS_REGISTRY, '@bymax-one/nest-core:metrics-registry'],
     [BYMAX_TRACE_CONTEXT, '@bymax-one/nest-core:trace-context'],
     [BYMAX_CAPABILITY_REGISTRY, '@bymax-one/nest-core:capability-registry'],
-    [BYMAX_OPENAPI_SERVED_STATE, '@bymax-one/nest-core:openapi-served-state']
+    [BYMAX_OPENAPI_SERVED_STATE, '@bymax-one/nest-core:openapi-served-state'],
+    [BYMAX_ROUTE_CATALOGUE_STATE, '@bymax-one/nest-core:route-catalogue-state']
   ]
 
   // The title names the documented key, a literal of this file, and not the token: a token's own text

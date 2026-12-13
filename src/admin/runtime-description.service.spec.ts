@@ -9,6 +9,7 @@
 import type { BymaxCoreModuleOptions } from '../core.options'
 import { normalizeCoreOptions } from '../core.options'
 import { OpenApiServedState } from '../openapi/openapi.served-state'
+import { RouteCatalogueState } from '../openapi/route-catalogue.state'
 import { CORE_VERSION } from '../version'
 import { resolveCoreAdminOptions } from './admin.options'
 import { RuntimeDescriptionService } from './runtime-description.service'
@@ -18,7 +19,8 @@ import type { RuntimeLibrary } from './runtime-description.service'
 function service(
   options: BymaxCoreModuleOptions = {},
   libraries: RuntimeLibrary[] = [],
-  openapi = new OpenApiServedState()
+  openapi = new OpenApiServedState(),
+  catalogue = new RouteCatalogueState()
 ): RuntimeDescriptionService {
   return new RuntimeDescriptionService(
     resolveCoreAdminOptions({
@@ -26,7 +28,8 @@ function service(
     }),
     normalizeCoreOptions(options),
     { contributions: () => libraries },
-    openapi
+    openapi,
+    catalogue
   )
 }
 

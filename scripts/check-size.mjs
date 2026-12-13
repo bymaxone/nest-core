@@ -427,17 +427,20 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // container lookup that answers an unbound token; 30 B of headroom each.
 // Printable capability identity: root 32613 B (measured 32583 B, 30 B of headroom). The printable-string rule shared with
 // `./admin` is in the root bundle with the contribution validation; code only.
+// Route catalogue: root 32699 B (measured 32669 B), `./openapi` 11996 B (measured 11966 B) and `./admin` 16054 B
+// (measured 16024 B), 30 B of headroom each. Root holds the preparation record and its token. `./admin` holds the OpenAPI
+// document build it shares with the mount, so it is larger than `./openapi`.
 const BUDGETS = [
-  { name: '. (root)', path: 'dist/index.mjs', brotli: 32613 },
+  { name: '. (root)', path: 'dist/index.mjs', brotli: 32699 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
   { name: './health', path: 'dist/health/index.mjs', brotli: 0.5 * 1024 },
-  { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11949 },
+  { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11996 },
   { name: './metrics', path: 'dist/metrics/index.mjs', brotli: 0.5 * 1024 },
   { name: './http', path: 'dist/http/index.mjs', brotli: 9402 },
   { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7338 },
   { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 7040 },
   { name: './capabilities', path: 'dist/capabilities/index.mjs', brotli: 1456 },
-  { name: './admin', path: 'dist/admin/index.mjs', brotli: 6559 }
+  { name: './admin', path: 'dist/admin/index.mjs', brotli: 16054 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

@@ -86,3 +86,42 @@ describe('resolveCoreAdminOptions', () => {
     ).toThrow(expect.objectContaining({ message: expect.not.stringContaining('secret') }))
   })
 })
+
+describe('resolveCoreAdminOptions, routeCatalogue', () => {
+  const given = (routeCatalogue: unknown): unknown => ({
+    runtime: { service: SERVICE },
+    routeCatalogue
+  })
+
+  it('is disabled and bounded at 2000 routes by default, frozen', () => {
+    const { routeCatalogue } = resolveCoreAdminOptions(given(undefined))
+
+    expect(routeCatalogue).toStrictEqual({ enabled: false, maxRoutes: 2000 })
+    expect(Object.isFrozen(routeCatalogue)).toBe(true)
+  })
+
+  it.each([1, 10_000])('keeps maxRoutes %d and enabled', (maxRoutes) => {
+    expect(
+      resolveCoreAdminOptions(given({ enabled: true, maxRoutes })).routeCatalogue
+    ).toStrictEqual({ enabled: true, maxRoutes })
+  })
+
+  it.each([0, 10_001, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, '5'])(
+    'refuses maxRoutes %p instead of clamping it',
+    (maxRoutes) => {
+      expect(() => resolveCoreAdminOptions(given({ maxRoutes }))).toThrow(
+        /^\[BymaxCoreAdminModule\] routeCatalogue\.maxRoutes must be an integer from 1 to 10000/
+      )
+    }
+  )
+
+  it.each([
+    ['routeCatalogue.enabled', { enabled: 'yes' }],
+    ['routeCatalogue', 'on'],
+    ['routeCatalogue', { extra: true }]
+  ])('refuses %s', (name, block) => {
+    expect(() => resolveCoreAdminOptions(given(block))).toThrow(
+      new RegExp(`^\\[BymaxCoreAdminModule\\] .*${name.replaceAll('.', '\\.')}`)
+    )
+  })
+})
