@@ -99,7 +99,7 @@ describe('MetricsCatalogueService when the client does not expose a list of labe
     const metric = { name: 'x_total', help: 'h', type, ...extra }
     return new MetricsCatalogueService({
       getMetricsAsArray: () => [metric]
-    } as unknown as MetricsRegistry)
+    })
   }
 
   it.each([
@@ -126,7 +126,7 @@ describe('MetricsCatalogueService when the client does not expose a list of labe
   it('falls back to count for a name that states no unit', () => {
     const service = new MetricsCatalogueService({
       getMetricsAsArray: () => [{ name: 'mystery', help: 'h', type: 'gauge' }]
-    } as unknown as MetricsRegistry)
+    })
     expect(service.listMetrics()[0]?.unit).toBe('count')
   })
 })
@@ -137,7 +137,7 @@ describe('MetricsCatalogueService reserved labels and refusals', () => {
       getMetricsAsArray: () => [
         { name: 'x_total', help: 'h', type, labelNames: ['le', 'quantile', 'a'] }
       ]
-    } as unknown as MetricsRegistry).listMetrics()[0]?.labels
+    }).listMetrics()[0]?.labels
 
   it('keeps le and quantile on a counter and a gauge, which reserve neither', () => {
     expect(only('counter')).toEqual(['le', 'quantile', 'a'])
