@@ -12,6 +12,8 @@ heading here.
 
 ## [Unreleased]
 
+## [1.8.2] - 2026-12-13
+
 ### Added
 
 - **`@bymax-one/nest-core/capabilities`: a contract for saying which features a deployment offers.** A provider marked with `@BymaxCapabilityContributor(names)` contributes entries once at boot; `CapabilitiesService`, exported by `BymaxCoreModule`, returns the public ones as booleans with `cache-control` and `etag` headers. A contribution that breaks the contract, or two that collide, fail the boot by name. Off by default: the new `capabilities.enabled` and `capabilities.maxAgeSeconds` options. The package's own `core.openapi` entry is on only once `applyBymaxOpenApi` has mounted the document.
@@ -2181,7 +2183,8 @@ have regressed from. They are kept because the reasoning is worth having.
 [1.6.18]: https://github.com/bymaxone/nest-core/compare/v1.6.17...v1.6.18
 [1.6.17]: https://github.com/bymaxone/nest-core/compare/v1.6.16...v1.6.17
 [1.6.16]: https://github.com/bymaxone/nest-core/compare/v1.6.15...v1.6.16
-[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.8.1...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.8.2...HEAD
+[1.8.2]: https://github.com/bymaxone/nest-core/compare/v1.8.1...v1.8.2
 [1.8.1]: https://github.com/bymaxone/nest-core/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/bymaxone/nest-core/compare/v1.7.4...v1.8.0
 [1.7.4]: https://github.com/bymaxone/nest-core/compare/v1.7.3...v1.7.4
