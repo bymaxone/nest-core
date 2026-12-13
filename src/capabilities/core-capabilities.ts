@@ -20,10 +20,10 @@ const CORE_ENTRIES: Record<
   }
 > = {
   'core.openapi': { isPublic: true, isOn: (_options, isOpenApiServed) => isOpenApiServed },
-  // Neither feature exists in this package yet, so both are reported off.
   'core.routeCatalogue': { isPublic: false, isOn: (_options, _served, isPrepared) => isPrepared },
   'core.metrics': { isPublic: false, isOn: (options) => options.metrics.enabled },
   'core.health': { isPublic: false, isOn: (options) => options.health.enabled },
+  // This package offers no rate limiting, so it is reported off.
   'core.rateLimit': { isPublic: false, isOn: () => false }
 }
 
