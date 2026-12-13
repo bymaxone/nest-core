@@ -177,3 +177,15 @@ describe('RouteCatalogueService, refusals', () => {
     )
   })
 })
+
+describe('the refusal of a malformed query', () => {
+  it('carries the published code', () => {
+    expect(BYMAX_ADMIN_INVALID_QUERY).toBe('BYMAX_ADMIN_INVALID_QUERY')
+  })
+
+  it('says that the query itself must be an object', () => {
+    expect(() => subject().service.listRoutes(null as unknown as RouteCatalogueQuery)).toThrow(
+      /^query must be an object$/
+    )
+  })
+})

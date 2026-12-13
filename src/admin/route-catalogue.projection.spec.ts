@@ -287,3 +287,31 @@ describe('projectRoutes, bounds', () => {
     expect(entry.auth).toMatchObject({ schemes: [{ scheme: 'a'.repeat(50) }] })
   })
 })
+
+describe('projectRoutes, declared values', () => {
+  const described = (definition: object): RouteEntry['auth'] =>
+    one({ security: [{ x: [] }] }, { components: { securitySchemes: { x: definition } } }).auth
+
+  it.each(['apiKey', 'http', 'oauth2', 'openIdConnect', 'mutualTLS'])(
+    'states the type %s',
+    (type) => {
+      expect(described({ type })).toStrictEqual({
+        kind: 'required',
+        schemes: [{ name: 'x', type }]
+      })
+    }
+  )
+
+  it.each(['header', 'query', 'cookie'])('states an api key in the %s', (location) => {
+    expect(described({ type: 'apiKey', in: location })).toStrictEqual({
+      kind: 'required',
+      schemes: [{ name: 'x', type: 'apiKey', in: location }]
+    })
+  })
+
+  it('reads no codes from a status that only ends like an error one', () => {
+    const responses = { '2400': { 'x-bymax-error-codes': ['LONGER'] } }
+
+    expect(one({ responses }).errorCodes).toEqual([])
+  })
+})
