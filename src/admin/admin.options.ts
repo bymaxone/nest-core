@@ -7,13 +7,11 @@ import { randomUUID } from 'node:crypto'
 
 import { assertObjectPrototypeClean } from '../object-prototype'
 import { booleanOption, checkedBlock, refusal } from '../option-validation'
+import { PRINTABLE } from '../printable'
 import { readOptions } from '../read-options'
 
 /** The longest a service name, a service version or an instance id may be. */
 const MAX_IDENTITY_LENGTH = 100
-
-/** Letters, marks, numbers, punctuation, symbols and the space: nothing a terminal interprets. */
-const PRINTABLE = /^[\p{L}\p{M}\p{N}\p{P}\p{S} ]+$/u
 
 /** What identifies the application and this process of it. */
 export interface CoreAdminRuntimeOptions {

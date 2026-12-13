@@ -12,6 +12,15 @@ heading here.
 
 ## [Unreleased]
 
+### Changed
+
+- A capability contribution whose `package` or `version` holds a character that is not printable
+  (a control or format character, or a line break) now fails the boot, as an administration option
+  already does.
+
+  **Apply to a derived backend:** nothing, unless a contributor builds either value from input that
+  can carry such characters; trim it at the source.
+
 ## [1.8.2] - 2026-12-13
 
 ### Added

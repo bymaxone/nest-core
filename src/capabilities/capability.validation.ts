@@ -9,6 +9,7 @@ import { bootError } from '../boot-error'
 import { containRejection } from '../contain-rejection'
 import { asHostError, describeUnreadable } from '../host-error'
 import { copiedFromProxy, ownCopy, proxyPathIn } from '../own-copy'
+import { PRINTABLE } from '../printable'
 import { BYMAX_CAPABILITY_CONTRACT_VERSION } from './capability.contract'
 import type { CapabilityEntry, ICapabilityContributor } from './capability.contract'
 
@@ -73,9 +74,9 @@ function copyContribution(instance: unknown, label: string): unknown {
   }
 }
 
-/** A non-empty string of at most `MAX_PACKAGE_LENGTH` characters, or a refusal naming the member. */
+/** A printable string of 1 to `MAX_PACKAGE_LENGTH` characters, or a refusal naming the member. */
 function text(value: unknown, member: string, label: string): string {
-  if (typeof value !== 'string' || value === '' || value.length > MAX_PACKAGE_LENGTH) {
+  if (typeof value !== 'string' || value.length > MAX_PACKAGE_LENGTH || !PRINTABLE.test(value)) {
     throw refused('a capability contribution is not plain data', label, { member })
   }
   return value
