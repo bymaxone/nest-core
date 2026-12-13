@@ -56,7 +56,7 @@ export interface RouteEntry {
 export interface RouteProjection {
   /** Sorted by path, then method. */
   readonly routes: readonly RouteEntry[]
-  /** `false` when an operation was left out for its path. */
+  /** `false` when a path was left out. */
   readonly isWhole: boolean
 }
 
@@ -66,7 +66,7 @@ export interface RouteCatalogue {
   readonly routes: readonly RouteEntry[]
   /** Every tag of the catalogue, sorted, whatever the query. */
   readonly tags: readonly string[]
-  /** `false` when `maxRoutes` cut the catalogue or an operation was left out for its path. */
+  /** `false` when `maxRoutes` cut the catalogue or a path was left out. */
   readonly isComplete: boolean
 }
 
