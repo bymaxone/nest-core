@@ -2542,7 +2542,7 @@ read when there is no check), `isDraining` and `checks`, in declared order. With
 `detail` keeps the first 20 own fields whose value is a string, a finite number, a boolean or
 `null`; a non-finite number is dropped, a string is cut to 200 characters, and nested objects,
 functions and field names over 200 characters are dropped. A string value holding a URL with
-credentials reads `[redacted]`. `details` that cannot be read leave the field out and the status as it was.
+credentials reads `[redacted]`. `details` that cannot be read leave the field out.
 
 ```ts
 BymaxCoreAdminModule.forRoot({
