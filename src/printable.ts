@@ -1,5 +1,5 @@
 /**
- * @fileoverview The one definition of a printable string, for every value an operator is shown.
+ * @fileoverview The one definition of a printable string.
  * @layer Utility
  */
 
