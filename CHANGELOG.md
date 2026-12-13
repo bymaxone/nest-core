@@ -14,11 +14,11 @@ heading here.
 
 ### Added
 
-- `./admin` lists the routes of the deployment, in production too: `prepareBymaxRouteCatalogue(app)`
-  builds the OpenAPI document in memory at bootstrap, mounting nothing, and
-  `RouteCatalogueService` answers method, path, summary, tags, the accepted security schemes and the
-  documented error codes. Off until `routeCatalogue.enabled`; the `core.routeCatalogue` capability
-  reads enabled once a catalogue is prepared.
+- `./admin` lists the documented routes of the deployment, in production too:
+  `prepareBymaxRouteCatalogue(app)` builds the OpenAPI document in memory at bootstrap, mounting
+  nothing, and `RouteCatalogueService` answers method, path, summary, tags, the accepted security
+  schemes and the documented error codes. Off until `routeCatalogue.enabled`; the
+  `core.routeCatalogue` capability reads enabled once a catalogue is prepared.
 
 ### Changed
 

@@ -2388,11 +2388,12 @@ same rule as `core.openapi`.
 
 ### Listing the routes to an administrator
 
-`RouteCatalogueService` answers "which routes does this deployment expose?" in every environment,
-production included. It never serves the OpenAPI document: `prepareBymaxRouteCatalogue` builds it in
-memory at bootstrap with the same pipeline `applyBymaxOpenApi` uses, keeps one entry per operation
-and discards the rest. It needs the optional peer `@nestjs/swagger`, `BymaxCoreModule` and
-`routeCatalogue.enabled`, and does not depend on `openapi.enabled`.
+`RouteCatalogueService` answers "which documented routes does this deployment expose?" in every
+environment, production included. It never serves the OpenAPI document:
+`prepareBymaxRouteCatalogue` builds it in memory at bootstrap with the same pipeline
+`applyBymaxOpenApi` uses, keeps one entry per operation and discards the rest. It needs the optional
+peer `@nestjs/swagger`, `BymaxCoreModule` and `routeCatalogue.enabled`, and does not depend on
+`openapi.enabled`.
 
 ```ts
 import type { INestApplication } from '@nestjs/common'
@@ -2437,11 +2438,10 @@ It throws what the document build throws, such as a failing contributor or a sta
 `openapi.operationSecurity` key, and without `BymaxCoreAdminModule` registered.
 
 `listRoutes(query)` filters by `tag`, `method` and `search` (case-insensitive, over path and
-summary), and throws `400 BYMAX_ADMIN_INVALID_QUERY` for a `tag` or `search` over 100 characters or
-a `method` that is not upper case. It returns `routes`, sorted by path then method, every one of the
-catalogue's `tags`, and `isComplete`, `false` when `maxRoutes` cut the catalogue. Until one is
-prepared it is empty; `describeConfig()` says `isEnabled`, `isPrepared`, `routeCount` and
-`maxRoutes`.
+summary), and throws `400 BYMAX_ADMIN_INVALID_QUERY` for a malformed filter. It returns `routes`,
+sorted by path then method, every one of the catalogue's `tags`, and `isComplete`, `false` when
+`maxRoutes` cut the catalogue. Until one is prepared it is empty; `describeConfig()` says
+`isEnabled`, `isPrepared`, `routeCount` and `maxRoutes`.
 
 Each entry holds `method`, `path` (global prefix and URI version included), `operationId`, `summary`
 (at most 200 printable characters, or `null`), `tags`, `isDeprecated`, `errorCodes` (from
@@ -2450,13 +2450,13 @@ Each entry holds `method`, `path` (global prefix and URI version included), `ope
 | `auth.kind`   | Means                                                                        |
 | ------------- | ---------------------------------------------------------------------------- |
 | `public`      | No credential required, including optional authentication.                   |
-| `required`    | `schemes`: the accepted alternatives, flattened; `name` is the scheme's key. |
+| `required`    | `schemes`: those of all alternatives, flattened; `name` is the scheme's key. |
 | `unspecified` | The document states nothing. It is not the same as public.                   |
 
 A scheme the document does not declare has a `name` and no `type`. Cookie and header names are never
 reported. A route your guards protect and the document does not describe shows as `unspecified`, so
 state `openapi.security`. The catalogue is deployment-wide, not per tenant; where metrics are
-enabled, their `route` label exposes the route inventory too.
+enabled, their `route` label exposes route templates too.
 
 ### What must stay private
 
