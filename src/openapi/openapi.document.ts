@@ -558,9 +558,8 @@ function documentedOperationKeys(paths: Readonly<Record<string, unknown>>): read
  * A key that matches nothing is always a mistake — a typo, a renamed route, or
  * a path written without the application's global prefix — and the cost of
  * staying quiet about it is a route documented as authenticated when it is not,
- * or the reverse. Failing is safe here in a way it rarely is: the document is
- * built only when the feature is enabled, which the production guard makes
- * impossible in a production runtime, so this can only ever stop a developer.
+ * or the reverse. So it fails the build, at the mount and when the route
+ * catalogue is prepared.
  *
  * @param paths - The document's path map, after disabled routes are dropped.
  * @param openapi - The resolved OpenAPI options.

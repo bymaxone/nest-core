@@ -17,7 +17,8 @@ heading here.
 - `./admin` lists the documented routes of the deployment, in production too:
   `prepareBymaxRouteCatalogue(app)` builds the OpenAPI document in memory at bootstrap, mounting
   nothing, and `RouteCatalogueService` answers method, path, summary, tags, the accepted security
-  schemes and the documented error codes. Off until `routeCatalogue.enabled`; the
+  schemes and the documented error codes. It needs `@nestjs/swagger` as a production dependency,
+  and runs the document's contributors and checks there. Off until `routeCatalogue.enabled`; the
   `core.routeCatalogue` capability reads enabled once a catalogue is prepared.
 
 ### Changed

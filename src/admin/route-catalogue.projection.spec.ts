@@ -85,8 +85,21 @@ describe('projectRoutes, entry', () => {
 })
 
 describe('projectRoutes, auth', () => {
-  it.each([[[]], [[{}]], [[{ bearer: [] }, {}]], [[null]]])('is public for %j', (security) => {
+  it.each([[[]], [[{}]], [[{ bearer: [] }, {}]], [[null, {}]]])('is public for %j', (security) => {
     expect(one({ security }, SCHEMES).auth).toStrictEqual({ kind: 'public' })
+  })
+
+  /* A member that is not an object asks for nothing readable, which is not the same as asking for
+     nothing: reading it as public would show a protected route as open. */
+  it.each([[[null]], [['bearer']], [[['bearer']]]])('is unspecified for %j', (security) => {
+    expect(one({ security }, SCHEMES).auth).toStrictEqual({ kind: 'unspecified' })
+  })
+
+  it('ignores an unreadable member beside a readable requirement', () => {
+    expect(one({ security: ['cookie', { bearer: [] }] }, SCHEMES).auth).toStrictEqual({
+      kind: 'required',
+      schemes: [{ name: 'bearer', type: 'http', scheme: 'bearer' }]
+    })
   })
 
   it('lets an operation requiring nothing override the document default', () => {

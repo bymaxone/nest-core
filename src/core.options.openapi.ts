@@ -1,7 +1,6 @@
 /**
  * @fileoverview Resolution of the OpenAPI options: the defaults, the production guard, and the shape
- * checks that make a malformed declaration fail at boot instead of when the document is first built,
- * which only happens in an environment that has the document switched on.
+ * checks that make a malformed declaration fail at boot instead of when the document is first built.
  * @layer Configuration
  */
 import type {

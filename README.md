@@ -146,8 +146,8 @@ pnpm add @bymax-one/nest-core @nestjs/common @nestjs/core reflect-metadata rxjs
 ```
 
 Add `@prometheus-io/client` if you enable the metrics feature, `@nestjs/swagger` if you
-enable the OpenAPI feature, `@opentelemetry/api` if you enable trace
-correlation, and `helmet` if you call `applyHttpFloors`. Each is an optional peer
+enable the OpenAPI feature or the route catalogue, `@opentelemetry/api` if you
+enable trace correlation, and `helmet` if you call `applyHttpFloors`. Each is an optional peer
 dependency: none is required, or ever loaded, unless you turn its feature on.
 
 ```bash
@@ -157,8 +157,10 @@ pnpm add helmet
 pnpm add -D @nestjs/swagger
 ```
 
-`@nestjs/swagger` belongs in `devDependencies`: the document is never served in
-production, so a production install has no reason to carry it.
+`@nestjs/swagger` belongs in `devDependencies` for the OpenAPI feature: the document is never
+served in production. The [route catalogue](#listing-the-routes-to-an-administrator) builds it
+there, so a deployment that enables it installs the peer in `dependencies`; without it the
+catalogue answers `peer-missing` and lists nothing.
 
 ## 🚀 Quick Start
 
@@ -1187,8 +1189,9 @@ declaration, so it is filled from the contribution; `{"type":"object"}` and `{}`
 ### Production is a closed door
 
 `NODE_ENV` decides, and the decision is fail-closed: only `development` and `test` are
-non-production. Any other value is production, and in production the document is never built or
-mounted, whatever the configuration says. The guard runs twice, independently: the option
+non-production. Any other value is production, and in production the document is never mounted,
+whatever the configuration says; only the [route catalogue](#listing-the-routes-to-an-administrator),
+enabled on its own, builds it in memory. The guard runs twice, independently: the option
 resolver forces the feature off, and the bootstrap helper classifies the runtime again.
 Enabling it in production is a no-op with a warning naming the ignored option, so one
 configuration can be shared across environments. `NODE_ENV` cannot be overridden.
@@ -1281,9 +1284,10 @@ BymaxCoreModule.forRoot({
 **What fails the document build.** A requirement naming an undeclared scheme, and a key matching
 no operation, each fail the build and list what missed and what exists: a stale key would
 otherwise quietly document a route as authenticated, or the reverse. These checks run **only
-when the document is built**: with `openapi.enabled` false, or in production, a stale key or a
-deleted scheme sits there until someone turns the document on. Keep at least one environment
-that runs your tests with the document enabled. A key naming a route that exists only in some
+when the document is built**: at the mount, which production refuses, or when the
+[route catalogue](#listing-the-routes-to-an-administrator) is prepared, in any environment. Where
+neither happens, a stale key or a deleted scheme sits there unreported. Keep at least one
+environment that runs your tests with the document enabled. A key naming a route that exists only in some
 environments fails the boot in a docs-enabled environment that lacks it, so assemble the map per
 feature the way you assemble the modules.
 
@@ -1408,7 +1412,7 @@ never imported contributes nothing.
 | Plain data            | A contributor fragment must be plain data at every depth. A proxy in it fails the document build naming the contributor, and the error never carries what it held.             |
 | Named failures        | A marked class that cannot contribute, one that throws, or a fragment addressing a handler the application does not have all fail the document build naming the contributor.   |
 | Versioned contract    | A fragment declares `contractVersion` as `BYMAX_OPENAPI_CONTRACT_VERSION`, currently `1`. A fragment declaring another version fails the document build, naming both versions. |
-| Off with the document | With `openapi.enabled` false, no contributor runs.                                                                                                                             |
+| Off with the document | With `openapi.enabled` false, contributors run only when the route catalogue is prepared.                                                                                      |
 
 **Precedence, weakest first:** what this package infers about its own routes, then what a library
 contributed, then what the consumer configured, and above all of them whatever the operation
@@ -1985,7 +1989,8 @@ probing the service as to a developer. So unlike the metrics endpoint it is not 
 it is refused whenever the runtime is not positively `development` or `test`, in two independent
 layers. **`NODE_ENV` cannot be overridden.** A runtime that declares nothing is classified from the
 application's own [`environment`](#environment) when it supplied one, and counts as production
-otherwise.
+otherwise. The [route catalogue](#listing-the-routes-to-an-administrator) builds the document in
+memory and publishes none of it.
 
 ---
 
@@ -2004,7 +2009,7 @@ otherwise.
 | Route labels        | Taken from the matched template; an unmatched request records the constant `<unmatched>`, never the requested path, so a scan cannot grow the metric registry without bound                                                   |
 | Pagination cursors  | Opaque, not authenticated; treated as client-supplied input on the way back in                                                                                                                                                |
 | Metrics             | Opt-in; `@prometheus-io/client` never imported while it is off                                                                                                                                                                |
-| OpenAPI             | Opt-in and development-only; refused in production by two independent guards, `@nestjs/swagger` never imported while it is off                                                                                                |
+| OpenAPI             | Opt-in and development-only; refused in production by two independent guards, `@nestjs/swagger` never imported while it and the route catalogue are off                                                                       |
 | Discovered checks   | Matched by an explicit marker, never by shape; off by default, because it lets an imported library fail your readiness probe                                                                                                  |
 | Contributed metrics | Called only when marked; a name collision fails the boot naming the contributor rather than half-populating a scrape                                                                                                          |
 | Trace ids           | Read-only, never used as a metric label; published in a response body only under `telemetry.exposeTraceId` (default off)                                                                                                      |
@@ -2392,7 +2397,7 @@ same rule as `core.openapi`.
 environment, production included. It never serves the OpenAPI document:
 `prepareBymaxRouteCatalogue` builds it in memory at bootstrap with the same pipeline
 `applyBymaxOpenApi` uses, keeps one entry per operation and discards the rest. It needs the optional
-peer `@nestjs/swagger`, `BymaxCoreModule` and `routeCatalogue.enabled`, and does not depend on
+peer `@nestjs/swagger` as a production dependency, `BymaxCoreModule` and `routeCatalogue.enabled`, and does not depend on
 `openapi.enabled`.
 
 ```ts

@@ -6,6 +6,7 @@
 import type { OpenApiHttpMethod } from '../core.options'
 import type { OpenApiDocumentLike } from '../openapi/openapi.shape'
 import { asRecord, operationsOf, own } from '../openapi/openapi.shape'
+import { isPlainRecord } from '../option-validation'
 import { PRINTABLE } from '../printable'
 import type { RouteAuth, RouteAuthScheme, RouteEntry } from './route-catalogue.types'
 
@@ -57,11 +58,13 @@ function schemeOf(name: string, declared: Readonly<Record<string, unknown>>): Ro
 /** The effective requirement, as the catalogue states it. */
 function authOf(security: unknown, declared: Readonly<Record<string, unknown>>): RouteAuth {
   if (!Array.isArray(security)) return Object.freeze({ kind: 'unspecified' })
-  const names = security.map((requirement) => Object.keys(asRecord(requirement)))
+  // A contributed requirement is not shape-checked: a member that is not a record says nothing.
+  const names = security.filter(isPlainRecord).map((requirement) => Object.keys(requirement))
   // An empty list, or any alternative that asks for nothing.
-  if (names.length === 0 || names.some((keys) => keys.length === 0)) {
+  if (security.length === 0 || names.some((keys) => keys.length === 0)) {
     return Object.freeze({ kind: 'public' })
   }
+  if (names.length === 0) return Object.freeze({ kind: 'unspecified' })
   const schemes = [...new Set(names.flat())].map((name) => schemeOf(name, declared))
   return Object.freeze({ kind: 'required', schemes: Object.freeze(schemes) })
 }
