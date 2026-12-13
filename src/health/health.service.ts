@@ -8,7 +8,7 @@
  * specification §8.4). Indicators run flat and concurrently, with no
  * dependency ordering between checks.
  *
- * This is also where a readiness failure becomes a record: the aggregator holds
+ * One run of one indicator is `health.run.ts`. This is also where a readiness failure becomes a record: the aggregator holds
  * the last state of every check and reports each *change*, to its own logger and
  * to an `IHealthTransitionSink` when one is bound. Why that rule belongs here
  * rather than in each consuming backend is argued in `health.transition.ts`.
@@ -34,11 +34,17 @@ import {
   ownIntrinsicConstructor,
   promiseAltered
 } from '../object-prototype'
-import { ignoreRejection, settleFirst } from '../settle'
+import { ignoreRejection } from '../settle'
+import { BYMAX_TIMING_CLOCK, DEFAULT_MONOTONIC_CLOCK } from '../timing/timing.clock'
+import type { MonotonicClock } from '../timing/timing.clock'
 import { writeLog } from '../write-log'
 import { discoverIndicators, mergeIndicators, nameIndicators } from './health.discovery'
 import type { NamedIndicator } from './health.discovery'
 import type { HealthCheckEntry, HealthResponse, IHealthIndicator } from './health.interfaces'
+import type { CheckObservation } from './health.observation'
+import type { IHealthReader } from './health.reader'
+import { outcomeOf, runIndicator, summarizeRejection } from './health.run'
+import type { IndicatorOutcome, RunSettings } from './health.run'
 import { BYMAX_HEALTH_STATUS_RECORDER } from './health.status-recorder'
 import type { IHealthStatusRecorder } from './health.status-recorder'
 import type {
@@ -46,170 +52,6 @@ import type {
   HealthTransitionCause,
   IHealthTransitionSink
 } from './health.transition'
-
-/**
- * The surfaced diagnostic message is at most this many characters, including the
- * trailing ellipsis added when a longer message is truncated.
- */
-const MAX_ERROR_MESSAGE_LENGTH = 300
-
-/** Appended to a truncated message; counts toward {@link MAX_ERROR_MESSAGE_LENGTH}. */
-const TRUNCATION_ELLIPSIS = '...'
-
-/**
- * Summarize a rejection reason into a bounded-length message for the log. Never
- * surfaces the raw error object, its stack, or any nested cause: only the
- * top-level message, truncated.
- *
- * The result is written to the logger, not to the readiness response. An
- * indicator usually does not author this text — it lets a driver's error
- * propagate, and driver errors carry hosts, ports and sometimes credentials —
- * so bounding it is not enough to make it safe to serve. Where it goes is what
- * makes it safe.
- */
-function summarizeRejection(reason: unknown): string {
-  let message: string
-  try {
-    // An `Error`'s `message` is coerced rather than trusted. It is a writable
-    // property, so `Object.assign(new Error(), { message: null })` is an `Error`
-    // whose message is not a string — reading it throws nothing, and every
-    // string operation below then throws instead, outside this guard.
-    message = String(reason instanceof Error ? reason.message : reason)
-  } catch {
-    // Coercing an exotic reason (a null-prototype object, a throwing `toString`,
-    // a `message` getter that throws) must not throw here: this runs inside the
-    // rejection-to-`down` conversion, and a throw would reject the wrapper and
-    // hide every other indicator.
-    message = 'Unknown error'
-  }
-  if (message.length <= MAX_ERROR_MESSAGE_LENGTH) {
-    return message
-  }
-  return `${message.slice(0, MAX_ERROR_MESSAGE_LENGTH - TRUNCATION_ELLIPSIS.length)}${TRUNCATION_ELLIPSIS}`
-}
-
-/**
- * One indicator's resolved result, paired with why it is down. The cause cannot
- * be recovered from the entry afterwards: a timeout and a deliberate `down` are
- * the same entry once `health.exposeIndicatorErrors` is off, its production
- * setting. A union, so the reporter needs no branch for an impossible state.
- */
-type IndicatorOutcome =
-  | {
-      /** The entry as the readiness response will carry it. */
-      readonly entry: HealthCheckEntry
-      /** The dependency answered healthy. */
-      readonly isUp: true
-    }
-  | {
-      /** The entry as the readiness response will carry it. */
-      readonly entry: HealthCheckEntry
-      /** The dependency is not reachable. */
-      readonly isUp: false
-      /** Why. Carried in the type so the reporter needs no defensive branch. */
-      readonly cause: HealthTransitionCause
-    }
-
-/**
- * An object with no prototype, as a promise is resolved with it: resolving reads `then` along the
- * object's chain, so one planted on `Object.prototype` would otherwise decide the verdict.
- *
- * @param value - The fields of the object.
- * @returns The same fields on an object that inherits nothing.
- */
-function outcomeOf<T extends object>(value: T): T {
-  return frozen({ __proto__: null, ...value })
-}
-
-/**
- * Read one indicator's result as an outcome. A rejection, a synchronous throw and an unreadable
- * result are all `down`: the conversion never rejects, so it cannot hide another indicator's result.
- *
- * @param named - The indicator to run, with the name it was read under.
- * @param controller - Its signal is aborted when the timeout is up, or when the guard refuses the run.
- * @param exposeErrors - Whether the details and the rejection's message are served.
- * @returns The outcome, with the cause behind it.
- */
-async function checkIndicator(
-  { name, indicator }: NamedIndicator,
-  controller: AbortController,
-  exposeErrors: boolean
-): Promise<IndicatorOutcome> {
-  try {
-    const returned = indicator.check(controller.signal)
-    try {
-      assertPromiseIntact()
-      ownIntrinsicConstructor(returned)
-    } catch (refusal) {
-      ignoreRejection(returned)
-      controller.abort()
-      throw refusal
-    }
-    const result = await ownIntrinsicConstructor(returned)
-    // The details are whatever the indicator chose to return, and the response is usually
-    // reachable without credentials, so they are served only with the diagnostics switch on.
-    // Switch off: only `status` is read, so an unreadable diagnostic cannot turn an up indicator down.
-    const { status, ...rest } = exposeErrors ? result : { status: result.status }
-    // The name is set last, so an indicator that returns its own `name` cannot spoof the declared one.
-    const entry = exposeErrors ? { status, ...rest, name } : { name, status }
-    // Anything that is not `up` counts as down, matching how the aggregate status reads the same
-    // field, so a misbehaving indicator cannot be down in the response and up in the log.
-    return status === 'up'
-      ? outcomeOf({ entry, isUp: true })
-      : outcomeOf({ entry, isUp: false, cause: { kind: 'reported-down' } })
-  } catch (reason) {
-    const message = summarizeRejection(reason)
-    return outcomeOf({
-      entry: exposeErrors
-        ? { name, status: 'down', details: { error: message } }
-        : { name, status: 'down' },
-      isUp: false,
-      cause: { kind: 'rejected', message }
-    })
-  }
-}
-
-/**
- * Run one indicator against a per-indicator timeout. A rejection or a timeout both resolve (never
- * reject) to a `down` entry, and the timer is cleared once the check ends. By the time the timeout
- * answers, the signal handed to the indicator is aborted, so a check that can cancel its query is
- * told to stop. The two are settled by `settleFirst`, never by a `Promise` static.
- *
- * Nothing is logged here. Every down path returns its cause instead, and the
- * caller decides what is worth a line.
- *
- * @param named - The indicator to run, with the name it was read under.
- * @param timeoutMs - The per-indicator timeout, in milliseconds.
- * @param exposeErrors - Whether a rejection's message is copied into the served
- *   entry's `details.error`; it reaches the cause either way.
- * @returns The named check entry — the indicator's real result, or a `down`
- *   entry describing the timeout or the summarized rejection reason — and the
- *   cause behind it.
- */
-function runIndicator(
-  named: NamedIndicator,
-  timeoutMs: number,
-  exposeErrors: boolean
-): Promise<IndicatorOutcome> {
-  const controller = new AbortController()
-  const { name } = named
-  return settleFirst<IndicatorOutcome>(
-    () => checkIndicator(named, controller, exposeErrors),
-    (win) => {
-      const timer = setTimeout(() => {
-        controller.abort()
-        win(
-          outcomeOf({
-            entry: { name, status: 'down', details: { timedOutAfterMs: timeoutMs } },
-            isUp: false,
-            cause: { kind: 'timed-out', timeoutMs }
-          })
-        )
-      }, timeoutMs)
-      return () => clearTimeout(timer)
-    }
-  )
-}
 
 /**
  * The log entry for a check that went down. `message` is this package's own text: what a rejecting
@@ -248,7 +90,9 @@ interface HealthLogEntry {
  * `health.indicatorTimeoutMs`.
  */
 @Injectable()
-export class HealthService implements OnApplicationBootstrap, BeforeApplicationShutdown {
+export class HealthService
+  implements OnApplicationBootstrap, BeforeApplicationShutdown, IHealthReader
+{
   /**
    * Nest's own logger, scoped to this class. The failure reason of a `down`
    * indicator is written here rather than into the HTTP response, so the
@@ -266,12 +110,18 @@ export class HealthService implements OnApplicationBootstrap, BeforeApplicationS
 
   /**
    * The last state observed per check name, absent until the first observation,
-   * tagged with the probe that observed it. Keyed by name, so one map serves
+   * tagged with the probe that observed it and with what that run measured. Keyed by name, so one map serves
    * every check and one dependency can neither trigger nor suppress another's
    * line. This is the state that makes the difference between a line per change
    * and a line per probe.
    */
-  private readonly lastState = new Map<string, { readonly isUp: boolean; readonly seq: number }>()
+  private readonly lastState = new Map<
+    string,
+    { readonly isUp: boolean; readonly seq: number; observation: CheckObservation }
+  >()
+
+  /** Whether observations keep each indicator's filtered `details`; set by the administration read. */
+  private keepsDetails = false
 
   /**
    * Counts readiness probes, so an outcome can be ordered against what is
@@ -315,6 +165,8 @@ export class HealthService implements OnApplicationBootstrap, BeforeApplicationS
    * @param transitionSink - Receives one event per change of readiness state.
    *   `@Optional()` and bound to nothing by default, for the same reason as the
    *   indicator array: a local default here would shadow a consumer's override.
+   * @param statusRecorder - Records each check on metrics, when metrics and health are both on.
+   * @param clock - What each check is timed with.
    */
   constructor(
     @Optional()
@@ -331,7 +183,10 @@ export class HealthService implements OnApplicationBootstrap, BeforeApplicationS
     private readonly transitionSink?: IHealthTransitionSink,
     @Optional()
     @Inject(BYMAX_HEALTH_STATUS_RECORDER)
-    private readonly statusRecorder?: IHealthStatusRecorder
+    private readonly statusRecorder?: IHealthStatusRecorder,
+    @Optional()
+    @Inject(BYMAX_TIMING_CLOCK)
+    private readonly clock: MonotonicClock = DEFAULT_MONOTONIC_CLOCK
   ) {}
 
   /**
@@ -369,16 +224,19 @@ export class HealthService implements OnApplicationBootstrap, BeforeApplicationS
     // too. Names that differ are unaffected: their first outcome finds no
     // previous entry at all.
     if (previous !== undefined && seq <= previous.seq) {
+      // Two indicators under one name in one probe: the administration read shows the one that is
+      // down, as the aggregate answer counts it.
+      if (seq === previous.seq && !outcome.isUp && previous.observation.isUp) {
+        previous.observation = outcome.observation
+      }
       return
     }
     const changed = previous?.isUp !== outcome.isUp
     // Recorded even when the state is unchanged, so the newest probe to observe
     // this check is always what a later-arriving outcome is ordered against.
-    this.lastState.set(name, { isUp: outcome.isUp, seq })
+    this.lastState.set(name, { isUp: outcome.isUp, seq, observation: outcome.observation })
     this.statusRecorder?.record(name, outcome.isUp)
-    if (!changed) {
-      return
-    }
+    if (!changed) return
     if (outcome.isUp) {
       if (previous === undefined) {
         return
@@ -391,11 +249,12 @@ export class HealthService implements OnApplicationBootstrap, BeforeApplicationS
         },
         false
       )
-      this.emit({ name, isUp: true })
+      this.emit({ name, isUp: true, durationMs: outcome.observation.latencyMs })
       return
     }
     this.describe(downEntry(name, outcome.cause), true)
-    this.emit({ name, isUp: false, cause: outcome.cause })
+    const { latencyMs: durationMs } = outcome.observation
+    this.emit({ name, isUp: false, cause: outcome.cause, durationMs })
   }
 
   /**
@@ -550,6 +409,43 @@ export class HealthService implements OnApplicationBootstrap, BeforeApplicationS
     this.draining = true
   }
 
+  /** Keep each indicator's filtered `details` in the observations made from now on. */
+  keepDetails(): void {
+    this.keepsDetails = true
+  }
+
+  /** The registered checks' names, in declared order, each once. */
+  checkNames(): readonly string[] {
+    return [...new Set(this.resolveIndicators().map((entry) => entry.name))]
+  }
+
+  /** Whether shutdown has begun. */
+  isDraining(): boolean {
+    return this.draining
+  }
+
+  /** Whether the checks are recorded on metrics. */
+  isMetered(): boolean {
+    return this.statusRecorder !== undefined
+  }
+
+  /**
+   * The last observation of every check. Nothing is run when there is one, so polling it adds no
+   * load on a dependency; with none, it shares the run a probe would start.
+   *
+   * @returns The observations, or `undefined` when the runtime-integrity guard refused.
+   */
+  async readObservations(): Promise<readonly CheckObservation[] | undefined> {
+    if (promiseAltered()) return undefined
+    if (this.lastState.size === 0 && !this.draining) {
+      const run = this.checkReadiness()
+      await ownIntrinsicConstructor(run)
+      // A run that left nothing behind, with checks to run, is one the guard refused.
+      if (this.lastState.size === 0 && this.resolveIndicators().length > 0) return undefined
+    }
+    return Array.from(this.lastState.values(), (state) => state.observation)
+  }
+
   /**
    * Liveness check: the process is up and able to respond. Runs no
    * indicators, so it never depends on the health of anything else.
@@ -636,20 +532,27 @@ export class HealthService implements OnApplicationBootstrap, BeforeApplicationS
     }
   }
 
+  /** What every run of this pass shares. */
+  private runSettings(): RunSettings {
+    return {
+      timeoutMs: this.options.health.indicatorTimeoutMs,
+      exposeErrors: this.options.health.exposeIndicatorErrors,
+      keepsDetails: this.keepsDetails,
+      clock: this.clock
+    }
+  }
+
   /**
    * Start every indicator and read each outcome in turn, then record the answer.
    *
    * @returns The aggregated health response.
    */
   private async collect(): Promise<HealthResponse> {
-    const timeoutMs = this.options.health.indicatorTimeoutMs
-    const exposeErrors = this.options.health.exposeIndicatorErrors
+    const settings = this.runSettings()
     // Taken before the probes run, so an outcome is ordered by when its probe
     // started rather than by when it happened to finish.
     const seq = ++this.probeSequence
-    const started = this.resolveIndicators().map((entry) =>
-      runIndicator(entry, timeoutMs, exposeErrors)
-    )
+    const started = this.resolveIndicators().map((entry) => runIndicator(entry, settings))
     // Every check is marked handled before the first `await`: one that rejects while an earlier one is
     // awaited would otherwise be an unhandled rejection.
     const total = started.length
@@ -666,14 +569,26 @@ export class HealthService implements OnApplicationBootstrap, BeforeApplicationS
       outcomes[at] = await (started[at] as Promise<IndicatorOutcome>)
     }
     assertPromiseIntact()
-    // After every indicator has settled, not as each one does, so the lines
-    // follow the declared indicator order rather than which dependency answered
-    // first — otherwise two readings of one outage order their logs differently.
+    return this.publish(outcomes, seq)
+  }
+
+  /**
+   * Record every outcome of a finished pass and answer from them. It runs after every indicator has
+   * settled, not as each one does, so the lines follow the declared indicator order rather than which
+   * dependency answered first — otherwise two readings of one outage order their logs differently.
+   *
+   * @param outcomes - The outcomes, in declared order.
+   * @param seq - The probe that produced them.
+   * @returns The aggregated health response, cached for the next probe.
+   */
+  private publish(outcomes: readonly IndicatorOutcome[], seq: number): HealthResponse {
     const entries: HealthCheckEntry[] = []
     let allUp = true
     for (let at = 0; at < outcomes.length; at += 1) {
       const outcome = outcomes[at] as IndicatorOutcome
       this.reportTransition(outcome, seq)
+      // Every executed check is measured, one superseded by a later probe included.
+      this.statusRecorder?.observeDuration(outcome.entry.name, outcome.observation.latencyMs / 1000)
       entries[at] = outcome.entry
       if (outcome.entry.status !== 'up') allUp = false
     }

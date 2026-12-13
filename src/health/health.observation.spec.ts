@@ -1,0 +1,103 @@
+/**
+ * Unit tests for the filter an indicator's `details` pass through before they are kept.
+ *
+ * Layer: unit.
+ * Goal: only bounded scalar fields survive, a URL with credentials never does, and a `details` that
+ * cannot be read yields nothing.
+ * Mocks: none.
+ */
+import { redactCredentials, snapshotDetail } from './health.observation'
+
+describe('redactCredentials', () => {
+  it.each([
+    'redis://user:secret@host:6379',
+    'failed to connect to postgres://admin@db/app',
+    'amqp://@broker'
+  ])('replaces the whole of %s', (text) => {
+    expect(redactCredentials(text)).toBe('[redacted]')
+  })
+
+  it.each(['connection refused', 'https://host:443/path@v2', 'mail user@example.com'])(
+    'keeps %s',
+    (text) => {
+      expect(redactCredentials(text)).toBe(text)
+    }
+  )
+})
+
+describe('snapshotDetail', () => {
+  it('keeps strings, finite numbers, booleans and null, frozen', () => {
+    const detail = snapshotDetail(() => ({ a: 'x', b: 1.5, c: false, d: null }))
+
+    expect(detail).toStrictEqual({ a: 'x', b: 1.5, c: false, d: null })
+    expect(Object.isFrozen(detail)).toBe(true)
+  })
+
+  it('drops nested, functional, undefined and non-finite values', () => {
+    const detail = snapshotDetail(() => ({
+      nested: { a: 1 },
+      list: [1],
+      call: () => 1,
+      missing: undefined,
+      nan: Number.NaN,
+      infinite: Number.POSITIVE_INFINITY,
+      big: 1n,
+      kept: 0
+    }))
+
+    expect(detail).toStrictEqual({ kept: 0 })
+  })
+
+  it('cuts a string to 200 characters', () => {
+    expect(snapshotDetail(() => ({ a: 'x'.repeat(201) }))).toStrictEqual({ a: 'x'.repeat(200) })
+  })
+
+  it('redacts a credentialed URL before it cuts, so no prefix of one is left', () => {
+    const url = `redis://user:${'s'.repeat(300)}@host`
+
+    expect(snapshotDetail(() => ({ url }))).toStrictEqual({ url: '[redacted]' })
+  })
+
+  it('drops a key that is over 200 characters or holds a credentialed URL', () => {
+    const detail = snapshotDetail(() => ({
+      ['k'.repeat(201)]: 1,
+      ['k'.repeat(200)]: 2,
+      'redis://u:p@h': 3
+    }))
+
+    expect(detail).toStrictEqual({ ['k'.repeat(200)]: 2 })
+  })
+
+  it('keeps the first 20 qualifying fields', () => {
+    const fields = Array.from({ length: 25 }, (_, at): [string, unknown] => [`f${at}`, at])
+    const detail = snapshotDetail(() => Object.fromEntries([['skipped', {}], ...fields]))
+
+    expect(Object.keys(detail ?? {})).toStrictEqual(fields.slice(0, 20).map(([key]) => key))
+  })
+
+  it.each([
+    ['nothing', undefined],
+    ['null', null],
+    ['a string', 'text'],
+    ['an array', [1]],
+    ['an empty object', {}],
+    ['an object with nothing that qualifies', { a: {} }]
+  ])('answers undefined for %s', (_name, given) => {
+    expect(snapshotDetail(() => given)).toBeUndefined()
+  })
+
+  it('answers undefined when reading throws, from the value or from one of its fields', () => {
+    const fail = (): never => {
+      throw new Error('unreadable')
+    }
+
+    expect(snapshotDetail(fail)).toBeUndefined()
+    expect(
+      snapshotDetail(() => ({
+        get a(): never {
+          return fail()
+        }
+      }))
+    ).toBeUndefined()
+  })
+})

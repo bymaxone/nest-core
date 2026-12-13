@@ -63,6 +63,7 @@ describe('the metrics catalog', () => {
 
   it('finds the metrics the source registers', () => {
     expect([...registered].sort()).toEqual([
+      'bymax_core_health_check_duration_seconds',
       'bymax_core_health_status',
       'http_request_duration_seconds',
       'http_requests_total'

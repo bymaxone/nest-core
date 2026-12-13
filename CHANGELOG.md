@@ -20,6 +20,12 @@ heading here.
   schemes and the documented error codes. It needs `@nestjs/swagger` as a production dependency,
   and runs the document's contributors and checks there. Off until `routeCatalogue.enabled`; the
   `core.routeCatalogue` capability reads enabled once a catalogue is prepared.
+- `./admin` reads readiness in detail: `HealthAdminService.readReadiness()` answers each check's
+  status, latency, instant, cause and filtered `details`, with `degraded` above a threshold you set,
+  and `describeConfig()` says how readiness is configured. The public probe answers as before.
+- With metrics and health enabled, `bymax_core_health_check_duration_seconds{indicator}` records
+  how long each executed check took.
+- `HealthTransition.durationMs`: how long the check that changed state took.
 
 ### Changed
 

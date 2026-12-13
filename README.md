@@ -127,7 +127,7 @@ leave off never loads its peer, which the release gate asserts against the packe
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.`               | `BymaxCoreModule`, the error envelope and its code catalog, the request-timing middleware, the DI tokens, and every option type                                                                                                                                                                                                     |
 | `./capabilities`  | The capability contribution contract, its `@BymaxCapabilityContributor()` marker and `CapabilitiesService`, so a library that only contributes does not import the module                                                                                                                                                           |
-| `./admin`         | `BymaxCoreAdminModule`, `RuntimeDescriptionService` and `RouteCatalogueService`: read-only views of the running deployment. Services only: no controller, no guard                                                                                                                                                                  |
+| `./admin`         | `BymaxCoreAdminModule`, `RuntimeDescriptionService`, `RouteCatalogueService` and `HealthAdminService`: read-only views of the running deployment. Services only: no controller, no guard                                                                                                                                            |
 | `./pagination`    | `normalizePageQuery`, `buildPageResult`, `normalizeCursorQuery`, `buildCursorResult`, `encodeCursor`, `decodeCursor` and their types — pure functions, no NestJS provider involved                                                                                                                                                  |
 | `./health`        | `IHealthIndicator`, `HealthResponse`, the indicator contracts and the `@BymaxHealthIndicator()` marker, so a package that only implements an indicator does not import the module                                                                                                                                                   |
 | `./metrics`       | `IMetricsContributor` and the `@BymaxMetricsContributor()` marker, so a package that only publishes metrics imports neither the module nor its DI tokens. The one subpath whose types name `@prometheus-io/client`, which anyone implementing the contract already depends on                                                       |
@@ -905,7 +905,8 @@ export class HealthTransitionLogger implements IHealthTransitionSink {
     }
     this.logger.warn('HEALTH_CHECK_DEGRADED', {
       check: transition.name,
-      cause: transition.cause.kind
+      cause: transition.cause.kind,
+      durationMs: transition.durationMs
     })
   }
 }
@@ -920,6 +921,8 @@ transition is not recorded twice. The sink receives the cause as structured data
 | `reported-down` | The indicator answered, and reported it down.      | —           |
 | `rejected`      | The indicator rejected or threw.                   | `message`   |
 | `timed-out`     | The aggregator gave up after `indicatorTimeoutMs`. | `timeoutMs` |
+
+Every transition also carries `durationMs`, how long the check took.
 
 `timed-out` cannot be observed anywhere else: an abandoned indicator is never told, and a hung
 dependency is the common shape. A first observation that is **failing** is reported and a first
@@ -1021,6 +1024,7 @@ A boot error about something you declared has a message that is this package's o
 | `CORE_HEALTH_RUNTIME_ALTERED`      | warn  | A promise built-in was replaced or given a `then` after load, so readiness answers not ready with a `runtime` check down. Written once until a probe answers normally again, whatever the sink. | `check`                              |
 | `CORE_HEALTH_RECOVERED`            | log   | A health check that had been down is reachable again. Not written when a `BYMAX_HEALTH_TRANSITION_SINK` is bound.                                                                               | `check`                              |
 | `CORE_HEALTH_SINK_FAILED`          | warn  | The bound health transition sink threw or rejected; the probe is unaffected. `err` is a new `Error` whose `cause` is what the sink threw (a `NonErrorThrownError` when it is not an `Error`).   | `err`                                |
+| `CORE_ADMIN_UNKNOWN_CHECK`         | warn  | `health.degradedAboveMsByCheck` of the administration module names no registered check. Written once at boot.                                                                                   | `checks`                             |
 | `CORE_HANDLER_LATE_ERROR`          | error | A handler threw after its request was answered `504`; the handler's own error is `err`, or a `NonErrorThrownError` holding what it threw as `cause`.                                            | `err`                                |
 | `CORE_SHUTDOWN_DEADLINE`           | error | Shutdown did not finish within `shutdown.deadlineMs`; the process exits with code `1`.                                                                                                          | `deadlineMs`                         |
 | `CORE_METRICS_RUNTIME_ALTERED`     | warn  | A built-in was replaced or given a `then` after load, so scrapes answer `503`. Written once until a scrape passes again.                                                                        | (none)                               |
@@ -1056,11 +1060,12 @@ application leaves a small observer and a timer behind.
 
 The metrics this package registers, besides the default collectors:
 
-| Metric                          | Type      | Labels                           | Meaning                                                                                             | When                       |
-| ------------------------------- | --------- | -------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------- |
-| `http_requests_total`           | counter   | `method`, `route`, `status_code` | Completed HTTP requests; `route` is the route template, or `<unmatched>`, never the requested path. | timing and metrics enabled |
-| `http_request_duration_seconds` | histogram | `method`, `route`, `status_code` | HTTP request duration in seconds.                                                                   | timing and metrics enabled |
-| `bymax_core_health_status`      | gauge     | `indicator`                      | Readiness state of each health check: `1` while its dependency is up, `0` while it is down.         | health and metrics enabled |
+| Metric                                     | Type      | Labels                           | Meaning                                                                                             | When                       |
+| ------------------------------------------ | --------- | -------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------- |
+| `http_requests_total`                      | counter   | `method`, `route`, `status_code` | Completed HTTP requests; `route` is the route template, or `<unmatched>`, never the requested path. | timing and metrics enabled |
+| `http_request_duration_seconds`            | histogram | `method`, `route`, `status_code` | HTTP request duration in seconds.                                                                   | timing and metrics enabled |
+| `bymax_core_health_status`                 | gauge     | `indicator`                      | Readiness state of each health check: `1` while its dependency is up, `0` while it is down.         | health and metrics enabled |
+| `bymax_core_health_check_duration_seconds` | histogram | `indicator`                      | How long each executed health check took, in seconds; a timed-out one counts the bound.             | health and metrics enabled |
 
 `bymax_core_health_status` has one series per health check, named as the indicator declares it, so its
 cardinality is the number of indicators. A series appears when the check is first probed (readiness is
@@ -2131,6 +2136,11 @@ in the sections above.
 | `RouteCatalogue`, `RouteEntry`, `RouteAuth`, `RouteAuthScheme`             | types    | What it returns.                                                   |
 | `RouteCatalogueQuery`, `RouteCatalogueConfig`, `RouteCataloguePreparation` | types    | Its filters, its configuration and the outcome of the preparation. |
 | `BYMAX_ADMIN_INVALID_QUERY`                                                | code     | A malformed query, `400`.                                          |
+| `CoreAdminHealthOptions`                                                   | type     | The readiness detail thresholds.                                   |
+| `HealthAdminService`                                                       | class    | Reads readiness in detail.                                         |
+| `ReadinessDetail`, `ReadinessCheckDetail`, `HealthAdminConfig`             | types    | What it returns.                                                   |
+| `ReadinessUpCheck`, `ReadinessDownCheck`, `CheckDetail`, `DetailValue`     | types    | The parts of one check.                                            |
+| `BYMAX_READINESS_UNAVAILABLE`                                              | code     | The runtime-integrity guard refused the run, `503`.                |
 
 ### `./pagination`
 
@@ -2469,6 +2479,89 @@ leaves its operations out. Bar `summary`, values are dropped: an `operationId` o
 a tag or scheme name over 100 or an `http` scheme over 50 is dropped, and an operation keeps at
 most 50 tags and 20 scheme names. A requirement naming only unshowable schemes is `unspecified`.
 
+### Reading readiness in detail
+
+`HealthAdminService` answers "which dependency is slow or down, and since which check?". The public
+probe does not change: it names each check and its status, with the same body, status code and
+cache whether or not this module is registered.
+
+```ts
+import { Controller, Get, Inject, UseGuards } from '@nestjs/common'
+import type { CanActivate } from '@nestjs/common'
+import { HealthAdminService } from '@bymax-one/nest-core/admin'
+import type { HealthAdminConfig, ReadinessDetail } from '@bymax-one/nest-core/admin'
+
+/** Your own authorization: this one lets nobody in. */
+class PlatformAdminGuard implements CanActivate {
+  canActivate(): boolean {
+    return false
+  }
+}
+
+@Controller('admin/health')
+@UseGuards(PlatformAdminGuard)
+export class HealthAdminController {
+  constructor(@Inject(HealthAdminService) private readonly health: HealthAdminService) {}
+
+  @Get()
+  read(): Promise<ReadinessDetail> {
+    return this.health.readReadiness()
+  }
+
+  @Get('config')
+  config(): HealthAdminConfig {
+    return this.health.describeConfig()
+  }
+}
+```
+
+The read is for a platform administrator and takes no tenant: the checks are those of the process.
+`reason` and `detail` come from indicators and their drivers and may carry hosts and ports, so keep
+`health.exposeIndicatorErrors` off in production and serve the read only behind your guard.
+
+It reports the last observation of each check and runs the checks only when none has been observed
+yet, so a dashboard that polls adds no load on a dependency. A probe, or the first read, refreshes
+it. `readReadiness({ signal })` stops waiting when the signal aborts; a run shared with a probe
+goes on. It rejects with `503 BYMAX_READINESS_UNAVAILABLE` when the runtime-integrity guard
+refused the run.
+
+`ReadinessDetail` holds `status`, `checkedAt` (the newest check's instant, or the instant of the
+read when there is no check), `isDraining` and `checks`, in declared order. With health disabled it
+is `{ "status": "ok", "checks": [] }`, and `isDraining` is `false` because there is no probe.
+
+| Check field       | On                | Meaning                                                                             |
+| ----------------- | ----------------- | ----------------------------------------------------------------------------------- |
+| `name`, `status`  | every check       | `up`, `degraded` or `down`.                                                         |
+| `latencyMs`       | every check       | Whole milliseconds on a monotonic clock; the timeout bound for `timed-out`.         |
+| `checkedAt`       | every check       | When it finished.                                                                   |
+| `degradedAboveMs` | `up`, `degraded`  | The threshold it is held to; a `latencyMs` above it is `degraded`.                  |
+| `cause`           | `down`            | `rejected`, `reported-down` or `timed-out`.                                         |
+| `timeoutMs`       | `timed-out`       | `health.indicatorTimeoutMs`.                                                        |
+| `reason`          | `rejected`        | The top-level message, at most 300 characters; `[redacted]` for a credentialed URL. |
+| `detail`          | when there is one | The indicator's `details`, filtered.                                                |
+
+`detail` keeps the first 20 own fields whose value is a string, a finite number, a boolean or
+`null`; a non-finite number is dropped, a string is cut to 200 characters, and nested objects,
+functions and field names over 200 characters are dropped. A string holding a URL with credentials
+reads `[redacted]`. `details` that cannot be read leave the field out and the status as it was.
+
+```ts
+BymaxCoreAdminModule.forRoot({
+  runtime: { service: { name: 'billing', version: '1.0.0' } },
+  health: { degradedAboveMs: 500, degradedAboveMsByCheck: { database: 100 } }
+})
+```
+
+`degradedAboveMs` (default 250) and `degradedAboveMsByCheck` (at most 100 checks) are positive
+integers. A value you give must be below `health.indicatorTimeoutMs`, since a check is given up on
+there; a value at or above it fails the boot. The default is not checked, so with a timeout of 250
+or less and no threshold of your own nothing reads `degraded`. A name no check has is ignored with
+one `CORE_ADMIN_UNKNOWN_CHECK` warning.
+
+`describeConfig()` returns `isHealthEnabled`, `indicatorTimeoutMs`, `readinessCacheMs`,
+`degradedAboveMs`, `degradedAboveMsByCheck`, `checkNames`, `isStatusMetricRegistered` and
+`isDurationMetricRegistered`.
+
 ### What must stay private
 
 Publish a feature a visitor can already see, such as a sign-in method or a public page. Never publish
@@ -2490,6 +2583,8 @@ administrators only, since versions and the process id help fingerprint a deploy
   `metrics.authToken`, which guards the scrape route only, and the `authorization` header it sends to the
   metrics store; guards, sessions and roles are yours.
 - **It keeps no request data.** Timing samples go to the sink you register.
+- **It keeps no health history.** `HealthAdminService` holds the last observation of each check;
+  series over time belong to your metrics store.
 - **It does not cover GraphQL or RPC execution contexts.** The error envelope and request timing
   pass those through untouched, and `@HandlerSignal()` is `undefined` there.
 - **It does not cover Fastify** for the body-depth guard, `applyHttpFloors`, or the fixed messages

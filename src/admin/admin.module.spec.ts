@@ -11,6 +11,7 @@ import { DiscoveryModule } from '@nestjs/core'
 
 import { BymaxCoreAdminModule } from './admin.module'
 import { BYMAX_CORE_ADMIN_OPTIONS } from './admin.tokens'
+import { HealthAdminService } from './health-admin.service'
 import { RouteCatalogueService } from './route-catalogue.service'
 import { RouteCatalogueStore } from './route-catalogue.store'
 import { RuntimeDescriptionService } from './runtime-description.service'
@@ -20,10 +21,21 @@ const OPTIONS = { runtime: { service: SERVICE, instanceId: 'one' } }
 const RESOLVED = {
   ...OPTIONS,
   routeCatalogue: { enabled: false, maxRoutes: 2000 },
+  health: { degradedAboveMs: undefined, degradedAboveMsByCheck: {} },
   isGlobal: false
 }
-const SERVICES = [RuntimeDescriptionService, RouteCatalogueStore, RouteCatalogueService]
-const EXPORTED = [BYMAX_CORE_ADMIN_OPTIONS, RuntimeDescriptionService, RouteCatalogueService]
+const SERVICES = [
+  RuntimeDescriptionService,
+  RouteCatalogueStore,
+  RouteCatalogueService,
+  HealthAdminService
+]
+const EXPORTED = [
+  BYMAX_CORE_ADMIN_OPTIONS,
+  RuntimeDescriptionService,
+  RouteCatalogueService,
+  HealthAdminService
+]
 
 describe('BymaxCoreAdminModule', () => {
   it('registers the validated options and the service, not global by default', () => {
