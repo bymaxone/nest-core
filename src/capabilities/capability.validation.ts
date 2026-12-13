@@ -44,8 +44,8 @@ function refused(message: string, label: string, fields: Record<string, unknown>
 /** Whether `value` is a plain record that was not made from a proxy. */
 function isPlainData(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || copiedFromProxy(value)) return false
-  const prototype: unknown = Object.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
+  // A copy of a record has this prototype, whatever the record had; anything else is kept as it is.
+  return Object.getPrototypeOf(value) === Object.prototype
 }
 
 /**
@@ -62,7 +62,7 @@ function copyContribution(instance: unknown, label: string): unknown {
     containRejection(given, () => undefined)
     const copy = ownCopy(given)
     const proxied = proxyPathIn(copy)
-    return proxied === undefined ? { given: copy } : { given: undefined }
+    return { given: proxied === undefined ? copy : undefined }
   } catch (cause) {
     throw bootError(
       '[BymaxCoreModule] a capability contributor failed to contribute',

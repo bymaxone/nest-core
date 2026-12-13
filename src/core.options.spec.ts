@@ -641,6 +641,17 @@ describe('metrics.scrapeTimeoutMs', () => {
     }
   )
 
+  it.each([
+    [{ capabilities: 1 }, 'capabilities must be an object, received 1'],
+    [
+      { capabilities: { maxAgeSeconds: -1 } },
+      'capabilities.maxAgeSeconds must be an integer from 0 to 86400, received -1'
+    ],
+    [{ capabilities: { enabled: 1 } }, 'capabilities.enabled must be true or false, received 1']
+  ])('says what a capability option has to be: %j', (given, message) => {
+    expect(() => normalizeCoreOptions(given as never)).toThrow(message)
+  })
+
   it('publishes the default depth ceiling under the name the options module keeps', () => {
     expect(DEFAULT_MAX_BODY_DEPTH).toBe(32)
   })

@@ -43,6 +43,18 @@ describe('CapabilitiesService', () => {
     expect(Object.isFrozen(document.capabilities)).toBe(true)
   })
 
+  it('orders a name before the longer names that start with it', () => {
+    const entries = ['app.ab', 'app.a.b', 'app.a', 'app.aB'].map((name) => ({ ...ON, name }))
+
+    expect(Object.keys(service(entries).getPublicDocument().capabilities)).toEqual([
+      'app.a',
+      'app.a.b',
+      'app.aB',
+      'app.ab',
+      'core.openapi'
+    ])
+  })
+
   it('publishes nothing while capabilities are disabled', () => {
     const subject = new CapabilitiesService(
       normalizeCoreOptions(),
@@ -67,6 +79,7 @@ describe('CapabilitiesService', () => {
 
     subject.onApplicationBootstrap()
 
+    expect(contributions).toHaveBeenCalledTimes(1)
     expect(subject.getPublicDocument()).toBe(subject.getPublicDocument())
     expect(contributions).toHaveBeenCalledTimes(1)
   })

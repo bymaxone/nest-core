@@ -6,6 +6,7 @@
  * name are dropped, and that every departure from the contract is refused with the contributor named.
  * Mocks: none. Contributors are plain objects.
  */
+import { BYMAX_CAPABILITY_CONTRIBUTOR_METADATA } from './capability.contract'
 import { MAX_CAPABILITY_ENTRIES, readContribution } from './capability.validation'
 
 const NAMES = Object.freeze(['app.one', 'app.two'])
@@ -64,6 +65,17 @@ describe('readContribution', () => {
     expect(Object.isFrozen(read)).toBe(true)
     expect(Object.isFrozen(read.capabilities)).toBe(true)
     expect(Object.isFrozen(read.capabilities[0])).toBe(true)
+  })
+
+  it('marks a contributor under the documented metadata key', () => {
+    expect(BYMAX_CAPABILITY_CONTRIBUTOR_METADATA).toBe('bymax-one:capability-contributor')
+  })
+
+  it.each(['package', 'version'])('says an empty %s is not plain data', (member) => {
+    const error = refusalOf(returning(contribution({ [member]: '' })))
+
+    expect(error.message).toBe('[BymaxCoreModule] a capability contribution is not plain data')
+    expect(error['member']).toBe(member)
   })
 
   it('accepts a record with no prototype', () => {

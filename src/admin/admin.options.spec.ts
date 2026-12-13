@@ -55,6 +55,29 @@ describe('resolveCoreAdminOptions', () => {
     )
   })
 
+  it('says what a block and a name have to be', () => {
+    expect(() => resolveCoreAdminOptions({})).toThrow(
+      '[BymaxCoreAdminModule] runtime must be an object, received undefined'
+    )
+    expect(() =>
+      resolveCoreAdminOptions({ runtime: { service: { name: 7, version: '1' } } })
+    ).toThrow(
+      '[BymaxCoreAdminModule] runtime.service.name must be 100 or fewer printable characters, ' +
+        'and not empty, received 7'
+    )
+  })
+
+  it('refuses to resolve while Object.prototype has been changed', () => {
+    Object.defineProperty(Object.prototype, 'polyfill', { value: 1, configurable: true })
+    try {
+      expect(() => resolveCoreAdminOptions({ runtime: { service: SERVICE } })).toThrow(
+        /^\[BymaxCoreAdminModule\] .*Object\.prototype/
+      )
+    } finally {
+      delete (Object.prototype as Record<string, unknown>)['polyfill']
+    }
+  })
+
   it('never writes the refused value', () => {
     const value = `secret-token\u0000`
 

@@ -102,11 +102,13 @@ export class CapabilitiesService implements OnApplicationBootstrap {
           ...this.registry.contributions().flatMap(({ capabilities }) => capabilities)
         ]
       : []
+    // The default sort reads each pair as `name,isEnabled`, and a comma sorts before every character
+    // a name may hold, so the pairs come out in the order of their names.
     const capabilities = Object.fromEntries(
       entries
         .filter(({ isPublic }) => isPublic)
-        .sort((left, right) => (left.name < right.name ? -1 : 1))
-        .map(({ name, isEnabled }) => [name, isEnabled])
+        .map(({ name, isEnabled }) => [name, isEnabled] as const)
+        .sort()
     )
     const document: PublicCapabilities = Object.freeze({
       contractVersion: BYMAX_CAPABILITY_CONTRACT_VERSION,
