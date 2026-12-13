@@ -130,7 +130,7 @@ export class HealthAdminService implements OnApplicationBootstrap {
    * dashboard that polls adds no load on a dependency.
    *
    * @param options - A signal that cancels the wait; a run shared with a probe goes on.
-   * @returns A frozen, JSON-serializable detail; `{ status: 'ok', checks: [] }` with health disabled.
+   * @returns A frozen, JSON-serializable detail; status `ok` and no checks with health disabled.
    * @throws HttpException With `BYMAX_READINESS_UNAVAILABLE` when the runtime-integrity guard
    *   refused. The signal's reason when it aborts.
    */

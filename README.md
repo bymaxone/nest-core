@@ -1068,8 +1068,8 @@ The metrics this package registers, besides the default collectors:
 | `bymax_core_health_check_duration_seconds` | histogram | `indicator`                      | How long each executed health check took, in seconds; a timed-out one counts the bound.             | health and metrics enabled |
 
 `bymax_core_health_status` has one series per health check, named as the indicator declares it, so its
-cardinality is the number of indicators. A series appears when the check is first probed (readiness is
-probed on a request to the readiness route), reads `1` from that first probe if the dependency is up,
+cardinality is the number of indicators. A series appears when the check is first probed (a request to the readiness route
+probes, and so does a first `readReadiness()`), reads `1` from that first probe if the dependency is up,
 and follows every later probe. The label is the indicator's own name, never anything a request carries.
 Name the metric in an alert as `bymax_core_health_status{indicator="database"} == 0`.
 
@@ -2140,7 +2140,7 @@ in the sections above.
 | `HealthAdminService`                                                       | class    | Reads readiness in detail.                                         |
 | `ReadinessDetail`, `ReadinessCheckDetail`, `HealthAdminConfig`             | types    | What it returns.                                                   |
 | `ReadinessUpCheck`, `ReadinessDownCheck`, `CheckDetail`, `DetailValue`     | types    | The parts of one check.                                            |
-| `BYMAX_READINESS_UNAVAILABLE`                                              | code     | The runtime-integrity guard refused the run, `503`.                |
+| `BYMAX_READINESS_UNAVAILABLE`                                              | code     | The runtime-integrity guard refused, `503`.                        |
 
 ### `./pagination`
 
@@ -2481,9 +2481,8 @@ most 50 tags and 20 scheme names. A requirement naming only unshowable schemes i
 
 ### Reading readiness in detail
 
-`HealthAdminService` answers "which dependency is slow or down, and since which check?". The public
-probe does not change: it names each check and its status, with the same body, status code and
-cache whether or not this module is registered.
+`HealthAdminService` answers "which dependency is slow or down?". The public probe does not change:
+it answers with the same body, status code and cache whether or not this module is registered.
 
 ```ts
 import { Controller, Get, Inject, UseGuards } from '@nestjs/common'
@@ -2523,17 +2522,17 @@ It reports the last observation of each check and runs the checks only when none
 yet, so a dashboard that polls adds no load on a dependency. A probe, or the first read, refreshes
 it. `readReadiness({ signal })` stops waiting when the signal aborts; a run shared with a probe
 goes on. It rejects with `503 BYMAX_READINESS_UNAVAILABLE` when the runtime-integrity guard
-refused the run.
+refuses.
 
 `ReadinessDetail` holds `status`, `checkedAt` (the newest check's instant, or the instant of the
-read when there is no check), `isDraining` and `checks`, in declared order. With health disabled it
-is `{ "status": "ok", "checks": [] }`, and `isDraining` is `false` because there is no probe.
+read when there is no check), `isDraining` and `checks`, in declared order. With health disabled
+`status` is `ok`, `checks` is empty, and `isDraining` is `false` because there is no probe.
 
 | Check field       | On                | Meaning                                                                             |
 | ----------------- | ----------------- | ----------------------------------------------------------------------------------- |
 | `name`, `status`  | every check       | `up`, `degraded` or `down`.                                                         |
 | `latencyMs`       | every check       | Whole milliseconds on a monotonic clock; the timeout bound for `timed-out`.         |
-| `checkedAt`       | every check       | When it finished.                                                                   |
+| `checkedAt`       | every check       | When its outcome was had.                                                           |
 | `degradedAboveMs` | `up`, `degraded`  | The threshold it is held to; a `latencyMs` above it is `degraded`.                  |
 | `cause`           | `down`            | `rejected`, `reported-down` or `timed-out`.                                         |
 | `timeoutMs`       | `timed-out`       | `health.indicatorTimeoutMs`.                                                        |
@@ -2542,8 +2541,8 @@ is `{ "status": "ok", "checks": [] }`, and `isDraining` is `false` because there
 
 `detail` keeps the first 20 own fields whose value is a string, a finite number, a boolean or
 `null`; a non-finite number is dropped, a string is cut to 200 characters, and nested objects,
-functions and field names over 200 characters are dropped. A string holding a URL with credentials
-reads `[redacted]`. `details` that cannot be read leave the field out and the status as it was.
+functions and field names over 200 characters are dropped. A string value holding a URL with
+credentials reads `[redacted]`. `details` that cannot be read leave the field out and the status as it was.
 
 ```ts
 BymaxCoreAdminModule.forRoot({
@@ -2552,9 +2551,9 @@ BymaxCoreAdminModule.forRoot({
 })
 ```
 
-`degradedAboveMs` (default 250) and `degradedAboveMsByCheck` (at most 100 checks) are positive
-integers. A value you give must be below `health.indicatorTimeoutMs`, since a check is given up on
-there; a value at or above it fails the boot. The default is not checked, so with a timeout of 250
+`degradedAboveMs` (default 250) and each value of `degradedAboveMsByCheck` (at most 100 checks) are
+positive integers. With health enabled, a value you give must be below `health.indicatorTimeoutMs`,
+since a check is given up on there; a value at or above it fails the boot. The default is not checked, so with a timeout of 250
 or less and no threshold of your own nothing reads `degraded`. A name no check has is ignored with
 one `CORE_ADMIN_UNKNOWN_CHECK` warning.
 
@@ -2583,7 +2582,7 @@ administrators only, since versions and the process id help fingerprint a deploy
   `metrics.authToken`, which guards the scrape route only, and the `authorization` header it sends to the
   metrics store; guards, sessions and roles are yours.
 - **It keeps no request data.** Timing samples go to the sink you register.
-- **It keeps no health history.** `HealthAdminService` holds the last observation of each check;
+- **It keeps no health history.** `HealthAdminService` reports the last observation of each check;
   series over time belong to your metrics store.
 - **It does not cover GraphQL or RPC execution contexts.** The error envelope and request timing
   pass those through untouched, and `@HandlerSignal()` is `undefined` there.
