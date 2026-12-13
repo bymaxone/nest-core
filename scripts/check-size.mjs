@@ -427,8 +427,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // container lookup that answers an unbound token; 30 B of headroom each.
 // Printable capability identity: root 32613 B (measured 32583 B, 30 B of headroom). The printable-string rule shared with
 // `./admin` is in the root bundle with the contribution validation; code only.
-// Route catalogue: root 32699 B (measured 32669 B), `./openapi` 11996 B (measured 11966 B) and `./admin` 16285 B
-// (measured 16255 B), 30 B of headroom each. Root holds the preparation record and its token. `./admin` holds the OpenAPI
+// Route catalogue: root 32699 B (measured 32669 B), `./openapi` 11996 B (measured 11966 B) and `./admin` 16261 B
+// (measured 16231 B), 30 B of headroom each. Root holds the preparation record and its token. `./admin` holds the OpenAPI
 // document build it shares with the mount and the printable and length checks of every copied string, so it is larger
 // than `./openapi`.
 const BUDGETS = [
@@ -441,7 +441,7 @@ const BUDGETS = [
   { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7338 },
   { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 7040 },
   { name: './capabilities', path: 'dist/capabilities/index.mjs', brotli: 1456 },
-  { name: './admin', path: 'dist/admin/index.mjs', brotli: 16285 }
+  { name: './admin', path: 'dist/admin/index.mjs', brotli: 16261 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

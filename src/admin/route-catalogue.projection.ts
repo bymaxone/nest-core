@@ -30,24 +30,19 @@ const UNPRINTED = /[\p{C}\p{Zl}\p{Zp}]/gu
 const SCHEME_TYPES: readonly unknown[] = ['apiKey', 'http', 'oauth2', 'openIdConnect', 'mutualTLS']
 const LOCATIONS: readonly unknown[] = ['header', 'query', 'cookie']
 
-/** The strings of a value that should be a list of them. */
-function strings(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((item) => typeof item === 'string') : []
-}
-
 /** Whether a string from the document may be shown: printable and no longer than `max`. */
 function isShowable(value: unknown, max: number): value is string {
   return typeof value === 'string' && value.length <= max && PRINTABLE.test(value)
 }
 
-/** Code unit order, so the catalogue does not depend on the locale of the process. */
-function ordered(left: string, right: string): number {
-  return Number(left > right) - Number(left < right)
+/** The strings of a list that may be shown, each no longer than `max`. */
+function showable(value: unknown, max: number): string[] {
+  return Array.isArray(value) ? value.filter((item) => isShowable(item, max)) : []
 }
 
-/** Each string once, in order. */
+/** Each string once, in code unit order, so the catalogue does not depend on the locale. */
 export function sortedUnique(values: readonly string[]): string[] {
-  return [...new Set(values)].sort(ordered)
+  return [...new Set(values)].sort()
 }
 
 /** The summary as it may be shown, or `null` when nothing is left of it. */
@@ -93,8 +88,9 @@ function authOf(security: unknown, declared: Readonly<Record<string, unknown>>):
 function errorCodesOf(responses: unknown): readonly string[] {
   const codes = Object.entries(asRecord(responses))
     .filter(([status]) => ERROR_STATUS.test(status))
-    .flatMap(([, response]) => strings(own(asRecord(response), 'x-bymax-error-codes')))
-    .filter((code) => isShowable(code, MAX_ERROR_CODE_LENGTH))
+    .flatMap(([, response]) =>
+      showable(own(asRecord(response), 'x-bymax-error-codes'), MAX_ERROR_CODE_LENGTH)
+    )
   return Object.freeze(sortedUnique(codes).slice(0, MAX_ERROR_CODES))
 }
 
@@ -108,7 +104,7 @@ function entryOf(
 ): RouteEntry {
   const operationId = own(operation, 'operationId')
   const stated = own(operation, 'security')
-  const tags = strings(own(operation, 'tags')).filter((tag) => isShowable(tag, MAX_TAG_LENGTH))
+  const tags = showable(own(operation, 'tags'), MAX_TAG_LENGTH)
   return Object.freeze({
     method: method.toUpperCase() as OpenApiHttpMethod,
     path,
@@ -132,14 +128,18 @@ function entryOf(
 export function projectRoutes(document: OpenApiDocumentLike): RouteProjection {
   const security = own(document, 'security')
   const declared = asRecord(own(asRecord(own(document, 'components')), 'securitySchemes'))
-  const paths = Object.entries(asRecord(own(document, 'paths')))
-  const listed = paths.filter(([path]) => isShowable(path, MAX_PATH_LENGTH))
-  const routes = listed
-    .flatMap(([path, item]) =>
-      operationsOf(item).map(([method, operation]) =>
-        entryOf(path, method, asRecord(operation), security, declared)
-      )
+  const paths = asRecord(own(document, 'paths'))
+  const all = Object.keys(paths)
+  // The default order is code unit order, for paths and then for the methods of each.
+  const listed = all.filter((path) => isShowable(path, MAX_PATH_LENGTH)).sort()
+  const routes = listed.flatMap((path) => {
+    const item = asRecord(own(paths, path))
+    const methods = operationsOf(item)
+      .map(([method]) => method)
+      .sort()
+    return methods.map((method) =>
+      entryOf(path, method, asRecord(own(item, method)), security, declared)
     )
-    .sort((a, b) => ordered(a.path, b.path) || ordered(a.method, b.method))
-  return { routes, isWhole: listed.length === paths.length }
+  })
+  return { routes, isWhole: listed.length === all.length }
 }
