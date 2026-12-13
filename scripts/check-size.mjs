@@ -427,11 +427,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // container lookup that answers an unbound token; 30 B of headroom each.
 // Printable capability identity: root 32613 B (measured 32583 B, 30 B of headroom). The printable-string rule shared with
 // `./admin` is in the root bundle with the contribution validation; code only.
-// Route catalogue: root 32699 B (measured 32669 B), `./openapi` 11996 B (measured 11966 B) and `./admin` 16070 B
-// (measured 16040 B), 30 B of headroom each. Root holds the preparation record and its token. `./admin` holds the OpenAPI
-// document build it shares with the mount, so it is larger than `./openapi`.
-// Bounded route entries: `./admin` 16285 B (measured 16255 B), 30 B of headroom. Every string copied
-// from the document passes a printable and length check; code only, no module added.
+// Route catalogue: root 32699 B (measured 32669 B), `./openapi` 11996 B (measured 11966 B) and `./admin` 16285 B
+// (measured 16255 B), 30 B of headroom each. Root holds the preparation record and its token. `./admin` holds the OpenAPI
+// document build it shares with the mount and the printable and length checks of every copied string, so it is larger
+// than `./openapi`.
 const BUDGETS = [
   { name: '. (root)', path: 'dist/index.mjs', brotli: 32699 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
