@@ -436,11 +436,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // histogram; `./admin` holds the health admin service and its threshold options.
 // Named credentials in a failure message: root 34268 B (measured 34238 B, 30 B of headroom). The growth is the
 // pattern for credentials outside a URL and the redacted message the sink gets; code only, no module added.
-// Audited readiness refresh: root 34354 B (measured 34324 B) and `./admin` 19624 B (measured 19594 B), 30 B of
-// headroom each. Root holds the forced run and its refusal count. `./admin` adds the audit port, a module of its own,
-// the three refusals and the refresh; code and its docblocks.
+// Audited readiness refresh: root 34364 B (measured 34334 B) and `./admin` 19705 B (measured 19675 B), 30 B of
+// headroom each. Root holds the forced run. `./admin` adds the audit port, a module of its own, its refusals, the
+// one while draining included, and the refresh; code and its docblocks.
 const BUDGETS = [
-  { name: '. (root)', path: 'dist/index.mjs', brotli: 34354 },
+  { name: '. (root)', path: 'dist/index.mjs', brotli: 34364 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
   { name: './health', path: 'dist/health/index.mjs', brotli: 0.5 * 1024 },
   { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11996 },
@@ -449,7 +449,7 @@ const BUDGETS = [
   { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7338 },
   { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 7040 },
   { name: './capabilities', path: 'dist/capabilities/index.mjs', brotli: 1456 },
-  { name: './admin', path: 'dist/admin/index.mjs', brotli: 19624 }
+  { name: './admin', path: 'dist/admin/index.mjs', brotli: 19705 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

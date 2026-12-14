@@ -2126,29 +2126,29 @@ in the sections above.
 
 ### `./admin`
 
-| Export                                                                     | Kind     | Description                                                        |
-| -------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------ |
-| `BymaxCoreAdminModule`                                                     | class    | `forRoot` and `forRootAsync`.                                      |
-| `BymaxCoreAdminModuleOptions`, `CoreAdminRuntimeOptions`                   | types    | The options.                                                       |
-| `CoreAdminRouteCatalogueOptions`                                           | type     | The route catalogue options.                                       |
-| `BymaxCoreAdminModuleAsyncOptions`                                         | type     | The async wiring.                                                  |
-| `BYMAX_CORE_ADMIN_OPTIONS`                                                 | token    | Where the validated options are registered.                        |
-| `RuntimeDescriptionService`                                                | class    | Describes the running deployment.                                  |
-| `RuntimeDescription`, `RuntimeFeatures`, `RuntimeLibrary`                  | types    | What it returns.                                                   |
-| `prepareBymaxRouteCatalogue`                                               | function | Builds the route catalogue at bootstrap.                           |
-| `RouteCatalogueService`                                                    | class    | Lists the routes.                                                  |
-| `RouteCatalogue`, `RouteEntry`, `RouteAuth`, `RouteAuthScheme`             | types    | What it returns.                                                   |
-| `RouteCatalogueQuery`, `RouteCatalogueConfig`, `RouteCataloguePreparation` | types    | Its filters, its configuration and the outcome of the preparation. |
-| `BYMAX_ADMIN_INVALID_QUERY`                                                | code     | A malformed query, `400`.                                          |
-| `CoreAdminHealthOptions`                                                   | type     | The readiness detail thresholds.                                   |
-| `HealthAdminService`                                                       | class    | Reads and refreshes readiness.                                     |
-| `IAdminAuditSink`, `AdminActor`, `AdminAuditEvent`                         | types    | The audit port of the administration actions.                      |
-| `BYMAX_ADMIN_AUDIT_SINK`                                                   | token    | Where the application binds its audit sink.                        |
-| `BYMAX_ADMIN_INVALID_ACTOR`                                                | code     | A missing or malformed actor, `400`.                               |
-| `BYMAX_ADMIN_AUDIT_UNAVAILABLE`, `BYMAX_ADMIN_AUDIT_FAILED`                | codes    | No sink bound, or `requested` not written, `503`.                  |
-| `ReadinessDetail`, `ReadinessCheckDetail`, `HealthAdminConfig`             | types    | What it returns.                                                   |
-| `ReadinessUpCheck`, `ReadinessDownCheck`, `CheckDetail`, `DetailValue`     | types    | The parts of one check.                                            |
-| `BYMAX_READINESS_UNAVAILABLE`                                              | code     | The runtime-integrity guard refused, `503`.                        |
+| Export                                                                     | Kind     | Description                                                         |
+| -------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------- |
+| `BymaxCoreAdminModule`                                                     | class    | `forRoot` and `forRootAsync`.                                       |
+| `BymaxCoreAdminModuleOptions`, `CoreAdminRuntimeOptions`                   | types    | The options.                                                        |
+| `CoreAdminRouteCatalogueOptions`                                           | type     | The route catalogue options.                                        |
+| `BymaxCoreAdminModuleAsyncOptions`                                         | type     | The async wiring.                                                   |
+| `BYMAX_CORE_ADMIN_OPTIONS`                                                 | token    | Where the validated options are registered.                         |
+| `RuntimeDescriptionService`                                                | class    | Describes the running deployment.                                   |
+| `RuntimeDescription`, `RuntimeFeatures`, `RuntimeLibrary`                  | types    | What it returns.                                                    |
+| `prepareBymaxRouteCatalogue`                                               | function | Builds the route catalogue at bootstrap.                            |
+| `RouteCatalogueService`                                                    | class    | Lists the routes.                                                   |
+| `RouteCatalogue`, `RouteEntry`, `RouteAuth`, `RouteAuthScheme`             | types    | What it returns.                                                    |
+| `RouteCatalogueQuery`, `RouteCatalogueConfig`, `RouteCataloguePreparation` | types    | Its filters, its configuration and the outcome of the preparation.  |
+| `BYMAX_ADMIN_INVALID_QUERY`                                                | code     | A malformed query, `400`.                                           |
+| `CoreAdminHealthOptions`                                                   | type     | The readiness detail thresholds.                                    |
+| `HealthAdminService`                                                       | class    | Reads and refreshes readiness.                                      |
+| `IAdminAuditSink`, `AdminActor`, `AdminAuditEvent`                         | types    | The audit port of the administration actions.                       |
+| `BYMAX_ADMIN_AUDIT_SINK`                                                   | token    | Where the application binds its audit sink.                         |
+| `BYMAX_ADMIN_INVALID_ACTOR`                                                | code     | A missing or malformed actor, `400`.                                |
+| `BYMAX_ADMIN_AUDIT_UNAVAILABLE`, `BYMAX_ADMIN_AUDIT_FAILED`                | codes    | No sink bound, or `requested` not written, `503`.                   |
+| `ReadinessDetail`, `ReadinessCheckDetail`, `HealthAdminConfig`             | types    | What it returns.                                                    |
+| `ReadinessUpCheck`, `ReadinessDownCheck`, `CheckDetail`, `DetailValue`     | types    | The parts of one check.                                             |
+| `BYMAX_READINESS_UNAVAILABLE`                                              | code     | Readiness cannot be vouched for, or a refresh came in drain, `503`. |
 
 ### `./pagination`
 
@@ -2627,8 +2627,8 @@ is shared with probes and other callers, and nothing else bounds the rate, so ra
 This package ships no route.
 
 `actor` is `{ id, plane?, tenantId? }`, each 1 to 200 UTF-16 code units: letters, marks, numbers,
-punctuation, symbols and the plain space; control, format (bidirectional ones included) and line
-separator characters are refused. Only those three fields reach the sink. Its `record` receives a
+punctuation, symbols and the plain space, with no space at either end; control, format
+(bidirectional ones included) and line separator characters are refused. Only those three fields reach the sink. Its `record` receives a
 new frozen `AdminAuditEvent` per write: `action` (`core.readiness.refresh`), `actor`, `at` (the
 request instant, on both records), `target` (empty here) and `outcome`.
 
@@ -2644,7 +2644,8 @@ has its own. A sink that gives no answer in time may still record the event late
 
 `succeeded` means the run was not refused, a `down` check included; `failed` means it was.
 Each caller has its own pair of records, though callers at the same time share one run. While the
-process drains nothing is run and the answer says `isDraining`. With health disabled the call is
+process drains nothing is run: the call answers `503 BYMAX_READINESS_UNAVAILABLE` and records
+`failed`. With health disabled the call is
 audited and answers `ok` with no checks. `signal` stops the caller's wait only: once `requested` is
 being written the run goes on and its outcome is recorded, and a signal already aborted writes and
 runs nothing.

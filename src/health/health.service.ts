@@ -140,8 +140,8 @@ export class HealthService
   /** Whether the line for a refused runtime was written and no probe has answered since. */
   private refusing = false
 
-  /** Counts the answers refused over an altered runtime, so a forced run can tell it was one. */
-  private refusals = 0
+  /** Replaced by every answer refused over an altered runtime, so a forced run can tell it was one. */
+  private lastRefusal: object = {}
 
   /**
    * The last finished readiness answer and when it finished, reused for `readinessCacheMs`. The time is
@@ -457,12 +457,9 @@ export class HealthService
    */
   async refreshObservations(): Promise<readonly CheckObservation[] | undefined> {
     if (promiseAltered()) return undefined
-    if (!this.draining) {
-      const refusals = this.refusals
-      await ownIntrinsicConstructor(this.checkReadiness(true))
-      if (this.refusals !== refusals) return undefined
-    }
-    return this.observations()
+    const before = this.lastRefusal
+    await ownIntrinsicConstructor(this.checkReadiness(true))
+    return this.lastRefusal === before ? this.observations() : undefined
   }
 
   /** What is remembered of every check. */
@@ -526,7 +523,7 @@ export class HealthService
    * @returns The not-ready response, on an object that inherits nothing.
    */
   private refused(): HealthResponse {
-    this.refusals += 1
+    this.lastRefusal = {}
     if (!this.refusing) {
       this.refusing = true
       this.writeLine(

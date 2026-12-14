@@ -23,7 +23,7 @@ const MAX_ACTOR_FIELD_LENGTH = 200
 
 /** Who asks for an action, as the application's own guard resolved it, never from a request body. */
 export interface AdminActor {
-  /** The administrator's stable identifier, 1 to 200 printable characters. */
+  /** The administrator's stable identifier: 1 to 200 printable characters, no space at either end. */
   readonly id: string
   /** The plane the administrator signed in on, when the application has more than one. */
   readonly plane?: string
@@ -84,7 +84,8 @@ function actorField(field: string, value: unknown): string {
   if (
     typeof value !== 'string' ||
     value.length > MAX_ACTOR_FIELD_LENGTH ||
-    !PRINTABLE.test(value)
+    !PRINTABLE.test(value) ||
+    value.trim() !== value
   ) {
     throw invalidActor(field)
   }
@@ -113,7 +114,7 @@ function recordWithin(
   return settleFirst<void>(
     () => sink.record(event),
     (_win, lose) => {
-      const timer = setTimeout(() => lose(new Error('the audit sink did not answer')), timeoutMs)
+      const timer = setTimeout(() => lose(new Error()), timeoutMs)
       return () => clearTimeout(timer)
     }
   )

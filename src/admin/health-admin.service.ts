@@ -18,7 +18,7 @@ import { untilAborted } from '../until-aborted'
 import { writeLog } from '../write-log'
 import { audited } from './admin-audit'
 import type { AdminActor, IAdminAuditSink } from './admin-audit'
-import { readinessUnavailable } from './admin.errors'
+import { readinessDraining, readinessUnavailable } from './admin.errors'
 import type { ResolvedCoreAdminOptions } from './admin.options'
 import { BYMAX_ADMIN_AUDIT_SINK, BYMAX_CORE_ADMIN_OPTIONS } from './admin.tokens'
 import type { HealthAdminConfig, ReadinessCheckDetail, ReadinessDetail } from './health-admin.types'
@@ -153,7 +153,8 @@ export class HealthAdminService implements OnApplicationBootstrap {
 
   /**
    * Run every check now and report it, as one audited action. A run already in progress is shared,
-   * each caller still being recorded on its own; while the process drains nothing is run.
+   * each caller still being recorded on its own. While the process drains nothing is run and the
+   * call is refused, its outcome recorded as `failed`.
    *
    * @param params - Who asks, and a signal that cancels the wait: the run and its audit go on.
    * @returns The detail after the run; status `ok` and no checks with health disabled.
@@ -173,10 +174,12 @@ export class HealthAdminService implements OnApplicationBootstrap {
         actor: params.actor,
         target: {},
         signal: params.signal,
-        run: async () =>
-          this.detailOf(
+        run: async () => {
+          if (health?.isDraining() === true) throw readinessDraining()
+          return this.detailOf(
             health === undefined ? [] : await observed(() => health.refreshObservations())
           )
+        }
       }
     )
   }

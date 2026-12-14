@@ -138,15 +138,31 @@ describe('HealthAdminService.refreshReadiness', () => {
     ])
   })
 
-  it('runs nothing while the process drains and says so', async () => {
+  it('refuses while the process drains, runs nothing and records failed', async () => {
     const { admin, health } = adminOf([db], sink)
+    await health.readObservations()
     health.beforeApplicationShutdown()
 
-    const detail = await admin.refreshReadiness({ actor: ACTOR })
+    const error = await admin.refreshReadiness({ actor: ACTOR }).catch((cause: unknown) => cause)
 
-    expect(detail.isDraining).toBe(true)
-    expect(db.calls).toBe(0)
-    expect(sink.outcomes()).toStrictEqual(['requested', 'succeeded'])
+    expect((error as HttpException).getStatus()).toBe(503)
+    expect((error as HttpException).getResponse()).toStrictEqual({
+      code: BYMAX_READINESS_UNAVAILABLE,
+      message: 'Readiness was not refreshed: the process is draining'
+    })
+    expect(db.calls).toBe(1)
+    expect(sink.outcomes()).toStrictEqual(['requested', 'failed'])
+  })
+
+  it('vouches for no observation of a draining aggregator under a replaced built-in', async () => {
+    const { health } = adminOf([db], sink)
+    await health.readObservations()
+    health.beforeApplicationShutdown()
+    replaceConstructor()
+    const refreshed = health.refreshObservations()
+    restorePromise()
+
+    await expect(refreshed).resolves.toBeUndefined()
   })
 
   it('is audited and answers an empty ok with health disabled', async () => {

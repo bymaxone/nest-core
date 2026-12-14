@@ -257,7 +257,12 @@ describe('audited', () => {
     ['a plane with a control', { id: 'a', plane: 'p\r' }, 'plane'],
     ['a null plane', { id: 'a', plane: null }, 'plane'],
     ['an empty tenant', { id: 'a', tenantId: '' }, 'tenantId'],
-    ['a tenant with a bidi mark', { id: 'a', tenantId: 't‏' }, 'tenantId']
+    ['a tenant with a bidi mark', { id: 'a', tenantId: 't‏' }, 'tenantId'],
+    ['an id of spaces alone', { id: '   ' }, 'id'],
+    ['an id with a leading space', { id: ' a' }, 'id'],
+    ['an id with a trailing space', { id: 'a ' }, 'id'],
+    ['a blank plane', { id: 'a', plane: ' ' }, 'plane'],
+    ['a tenant with a trailing space', { id: 'a', tenantId: 't ' }, 'tenantId']
   ])('refuses %s before anything is written or run', async (_name, actor, field) => {
     const sink = new Sink()
     const run = jest.fn(() => Promise.resolve('done'))
@@ -266,7 +271,7 @@ describe('audited', () => {
       400,
       {
         code: BYMAX_ADMIN_INVALID_ACTOR,
-        message: `actor.${field} must be 1 to 200 printable characters`,
+        message: `actor.${field} must be 1 to 200 printable characters, with no space at either end`,
         details: { parameter: `actor.${field}` }
       }
     ])
@@ -280,6 +285,18 @@ describe('audited', () => {
     await act({ sink, actor: { id: 'a'.repeat(200), plane: 'Administração 管理' } })
 
     expect(sink.outcomes()).toStrictEqual(['requested', 'succeeded'])
+  })
+
+  it('publishes each audit code as its own name', () => {
+    expect([
+      BYMAX_ADMIN_AUDIT_UNAVAILABLE,
+      BYMAX_ADMIN_AUDIT_FAILED,
+      BYMAX_ADMIN_INVALID_ACTOR
+    ]).toStrictEqual([
+      'BYMAX_ADMIN_AUDIT_UNAVAILABLE',
+      'BYMAX_ADMIN_AUDIT_FAILED',
+      'BYMAX_ADMIN_INVALID_ACTOR'
+    ])
   })
 
   it('refuses a bad actor before a missing sink', async () => {

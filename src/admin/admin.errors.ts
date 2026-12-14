@@ -7,7 +7,10 @@ import { HttpException } from '@nestjs/common'
 /** A query of an administration read is malformed. Status 400. */
 export const BYMAX_ADMIN_INVALID_QUERY = 'BYMAX_ADMIN_INVALID_QUERY'
 
-/** The runtime-integrity guard refused the readiness run. Status 503. */
+/**
+ * The runtime-integrity guard refused the readiness run, or a refresh was asked while the process
+ * drains. Status 503.
+ */
 export const BYMAX_READINESS_UNAVAILABLE = 'BYMAX_READINESS_UNAVAILABLE'
 
 /** The refusal of a readiness read the guard would not vouch for. */
@@ -16,6 +19,17 @@ export function readinessUnavailable(): HttpException {
     {
       code: BYMAX_READINESS_UNAVAILABLE,
       message: 'Readiness cannot be read: a built-in of the runtime was replaced'
+    },
+    503
+  )
+}
+
+/** The refusal of a refresh asked while the process drains, when no check runs. */
+export function readinessDraining(): HttpException {
+  return new HttpException(
+    {
+      code: BYMAX_READINESS_UNAVAILABLE,
+      message: 'Readiness was not refreshed: the process is draining'
     },
     503
   )
@@ -72,7 +86,7 @@ export function invalidActor(field: string): HttpException {
   return new HttpException(
     {
       code: BYMAX_ADMIN_INVALID_ACTOR,
-      message: `actor.${field} must be 1 to 200 printable characters`,
+      message: `actor.${field} must be 1 to 200 printable characters, with no space at either end`,
       details: { parameter: `actor.${field}` }
     },
     400
