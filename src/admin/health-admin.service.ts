@@ -1,7 +1,7 @@
 /**
- * @fileoverview The detailed readiness read. It reports what the readiness aggregator observed and
- * derives `degraded` from each check's latency; the public probe is not touched. Mount it behind an
- * administrator check.
+ * @fileoverview The detailed readiness read and its audited refresh. It reports what the readiness
+ * aggregator observed and derives `degraded` from each check's latency; the public probe is not
+ * touched. Mount it behind an administrator check.
  * @layer Service
  */
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common'
@@ -14,11 +14,13 @@ import { BYMAX_HEALTH_READER } from '../health/health.reader'
 import type { IHealthReader } from '../health/health.reader'
 import { frozen, isGuardRefusal } from '../object-prototype'
 import { refusal } from '../option-validation'
-import { settleFirst } from '../settle'
+import { untilAborted } from '../until-aborted'
 import { writeLog } from '../write-log'
+import { audited } from './admin-audit'
+import type { AdminActor, IAdminAuditSink } from './admin-audit'
 import { readinessUnavailable } from './admin.errors'
 import type { ResolvedCoreAdminOptions } from './admin.options'
-import { BYMAX_CORE_ADMIN_OPTIONS } from './admin.tokens'
+import { BYMAX_ADMIN_AUDIT_SINK, BYMAX_CORE_ADMIN_OPTIONS } from './admin.tokens'
 import type { HealthAdminConfig, ReadinessCheckDetail, ReadinessDetail } from './health-admin.types'
 
 /** The threshold of a check the host gave none for. */
@@ -36,24 +38,13 @@ function assertBelowTimeout(name: string, value: number | undefined, timeoutMs: 
   throw refused
 }
 
-/** Wait for `work`, or stop waiting when the signal aborts; the work itself goes on. */
-function untilAborted<T>(work: () => Promise<T>, signal: AbortSignal | undefined): Promise<T> {
-  if (signal === undefined) return work()
-  signal.throwIfAborted()
-  return settleFirst(work, (_win, lose) => {
-    const abort = (): void => lose(signal.reason)
-    signal.addEventListener('abort', abort)
-    return () => signal.removeEventListener('abort', abort)
-  })
-}
-
 /** The observations, or `undefined` where the runtime-integrity guard refused, the wait included. */
 async function observed(
-  health: IHealthReader,
-  signal: AbortSignal | undefined
+  read: () => Promise<readonly CheckObservation[] | undefined>,
+  signal?: AbortSignal
 ): Promise<readonly CheckObservation[] | undefined> {
   try {
-    return await untilAborted(() => health.readObservations(), signal)
+    return await untilAborted(read, signal)
   } catch (cause) {
     // The caller's own abort reason is theirs, whatever its shape.
     if (cause !== signal?.reason && isGuardRefusal(cause)) return undefined
@@ -93,6 +84,9 @@ function newest(checks: readonly ReadinessCheckDetail[]): string {
   return instants.at(-1) ?? new Date().toISOString()
 }
 
+/** The audited name of a forced run of the checks. */
+const REFRESH_ACTION = 'core.readiness.refresh'
+
 /** Reports readiness in detail to an administrator. */
 @Injectable()
 export class HealthAdminService implements OnApplicationBootstrap {
@@ -105,12 +99,14 @@ export class HealthAdminService implements OnApplicationBootstrap {
    * @param admin - The administration options.
    * @param options - Resolved core options.
    * @param reader - The aggregator's read, absent where health is not registered.
+   * @param sink - Where actions are recorded, when the application bound one.
    * @throws Error When a threshold the host gave is not below `health.indicatorTimeoutMs`.
    */
   constructor(
     @Inject(BYMAX_CORE_ADMIN_OPTIONS) private readonly admin: ResolvedCoreAdminOptions,
     @Inject(BYMAX_CORE_OPTIONS) private readonly options: ResolvedCoreOptions,
-    @Optional() @Inject(BYMAX_HEALTH_READER) reader?: IHealthReader
+    @Optional() @Inject(BYMAX_HEALTH_READER) reader?: IHealthReader,
+    @Optional() @Inject(BYMAX_ADMIN_AUDIT_SINK) private readonly sink?: IAdminAuditSink
   ) {
     // The asynchronous registration provides the aggregator whatever the options say.
     this.health = options.health.enabled ? reader : undefined
@@ -150,15 +146,39 @@ export class HealthAdminService implements OnApplicationBootstrap {
    */
   async readReadiness(options: { readonly signal?: AbortSignal } = {}): Promise<ReadinessDetail> {
     const health = this.health
-    const seen = health === undefined ? [] : await observed(health, options.signal)
-    if (seen === undefined) throw readinessUnavailable()
-    const checks = frozen(seen.map((entry) => checkDetail(entry, this.thresholdOf(entry.name))))
-    return frozen({
-      status: overall(checks),
-      checkedAt: newest(checks),
-      isDraining: health?.isDraining() ?? false,
-      checks
-    })
+    const seen =
+      health === undefined ? [] : await observed(() => health.readObservations(), options.signal)
+    return this.detailOf(seen)
+  }
+
+  /**
+   * Run every check now and report it, as one audited action. A run already in progress is shared,
+   * each caller still being recorded on its own; while the process drains nothing is run.
+   *
+   * @param params - Who asks, and a signal that cancels the wait: the run and its audit go on.
+   * @returns The detail after the run; status `ok` and no checks with health disabled.
+   * @throws HttpException With `BYMAX_ADMIN_INVALID_ACTOR`, `BYMAX_ADMIN_AUDIT_UNAVAILABLE`,
+   *   `BYMAX_ADMIN_AUDIT_FAILED` or `BYMAX_READINESS_UNAVAILABLE`. The signal's reason when it
+   *   aborts.
+   */
+  async refreshReadiness(params: {
+    readonly actor: AdminActor
+    readonly signal?: AbortSignal
+  }): Promise<ReadinessDetail> {
+    const health = this.health
+    return audited(
+      { sink: this.sink, timeoutMs: this.admin.auditTimeoutMs, logger: this.logger },
+      {
+        action: REFRESH_ACTION,
+        actor: params.actor,
+        target: {},
+        signal: params.signal,
+        run: async () =>
+          this.detailOf(
+            health === undefined ? [] : await observed(() => health.refreshObservations())
+          )
+      }
+    )
   }
 
   /**
@@ -176,9 +196,22 @@ export class HealthAdminService implements OnApplicationBootstrap {
       readinessCacheMs,
       degradedAboveMs: degradedAboveMs ?? DEFAULT_DEGRADED_ABOVE_MS,
       degradedAboveMsByCheck,
+      auditTimeoutMs: this.admin.auditTimeoutMs,
       checkNames: frozen([...(this.health?.checkNames() ?? [])]),
       isStatusMetricRegistered: isMetered,
       isDurationMetricRegistered: isMetered
+    })
+  }
+
+  /** The answer over the observations, or a refusal where there are none to vouch for. */
+  private detailOf(seen: readonly CheckObservation[] | undefined): ReadinessDetail {
+    if (seen === undefined) throw readinessUnavailable()
+    const checks = frozen(seen.map((entry) => checkDetail(entry, this.thresholdOf(entry.name))))
+    return frozen({
+      status: overall(checks),
+      checkedAt: newest(checks),
+      isDraining: this.health?.isDraining() ?? false,
+      checks
     })
   }
 

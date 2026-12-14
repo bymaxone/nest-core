@@ -140,6 +140,9 @@ export class HealthService
   /** Whether the line for a refused runtime was written and no probe has answered since. */
   private refusing = false
 
+  /** Counts the answers refused over an altered runtime, so a forced run can tell it was one. */
+  private refusals = 0
+
   /**
    * The last finished readiness answer and when it finished, reused for `readinessCacheMs`. The time is
    * monotonic: a wall clock stepped backwards would otherwise keep a stale answer, and make a
@@ -443,6 +446,27 @@ export class HealthService
       // A run that left nothing behind, with checks to run, is one the guard refused.
       if (this.lastState.size === 0 && this.resolveIndicators().length > 0) return undefined
     }
+    return this.observations()
+  }
+
+  /**
+   * Run every check now, whatever the cache holds, sharing a run already in progress. Nothing is run
+   * while the process drains.
+   *
+   * @returns The observations, or `undefined` when the runtime-integrity guard refused the run.
+   */
+  async refreshObservations(): Promise<readonly CheckObservation[] | undefined> {
+    if (promiseAltered()) return undefined
+    if (!this.draining) {
+      const refusals = this.refusals
+      await ownIntrinsicConstructor(this.checkReadiness(true))
+      if (this.refusals !== refusals) return undefined
+    }
+    return this.observations()
+  }
+
+  /** What is remembered of every check. */
+  private observations(): readonly CheckObservation[] {
     return Array.from(this.lastState.values(), (state) => state.observation)
   }
 
@@ -467,9 +491,10 @@ export class HealthService
    * Once shutdown has begun the answer is always not ready. The returned object is shared between
    * callers and must not be mutated.
    *
+   * @param isFresh - Run the checks whatever the cache holds; a run in progress is still shared.
    * @returns The aggregated health response.
    */
-  async checkReadiness(): Promise<HealthResponse> {
+  async checkReadiness(isFresh = false): Promise<HealthResponse> {
     if (this.draining) {
       return outcomeOf({ status: 'error', checks: frozen([{ name: 'shutdown', status: 'down' }]) })
     }
@@ -477,7 +502,11 @@ export class HealthService
     const now = performance.now()
     if (promiseAltered()) return this.refused()
     const cached = this.cached
-    if (cached !== undefined && now - cached.at < this.options.health.readinessCacheMs) {
+    if (
+      !isFresh &&
+      cached !== undefined &&
+      now - cached.at < this.options.health.readinessCacheMs
+    ) {
       this.refusing = false
       return cached.response
     }
@@ -497,6 +526,7 @@ export class HealthService
    * @returns The not-ready response, on an object that inherits nothing.
    */
   private refused(): HealthResponse {
+    this.refusals += 1
     if (!this.refusing) {
       this.refusing = true
       this.writeLine(

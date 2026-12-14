@@ -12,6 +12,14 @@ heading here.
 
 ## [Unreleased]
 
+### Added
+
+- `./admin` can run every readiness check on demand: `HealthAdminService.refreshReadiness({ actor })`
+  answers the fresh detail and leaves it for the public probe. It is audited: bind an
+  `IAdminAuditSink` to `BYMAX_ADMIN_AUDIT_SINK`, or every call answers
+  `503 BYMAX_ADMIN_AUDIT_UNAVAILABLE`. New option `auditTimeoutMs` (default 2000). The package ships
+  no route: rate limit the one you mount.
+
 ## [1.8.3] - 2026-12-14
 
 ### Added

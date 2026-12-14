@@ -32,3 +32,46 @@ export function invalidAdminQuery(parameter: string, reason: string): HttpExcept
     400
   )
 }
+
+/** No audit sink is bound, so the action did not run. Status 503. */
+export const BYMAX_ADMIN_AUDIT_UNAVAILABLE = 'BYMAX_ADMIN_AUDIT_UNAVAILABLE'
+
+/** The audit sink threw or did not answer in time, so the action did not run. Status 503. */
+export const BYMAX_ADMIN_AUDIT_FAILED = 'BYMAX_ADMIN_AUDIT_FAILED'
+
+/** The actor of an action is missing or malformed. Status 400. */
+export const BYMAX_ADMIN_INVALID_ACTOR = 'BYMAX_ADMIN_INVALID_ACTOR'
+
+/** The refusal of an action nothing can record. */
+export function auditUnavailable(): HttpException {
+  return new HttpException(
+    {
+      code: BYMAX_ADMIN_AUDIT_UNAVAILABLE,
+      message: 'No audit sink is bound: the action was not run'
+    },
+    503
+  )
+}
+
+/** The refusal of an action whose request could not be recorded. */
+export function auditFailed(): HttpException {
+  return new HttpException(
+    {
+      code: BYMAX_ADMIN_AUDIT_FAILED,
+      message: 'The action could not be audited: it was not run'
+    },
+    503
+  )
+}
+
+/** A refusal naming the actor field, never its value. */
+export function invalidActor(field: string): HttpException {
+  return new HttpException(
+    {
+      code: BYMAX_ADMIN_INVALID_ACTOR,
+      message: `actor.${field} must be 1 to 200 printable characters`,
+      details: { parameter: `actor.${field}` }
+    },
+    400
+  )
+}

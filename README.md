@@ -127,7 +127,7 @@ leave off never loads its peer, which the release gate asserts against the packe
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.`               | `BymaxCoreModule`, the error envelope and its code catalog, the request-timing middleware, the DI tokens, and every option type                                                                                                                                                                                                     |
 | `./capabilities`  | The capability contribution contract, its `@BymaxCapabilityContributor()` marker and `CapabilitiesService`, so a library that only contributes does not import the module                                                                                                                                                           |
-| `./admin`         | `BymaxCoreAdminModule`, `RuntimeDescriptionService`, `RouteCatalogueService` and `HealthAdminService`: read-only views of the running deployment. Services only: no controller, no guard                                                                                                                                            |
+| `./admin`         | `BymaxCoreAdminModule`, `RuntimeDescriptionService`, `RouteCatalogueService` and `HealthAdminService`: views of the running deployment and an audited readiness refresh. Services only: no controller, no guard                                                                                                                     |
 | `./pagination`    | `normalizePageQuery`, `buildPageResult`, `normalizeCursorQuery`, `buildCursorResult`, `encodeCursor`, `decodeCursor` and their types — pure functions, no NestJS provider involved                                                                                                                                                  |
 | `./health`        | `IHealthIndicator`, `HealthResponse`, the indicator contracts and the `@BymaxHealthIndicator()` marker, so a package that only implements an indicator does not import the module                                                                                                                                                   |
 | `./metrics`       | `IMetricsContributor` and the `@BymaxMetricsContributor()` marker, so a package that only publishes metrics imports neither the module nor its DI tokens. The one subpath whose types name `@prometheus-io/client`, which anyone implementing the contract already depends on                                                       |
@@ -1028,6 +1028,7 @@ A boot error about something you declared has a message that is this package's o
 | `CORE_HEALTH_RECOVERED`            | log   | A health check that had been down is reachable again. Not written when a `BYMAX_HEALTH_TRANSITION_SINK` is bound.                                                                                                                           | `check`                              |
 | `CORE_HEALTH_SINK_FAILED`          | warn  | The bound health transition sink threw or rejected; the probe is unaffected. `err` is a new `Error` whose `cause` is what the sink threw (a `NonErrorThrownError` when it is not an `Error`), left out when the message reads `[redacted]`. | `err`                                |
 | `CORE_ADMIN_UNKNOWN_CHECK`         | warn  | `health.degradedAboveMsByCheck` of the administration module names no registered check. Written once at boot.                                                                                                                               | `checks`                             |
+| `CORE_ADMIN_AUDIT_FAILED`          | error | The `succeeded` or `failed` record of an administration action could not be written; the action had already run. No actor and nothing the sink threw is logged.                                                                             | `action`, `code`                     |
 | `CORE_HANDLER_LATE_ERROR`          | error | A handler threw after its request was answered `504`; the handler's own error is `err`, or a `NonErrorThrownError` holding what it threw as `cause`.                                                                                        | `err`                                |
 | `CORE_SHUTDOWN_DEADLINE`           | error | Shutdown did not finish within `shutdown.deadlineMs`; the process exits with code `1`.                                                                                                                                                      | `deadlineMs`                         |
 | `CORE_METRICS_RUNTIME_ALTERED`     | warn  | A built-in was replaced or given a `then` after load, so scrapes answer `503`. Written once until a scrape passes again.                                                                                                                    | (none)                               |
@@ -2140,7 +2141,11 @@ in the sections above.
 | `RouteCatalogueQuery`, `RouteCatalogueConfig`, `RouteCataloguePreparation` | types    | Its filters, its configuration and the outcome of the preparation. |
 | `BYMAX_ADMIN_INVALID_QUERY`                                                | code     | A malformed query, `400`.                                          |
 | `CoreAdminHealthOptions`                                                   | type     | The readiness detail thresholds.                                   |
-| `HealthAdminService`                                                       | class    | Reads readiness in detail.                                         |
+| `HealthAdminService`                                                       | class    | Reads and refreshes readiness.                                     |
+| `IAdminAuditSink`, `AdminActor`, `AdminAuditEvent`                         | types    | The audit port of the administration actions.                      |
+| `BYMAX_ADMIN_AUDIT_SINK`                                                   | token    | Where the application binds its audit sink.                        |
+| `BYMAX_ADMIN_INVALID_ACTOR`                                                | code     | A missing or malformed actor, `400`.                               |
+| `BYMAX_ADMIN_AUDIT_UNAVAILABLE`, `BYMAX_ADMIN_AUDIT_FAILED`                | codes    | No sink bound, or `requested` not written, `503`.                  |
 | `ReadinessDetail`, `ReadinessCheckDetail`, `HealthAdminConfig`             | types    | What it returns.                                                   |
 | `ReadinessUpCheck`, `ReadinessDownCheck`, `CheckDetail`, `DetailValue`     | types    | The parts of one check.                                            |
 | `BYMAX_READINESS_UNAVAILABLE`                                              | code     | The runtime-integrity guard refused, `503`.                        |
@@ -2568,8 +2573,81 @@ or less and no threshold of your own nothing reads `degraded`. A name no check h
 one `CORE_ADMIN_UNKNOWN_CHECK` warning.
 
 `describeConfig()` returns `isHealthEnabled`, `indicatorTimeoutMs`, `readinessCacheMs`,
-`degradedAboveMs`, `degradedAboveMsByCheck`, `checkNames`, `isStatusMetricRegistered` and
-`isDurationMetricRegistered`.
+`degradedAboveMs`, `degradedAboveMsByCheck`, `auditTimeoutMs`, `checkNames`,
+`isStatusMetricRegistered` and `isDurationMetricRegistered`.
+
+### Refreshing readiness
+
+`refreshReadiness({ actor, signal })` runs every check now, whatever `readinessCacheMs` holds, and
+answers the detail. The public probe serves the new result. It is an action, so it is audited: bind
+a sink in a global module, or every call is refused.
+
+```ts
+import { Controller, Global, Module, Post, Req, UseGuards } from '@nestjs/common'
+import type { CanActivate } from '@nestjs/common'
+import { BYMAX_ADMIN_AUDIT_SINK, HealthAdminService } from '@bymax-one/nest-core/admin'
+import type { AdminAuditEvent, IAdminAuditSink, ReadinessDetail } from '@bymax-one/nest-core/admin'
+
+/** Your own store. */
+class AuditLog implements IAdminAuditSink {
+  record(event: AdminAuditEvent): void {
+    process.stdout.write(`${JSON.stringify(event)}\n`)
+  }
+}
+
+@Global()
+@Module({
+  providers: [{ provide: BYMAX_ADMIN_AUDIT_SINK, useClass: AuditLog }],
+  exports: [BYMAX_ADMIN_AUDIT_SINK]
+})
+export class AuditModule {}
+
+/** Your own authorization: this one lets nobody in. */
+class OperatorGuard implements CanActivate {
+  canActivate(): boolean {
+    return false
+  }
+}
+
+@Controller('admin/health')
+@UseGuards(OperatorGuard)
+export class HealthRefreshController {
+  constructor(private readonly health: HealthAdminService) {}
+
+  @Post('refresh')
+  refresh(@Req() request: { readonly userId: string }): Promise<ReadinessDetail> {
+    // The actor comes from what your guard verified, never from the request body.
+    return this.health.refreshReadiness({ actor: { id: request.userId } })
+  }
+}
+```
+
+The call is a run of your dependencies that an authenticated caller can trigger. A run in progress
+is shared with probes and other callers, and nothing else bounds the rate, so rate limit the route.
+This package ships no route.
+
+`actor` is `{ id, plane?, tenantId? }`, each 1 to 200 letters, marks, numbers, punctuation, symbols
+or spaces; control, format (bidirectional marks included) and line separator characters are
+refused. Only those three fields reach the sink. The sink's `record` receives a new frozen
+`AdminAuditEvent` on each write: `action` (`core.readiness.refresh`), `actor`, `at` (when the action
+was requested, the same on both records), `target` (empty here) and `outcome`.
+
+| Step                           | What happens                                                                                                                                                     |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bad actor                      | `400 BYMAX_ADMIN_INVALID_ACTOR`; nothing is written or run.                                                                                                      |
+| No sink bound                  | `503 BYMAX_ADMIN_AUDIT_UNAVAILABLE`; nothing is run.                                                                                                             |
+| `requested`, before the run    | A throw, a rejection or no answer in `auditTimeoutMs`: `503 BYMAX_ADMIN_AUDIT_FAILED`, no run.                                                                   |
+| `succeeded` or `failed`, after | A write that fails changes nothing: the run's answer is returned and `CORE_ADMIN_AUDIT_FAILED` is logged. The action happened, and a `503` would invite a retry. |
+
+`auditTimeoutMs` is an option of `BymaxCoreAdminModule`, 1 to 60000 (default 2000), and each write
+has its own. A sink that gives no answer in time may still record the event later.
+
+`succeeded` means the checks ran, a `down` one included; `failed` means the run itself was refused.
+Each caller has its own pair of records, though callers at the same time share one run. While the
+process drains nothing is run and the answer says `isDraining`. With health disabled the call is
+audited and answers `ok` with no checks. `signal` stops the caller's wait only: once `requested` is
+being written the run goes on and its outcome is recorded, and a signal already aborted writes and
+runs nothing.
 
 ### What must stay private
 

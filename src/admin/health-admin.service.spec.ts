@@ -48,7 +48,12 @@ function adminOf(
 }
 
 /** Every way a readiness observation is read. */
-const ENTRY_POINTS = ['readReadiness', 'readReadiness under a signal', 'readObservations'] as const
+const ENTRY_POINTS = [
+  'readReadiness',
+  'readReadiness under a signal',
+  'readObservations',
+  'refreshObservations'
+] as const
 
 /** What `entry` answered: the status and body of its refusal, or what it resolved to. */
 async function answerOf(
@@ -56,6 +61,7 @@ async function answerOf(
   { admin, health }: { admin: HealthAdminService; health: HealthService }
 ): Promise<unknown> {
   if (entry === 'readObservations') return health.readObservations()
+  if (entry === 'refreshObservations') return health.refreshObservations()
   const { signal } = new AbortController()
   try {
     return await admin.readReadiness(entry === 'readReadiness' ? {} : { signal })
@@ -279,7 +285,7 @@ describe('HealthAdminService', () => {
     restorePromise()
 
     expect(await answer).toStrictEqual(
-      entry === 'readObservations'
+      entry === 'readObservations' || entry === 'refreshObservations'
         ? undefined
         : [
             503,
@@ -370,6 +376,7 @@ describe('HealthAdminService', () => {
       readinessCacheMs: 5,
       degradedAboveMs: 90,
       degradedAboveMsByCheck: { db: 80 },
+      auditTimeoutMs: 2000,
       checkNames: ['db'],
       isStatusMetricRegistered: false,
       isDurationMetricRegistered: false

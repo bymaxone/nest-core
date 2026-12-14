@@ -26,6 +26,13 @@ export interface IHealthReader {
    * @returns The observations, or `undefined` when the runtime-integrity guard refused.
    */
   readObservations(): Promise<readonly CheckObservation[] | undefined>
+  /**
+   * Run every check now, whatever the cache holds, sharing a run already in progress; nothing is run
+   * while the process drains.
+   *
+   * @returns The observations, or `undefined` when the runtime-integrity guard refused the run.
+   */
+  refreshObservations(): Promise<readonly CheckObservation[] | undefined>
 }
 
 /** Binds an {@link IHealthReader}, which exists only where the health feature is registered. */
