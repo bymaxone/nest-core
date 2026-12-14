@@ -2645,8 +2645,8 @@ has its own. A sink that gives no answer in time may still record the event late
 `succeeded` means the run was not refused, a `down` check included; `failed` means it was.
 Each caller has its own pair of records, though callers at the same time share one run. While the
 process drains nothing is run: the call answers `503 BYMAX_READINESS_UNAVAILABLE` and records
-`failed`. With health disabled the call is
-audited and answers `ok` with no checks. `signal` stops the caller's wait only: once `requested` is
+`failed`. A drain that begins while the checks run refuses the call the same way. With health
+disabled the call is audited and answers `ok` with no checks. `signal` stops the caller's wait only: once `requested` is
 being written the run goes on and its outcome is recorded, and a signal already aborted writes and
 runs nothing.
 

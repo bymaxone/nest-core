@@ -176,9 +176,11 @@ export class HealthAdminService implements OnApplicationBootstrap {
         signal: params.signal,
         run: async () => {
           if (health?.isDraining() === true) throw readinessDraining()
-          return this.detailOf(
+          const observations =
             health === undefined ? [] : await observed(() => health.refreshObservations())
-          )
+          // No probe is answered with what a run found once a drain has begun.
+          if (health?.isDraining() === true) throw readinessDraining()
+          return this.detailOf(observations)
         }
       }
     )
