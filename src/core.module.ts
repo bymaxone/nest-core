@@ -30,6 +30,7 @@ import { CapabilitiesService } from '@bymax-one/nest-core/capabilities'
 
 import { BymaxBodyDepthMiddleware } from './body-depth/body-depth.middleware'
 import { CapabilityRegistry } from './capabilities/capability.registry'
+import { RateLimitState } from './capabilities/rate-limit.state'
 import { DEFAULT_HEALTH_PATH, DEFAULT_METRICS_PATH, normalizeCoreOptions } from './core.options'
 import type { BymaxCoreModuleOptions, ResolvedCoreOptions } from './core.options'
 import { OPTION_SHAPE } from './core.options.shape'
@@ -40,6 +41,7 @@ import {
   BYMAX_METRICS_REGISTRY,
   BYMAX_OPENAPI_SERVED_STATE,
   BYMAX_ROUTE_CATALOGUE_STATE,
+  BYMAX_RATE_LIMIT_STATE,
   BYMAX_TIMING_SINK,
   BYMAX_TRACE_CONTEXT,
   BYMAX_UNEXPECTED_ERROR_SINK
@@ -107,6 +109,7 @@ function buildCapabilityProviders(): Provider[] {
     { provide: BYMAX_CAPABILITY_REGISTRY, useClass: CapabilityRegistry },
     { provide: BYMAX_OPENAPI_SERVED_STATE, useClass: OpenApiServedState },
     { provide: BYMAX_ROUTE_CATALOGUE_STATE, useClass: RouteCatalogueState },
+    { provide: BYMAX_RATE_LIMIT_STATE, useClass: RateLimitState },
     CapabilitiesService
   ]
 }
@@ -116,6 +119,7 @@ const CAPABILITY_EXPORTS = [
   BYMAX_CAPABILITY_REGISTRY,
   BYMAX_OPENAPI_SERVED_STATE,
   BYMAX_ROUTE_CATALOGUE_STATE,
+  BYMAX_RATE_LIMIT_STATE,
   CapabilitiesService
 ]
 

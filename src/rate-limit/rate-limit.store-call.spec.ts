@@ -1,0 +1,50 @@
+/**
+ * Unit tests for `countHit`.
+ *
+ * Layer: unit.
+ * Goal: a store is asked in milliseconds, and a late or unreadable reply is a failure.
+ * Mocks: a store.
+ */
+import { countHit } from './rate-limit.store-call'
+import type { IRateLimitStore, RateLimitHit } from './rate-limit.types'
+
+const BUCKET = {
+  name: 'main',
+  limit: 3,
+  windowSeconds: 60,
+  blockSeconds: 9,
+  scope: 'client',
+  isDefault: true
+} as const
+
+const HIT: RateLimitHit = { hits: 1, resetMs: 5, isBlocked: false, blockResetMs: 0 }
+
+/** A store whose `hit` answers `reply`. */
+function storeOf(reply: unknown): IRateLimitStore {
+  return { kind: 'external', hit: jest.fn(async () => reply as RateLimitHit), clear: jest.fn() }
+}
+
+describe('countHit', () => {
+  it('asks in milliseconds and copies the four members of the reply', async () => {
+    const store = storeOf({ ...HIT, extra: 'x' })
+
+    await expect(countHit(store, 'k', BUCKET, 100)).resolves.toStrictEqual(HIT)
+    expect(store.hit).toHaveBeenCalledWith('k', 60_000, 3, 9_000)
+  })
+
+  it.each([
+    ['nothing', undefined],
+    ['hits as a string', { ...HIT, hits: '1' }],
+    ['a negative reset', { ...HIT, resetMs: -1 }],
+    ['an endless block', { ...HIT, blockResetMs: Infinity }],
+    ['isBlocked as a string', { ...HIT, isBlocked: 'no' }]
+  ])('refuses a reply of %s', async (_what, reply) => {
+    await expect(countHit(storeOf(reply), 'k', BUCKET, 100)).rejects.toThrow()
+  })
+
+  it('gives up on a store that does not answer in time', async () => {
+    const store = storeOf(new Promise(() => undefined))
+
+    await expect(countHit(store, 'k', BUCKET, 5)).rejects.toThrow('timed out')
+  })
+})

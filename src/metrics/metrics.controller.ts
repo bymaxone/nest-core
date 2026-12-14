@@ -27,7 +27,8 @@ import {
   Res,
   ServiceUnavailableException,
   UnauthorizedException,
-  VERSION_NEUTRAL
+  VERSION_NEUTRAL,
+  SetMetadata
 } from '@nestjs/common'
 import type { Type } from '@nestjs/common'
 import { HttpAdapterHost } from '@nestjs/core'
@@ -42,6 +43,7 @@ import {
   ownIntrinsicConstructor
 } from '../object-prototype'
 import { assertAsyncFeatureEnabled } from '../passthrough.providers'
+import { RATE_LIMIT_SKIP_METADATA } from '../rate-limit/rate-limit.skip'
 import { writeLog } from '../write-log'
 import type { MetricsRegistry } from './metrics.registry'
 import { ScrapeRun } from './scrape-run'
@@ -236,6 +238,7 @@ function newScrapeRun(scrapeTimeoutMs: number): ScrapeRun {
  */
 export function createMetricsController(registeredPath: string): Type<object> {
   @Controller({ path: registeredPath, version: VERSION_NEUTRAL })
+  @SetMetadata(RATE_LIMIT_SKIP_METADATA, true)
   class MetricsController {
     private readonly parts: ScrapeParts
 

@@ -23,7 +23,7 @@
  */
 
 import { execFileSync, execSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -95,6 +95,18 @@ const SUBPATHS = [
     exports: ['BYMAX_IDEMPOTENCY_STORE', 'InMemoryIdempotencyStore']
   },
   {
+    label: './rate-limit',
+    distName: 'rate-limit/index',
+    specifier: '@bymax-one/nest-core/rate-limit',
+    exports: ['BymaxRateLimitModule', 'BYMAX_RATE_LIMIT_STORE', 'InMemoryRateLimitStore']
+  },
+  {
+    label: './testing',
+    distName: 'testing/index',
+    specifier: '@bymax-one/nest-core/testing',
+    exports: ['describeRateLimitStoreContract']
+  },
+  {
     label: './metrics',
     distName: 'metrics/index',
     specifier: '@bymax-one/nest-core/metrics',
@@ -144,6 +156,25 @@ for (const { distName } of SUBPATHS) {
       process.exit(2)
     }
     pass(rel)
+  }
+}
+
+// The root bundle carries a subpath's classes either by importing its bundle or by inlining them.
+section('1b. The root entry imports neither ./rate-limit nor ./testing')
+const rootBundle = readFileSync(resolve(packageRoot, 'dist/index.mjs'), 'utf8')
+for (const marker of [
+  'nest-core/rate-limit',
+  'nest-core/testing',
+  './rate-limit',
+  './testing',
+  'BymaxRateLimitGuard',
+  'InMemoryRateLimitStore',
+  'describeRateLimitStoreContract'
+]) {
+  if (rootBundle.includes(marker)) {
+    fail(`. (root): dist/index.mjs mentions ${marker}`)
+  } else {
+    pass(`. (root): no ${marker}`)
   }
 }
 

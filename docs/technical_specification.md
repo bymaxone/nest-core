@@ -652,7 +652,7 @@ Domain-specific codes are the application's responsibility: throw an `HttpExcept
 | Logging engine, transports, redaction   | `@bymax-one/nest-logger`                |
 | Caching, Redis access                   | `@bymax-one/nest-cache`                 |
 | Queues and background jobs              | `@bymax-one/nest-queue`                 |
-| Rate limiting                           | application middleware or gateway       |
+| Quotas and billing allowances           | application layer or gateway            |
 | Internationalization                    | application layer                       |
 | ORM, repositories, persistence          | consumer application                    |
 | Distributed tracing SDK                 | OpenTelemetry, wired by the application |

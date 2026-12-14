@@ -12,6 +12,7 @@ import { OpenApiServedState } from '../openapi/openapi.served-state'
 import { RouteCatalogueState } from '../openapi/route-catalogue.state'
 import { CORE_VERSION } from '../version'
 import { resolveCoreAdminOptions } from './admin.options'
+import { RateLimitState } from '../capabilities/rate-limit.state'
 import { RuntimeDescriptionService } from './runtime-description.service'
 import type { RuntimeLibrary } from './runtime-description.service'
 
@@ -20,7 +21,8 @@ function service(
   options: BymaxCoreModuleOptions = {},
   libraries: RuntimeLibrary[] = [],
   openapi = new OpenApiServedState(),
-  catalogue = new RouteCatalogueState()
+  catalogue = new RouteCatalogueState(),
+  rateLimit = new RateLimitState()
 ): RuntimeDescriptionService {
   return new RuntimeDescriptionService(
     resolveCoreAdminOptions({
@@ -29,7 +31,8 @@ function service(
     normalizeCoreOptions(options),
     { contributions: () => libraries },
     openapi,
-    catalogue
+    catalogue,
+    rateLimit
   )
 }
 

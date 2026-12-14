@@ -12,12 +12,14 @@ import type { ResolvedCoreOptions } from '../core.options'
 import {
   BYMAX_CAPABILITY_REGISTRY,
   BYMAX_CORE_OPTIONS,
-  BYMAX_OPENAPI_SERVED_STATE
+  BYMAX_OPENAPI_SERVED_STATE,
+  BYMAX_RATE_LIMIT_STATE
 } from '../core.tokens'
 import type { OpenApiServedState } from '../openapi/openapi.served-state'
 import { BYMAX_CAPABILITY_CONTRACT_VERSION } from './capability.contract'
 import type { CapabilityEntry } from './capability.contract'
 import { coreCapabilities } from './core-capabilities'
+import type { RateLimitState } from './rate-limit.state'
 
 /** What any client may read. It holds nothing but the contract version and booleans. */
 export interface PublicCapabilities {
@@ -60,11 +62,13 @@ export class CapabilitiesService implements OnApplicationBootstrap {
    * @param options - Resolved core options.
    * @param registry - What the contributors said.
    * @param openapi - Whether the OpenAPI document was mounted.
+   * @param rateLimit - Whether a rate limiter is counting.
    */
   constructor(
     @Inject(BYMAX_CORE_OPTIONS) private readonly options: ResolvedCoreOptions,
     @Inject(BYMAX_CAPABILITY_REGISTRY) private readonly registry: ContributionSource,
-    @Inject(BYMAX_OPENAPI_SERVED_STATE) private readonly openapi: OpenApiServedState
+    @Inject(BYMAX_OPENAPI_SERVED_STATE) private readonly openapi: OpenApiServedState,
+    @Inject(BYMAX_RATE_LIMIT_STATE) private readonly rateLimit: RateLimitState
   ) {}
 
   /** Compute the document at bootstrap. */
@@ -98,7 +102,7 @@ export class CapabilitiesService implements OnApplicationBootstrap {
     if (this.published?.isOpenApiServed === isOpenApiServed) return this.published
     const entries = this.options.capabilities.enabled
       ? [
-          ...coreCapabilities(this.options, isOpenApiServed),
+          ...coreCapabilities(this.options, isOpenApiServed, false, this.rateLimit.isEnabled()),
           ...this.registry.contributions().flatMap(({ capabilities }) => capabilities)
         ]
       : []

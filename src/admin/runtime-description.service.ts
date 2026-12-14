@@ -8,12 +8,14 @@ import { Inject, Injectable } from '@nestjs/common'
 
 import type { CapabilityEntry } from '../capabilities/capability.contract'
 import { coreCapabilities } from '../capabilities/core-capabilities'
+import type { RateLimitState } from '../capabilities/rate-limit.state'
 import type { ResolvedCoreOptions } from '../core.options'
 import {
   BYMAX_CAPABILITY_REGISTRY,
   BYMAX_CORE_OPTIONS,
   BYMAX_OPENAPI_SERVED_STATE,
-  BYMAX_ROUTE_CATALOGUE_STATE
+  BYMAX_ROUTE_CATALOGUE_STATE,
+  BYMAX_RATE_LIMIT_STATE
 } from '../core.tokens'
 import type { OpenApiServedState } from '../openapi/openapi.served-state'
 import type { RouteCatalogueState } from '../openapi/route-catalogue.state'
@@ -119,13 +121,15 @@ export class RuntimeDescriptionService {
    * @param registry - What the contributors said.
    * @param openapi - Whether the OpenAPI document was mounted.
    * @param catalogue - Whether the route catalogue was prepared.
+   * @param rateLimit - Whether a rate limiter is counting.
    */
   constructor(
     @Inject(BYMAX_CORE_ADMIN_OPTIONS) private readonly admin: ResolvedCoreAdminOptions,
     @Inject(BYMAX_CORE_OPTIONS) private readonly options: ResolvedCoreOptions,
     @Inject(BYMAX_CAPABILITY_REGISTRY) private readonly registry: ContributionSource,
     @Inject(BYMAX_OPENAPI_SERVED_STATE) private readonly openapi: OpenApiServedState,
-    @Inject(BYMAX_ROUTE_CATALOGUE_STATE) private readonly catalogue: RouteCatalogueState
+    @Inject(BYMAX_ROUTE_CATALOGUE_STATE) private readonly catalogue: RouteCatalogueState,
+    @Inject(BYMAX_RATE_LIMIT_STATE) private readonly rateLimit: RateLimitState
   ) {}
 
   /**
@@ -154,7 +158,12 @@ export class RuntimeDescriptionService {
       core: Object.freeze({
         package: '@bymax-one/nest-core' as const,
         version: CORE_VERSION,
-        capabilities: coreCapabilities(this.options, isOpenApiServed, this.catalogue.isPrepared())
+        capabilities: coreCapabilities(
+          this.options,
+          isOpenApiServed,
+          this.catalogue.isPrepared(),
+          this.rateLimit.isEnabled()
+        )
       }),
       libraries: Object.freeze(libraries),
       features: featuresOf(this.options, isOpenApiServed)

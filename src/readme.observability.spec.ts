@@ -65,6 +65,8 @@ describe('the metrics catalog', () => {
     expect([...registered].sort()).toEqual([
       'bymax_core_health_check_duration_seconds',
       'bymax_core_health_status',
+      'bymax_core_rate_limit_refusals_total',
+      'bymax_core_rate_limit_store_errors_total',
       'http_request_duration_seconds',
       'http_requests_total'
     ])

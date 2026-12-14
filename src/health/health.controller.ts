@@ -16,7 +16,15 @@
  * 503) without depending on either platform's response type.
  * @layer Controller
  */
-import { Controller, Get, HttpStatus, Inject, Res, VERSION_NEUTRAL } from '@nestjs/common'
+import {
+  Controller,
+  Get,
+  HttpStatus,
+  Inject,
+  Res,
+  VERSION_NEUTRAL,
+  SetMetadata
+} from '@nestjs/common'
 import type { Type } from '@nestjs/common'
 import { HttpAdapterHost } from '@nestjs/core'
 
@@ -25,6 +33,7 @@ import { DEFAULT_HEALTH_PATH } from '../core.options'
 import { BYMAX_CORE_OPTIONS } from '../core.tokens'
 import { ownIntrinsicConstructor } from '../object-prototype'
 import { assertAsyncFeatureEnabled } from '../passthrough.providers'
+import { RATE_LIMIT_SKIP_METADATA } from '../rate-limit/rate-limit.skip'
 import type { HealthResponse } from './health.interfaces'
 import { HealthService } from './health.service'
 
@@ -68,6 +77,7 @@ function assertControllerMatchesOptions(
  */
 export function createHealthController(registeredPath: string): Type<object> {
   @Controller({ path: registeredPath, version: VERSION_NEUTRAL })
+  @SetMetadata(RATE_LIMIT_SKIP_METADATA, true)
   class HealthController {
     /**
      * @param healthService - The readiness and liveness aggregator.

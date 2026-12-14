@@ -15,7 +15,8 @@ const CORE_ENTRIES: Record<
     readonly isOn: (
       options: ResolvedCoreOptions,
       isOpenApiServed: boolean,
-      isRouteCataloguePrepared: boolean
+      isRouteCataloguePrepared: boolean,
+      isRateLimiting: boolean
     ) => boolean
   }
 > = {
@@ -23,8 +24,10 @@ const CORE_ENTRIES: Record<
   'core.routeCatalogue': { isPublic: false, isOn: (_options, _served, isPrepared) => isPrepared },
   'core.metrics': { isPublic: false, isOn: (options) => options.metrics.enabled },
   'core.health': { isPublic: false, isOn: (options) => options.health.enabled },
-  // This package offers no rate limiting, so it is reported off.
-  'core.rateLimit': { isPublic: false, isOn: () => false }
+  'core.rateLimit': {
+    isPublic: false,
+    isOn: (_options, _served, _prepared, isRateLimiting) => isRateLimiting
+  }
 }
 
 /**
@@ -32,19 +35,22 @@ const CORE_ENTRIES: Record<
  *
  * @param options - The resolved core options.
  * @param isOpenApiServed - Whether the document is mounted now.
+ * @param isRouteCataloguePrepared - Whether the route catalogue was built.
+ * @param isRateLimiting - Whether an enabled rate limiter is wired.
  * @returns One frozen entry per name, in the order of the tuple.
  */
 export function coreCapabilities(
   options: ResolvedCoreOptions,
   isOpenApiServed: boolean,
-  isRouteCataloguePrepared = false
+  isRouteCataloguePrepared = false,
+  isRateLimiting = false
 ): readonly Required<CapabilityEntry>[] {
   return Object.freeze(
     BYMAX_CORE_CAPABILITIES.map((name) => {
       const { isPublic, isOn } = CORE_ENTRIES[name]
       return Object.freeze({
         name,
-        isEnabled: isOn(options, isOpenApiServed, isRouteCataloguePrepared),
+        isEnabled: isOn(options, isOpenApiServed, isRouteCataloguePrepared, isRateLimiting),
         isPublic
       })
     })
