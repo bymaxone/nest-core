@@ -31,6 +31,10 @@ describe('redactCredentials', () => {
     'https://host/cb?access_token=abc123',
     'client_secret=abc123',
     'x-api-key=abc123',
+    'GET /cb?accessToken=abc123',
+    'PGPASSWORD=hunter2 pg_dump',
+    'spring.datasource.password=hunter2',
+    'mytoken=1',
     'header Authorization: Basic dXNlcg==',
     '{"authorization":"abc123"}',
     'sent BEARER abc123 upstream'
@@ -45,7 +49,7 @@ describe('redactCredentials', () => {
     'user@host: see https://docs',
     'password authentication failed for user "app"',
     'token expired',
-    'mytoken=1',
+    'passwords: 3 rejected',
     'expected a bearer'
   ])('keeps %s', (text) => {
     expect(redactCredentials(text)).toBe(text)

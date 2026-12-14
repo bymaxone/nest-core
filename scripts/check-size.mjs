@@ -434,10 +434,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // Detailed readiness read: root 34054 B (measured 34024 B) and `./admin` 18581 B (measured 18551 B), 30 B of
 // headroom each. Root holds the check observation, the run that fills it, the reader token and the duration
 // histogram; `./admin` holds the health admin service and its threshold options.
-// Named credentials in a failure message: root 34176 B (measured 34146 B, 30 B of headroom). The growth is the
+// Named credentials in a failure message: root 34172 B (measured 34142 B, 30 B of headroom). The growth is the
 // pattern for credentials outside a URL and the redacted message the sink gets; code only, no module added.
 const BUDGETS = [
-  { name: '. (root)', path: 'dist/index.mjs', brotli: 34176 },
+  { name: '. (root)', path: 'dist/index.mjs', brotli: 34172 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
   { name: './health', path: 'dist/health/index.mjs', brotli: 0.5 * 1024 },
   { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11996 },
