@@ -47,7 +47,7 @@ const EXPORTS = [
 ]
 
 /**
- * Read-only administration services. It imports `DiscoveryModule` itself: the route catalogue reads
+ * The administration services. It imports `DiscoveryModule` itself: the route catalogue reads
  * the OpenAPI contributors through `DiscoveryService`, and `BymaxCoreModule.forRoot` imports the
  * module only for a feature of its own that scans, which in production may be none.
  */

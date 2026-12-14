@@ -22,6 +22,7 @@ const RESOLVED = {
   ...OPTIONS,
   routeCatalogue: { enabled: false, maxRoutes: 2000 },
   health: { degradedAboveMs: undefined, degradedAboveMsByCheck: {} },
+  auditTimeoutMs: 2000,
   isGlobal: false
 }
 const SERVICES = [

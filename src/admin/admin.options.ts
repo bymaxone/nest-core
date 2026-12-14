@@ -18,6 +18,10 @@ const MAX_IDENTITY_LENGTH = 100
 const DEFAULT_MAX_ROUTES = 2000
 const MAX_ROUTES_CEILING = 10_000
 
+/** How long one audit write may take. */
+const DEFAULT_AUDIT_TIMEOUT_MS = 2000
+const MAX_AUDIT_TIMEOUT_MS = 60_000
+
 /** The most per-check thresholds held. */
 const MAX_CHECK_THRESHOLDS = 100
 
@@ -56,6 +60,11 @@ export interface BymaxCoreAdminModuleOptions {
   readonly routeCatalogue?: CoreAdminRouteCatalogueOptions
   /** What `HealthAdminService` holds a check to. */
   readonly health?: CoreAdminHealthOptions
+  /**
+   * How long one write to the audit sink may take before it counts as failed, 1 to 60000.
+   * Default 2000.
+   */
+  readonly auditTimeoutMs?: number
   /** Register globally. Default `false`: an administration surface is wired where it is used. */
   readonly isGlobal?: boolean
 }
@@ -74,6 +83,8 @@ export interface ResolvedCoreAdminOptions {
     readonly degradedAboveMs: number | undefined
     readonly degradedAboveMsByCheck: Readonly<Record<string, number>>
   }
+  /** How long one audit write may take. */
+  readonly auditTimeoutMs: number
   /** Whether the module is global. */
   readonly isGlobal: boolean
 }
@@ -87,6 +98,7 @@ const ADMIN_KEYS = {
   runtime: RUNTIME_KEYS,
   routeCatalogue: CATALOGUE_KEYS,
   health: HEALTH_KEYS,
+  auditTimeoutMs: 0,
   isGlobal: 0
 } as const
 
@@ -159,6 +171,12 @@ function healthOptions(given: unknown): ResolvedCoreAdminOptions['health'] {
   })
 }
 
+/** How long one audit write may take: out of range is refused, never clamped. */
+function auditTimeout(given: unknown): number {
+  if (given === undefined) return DEFAULT_AUDIT_TIMEOUT_MS
+  return positiveSafeInteger('auditTimeoutMs', given, MAX_AUDIT_TIMEOUT_MS)
+}
+
 /**
  * Validate the module options and give each its default.
  *
@@ -192,6 +210,7 @@ export function resolveCoreAdminOptions(given: unknown): ResolvedCoreAdminOption
       }),
       routeCatalogue: routeCatalogueOptions(raw.routeCatalogue),
       health: healthOptions(raw.health),
+      auditTimeoutMs: auditTimeout(raw.auditTimeoutMs),
       isGlobal: booleanOption('isGlobal', raw.isGlobal, false)
     })
   } catch (error) {

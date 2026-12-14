@@ -1,6 +1,6 @@
 /**
- * @fileoverview The `@bymax-one/nest-core/admin` subpath: read-only administration services. No
- * controller, no guard, no authentication.
+ * @fileoverview The `@bymax-one/nest-core/admin` subpath: administration services, reads and
+ * audited actions. No controller, no guard, no authentication.
  * @layer public-api
  */
 export { BymaxCoreAdminModule } from './admin.module'
@@ -11,14 +11,21 @@ export type {
   CoreAdminRouteCatalogueOptions,
   CoreAdminRuntimeOptions
 } from './admin.options'
-export { BYMAX_CORE_ADMIN_OPTIONS } from './admin.tokens'
+export { BYMAX_ADMIN_AUDIT_SINK, BYMAX_CORE_ADMIN_OPTIONS } from './admin.tokens'
+export type { AdminActor, AdminAuditEvent, IAdminAuditSink } from './admin-audit'
 export { RuntimeDescriptionService } from './runtime-description.service'
 export type {
   RuntimeDescription,
   RuntimeFeatures,
   RuntimeLibrary
 } from './runtime-description.service'
-export { BYMAX_ADMIN_INVALID_QUERY, BYMAX_READINESS_UNAVAILABLE } from './admin.errors'
+export {
+  BYMAX_ADMIN_AUDIT_FAILED,
+  BYMAX_ADMIN_AUDIT_UNAVAILABLE,
+  BYMAX_ADMIN_INVALID_ACTOR,
+  BYMAX_ADMIN_INVALID_QUERY,
+  BYMAX_READINESS_UNAVAILABLE
+} from './admin.errors'
 export { HealthAdminService } from './health-admin.service'
 export type {
   HealthAdminConfig,

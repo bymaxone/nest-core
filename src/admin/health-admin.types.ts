@@ -73,6 +73,8 @@ export interface HealthAdminConfig {
   readonly degradedAboveMs: number
   /** The per-check thresholds, as configured. */
   readonly degradedAboveMsByCheck: Readonly<Record<string, number>>
+  /** How long one audit write may take before the sink is given up on. */
+  readonly auditTimeoutMs: number
   /** The registered checks' names. */
   readonly checkNames: readonly string[]
   /** Whether `bymax_core_health_status` is registered. */
