@@ -47,6 +47,23 @@ function adminOf(
   return { admin: new HealthAdminService(resolved, options, health), health }
 }
 
+/** Every way a readiness observation is read. */
+const ENTRY_POINTS = ['readReadiness', 'readReadiness under a signal', 'readObservations'] as const
+
+/** What `entry` answered: the status and body of its refusal, or what it resolved to. */
+async function answerOf(
+  entry: (typeof ENTRY_POINTS)[number],
+  { admin, health }: { admin: HealthAdminService; health: HealthService }
+): Promise<unknown> {
+  if (entry === 'readObservations') return health.readObservations()
+  const { signal } = new AbortController()
+  try {
+    return await admin.readReadiness(entry === 'readReadiness' ? {} : { signal })
+  } catch (error) {
+    return [(error as HttpException).getStatus?.(), (error as HttpException).getResponse?.()]
+  }
+}
+
 describe('HealthAdminService', () => {
   let clock: HandClock
   let db: TimedIndicator
@@ -234,22 +251,59 @@ describe('HealthAdminService', () => {
     expect(BYMAX_READINESS_UNAVAILABLE).toBe('BYMAX_READINESS_UNAVAILABLE')
   })
 
-  it('refuses with the readiness code when the guard refused an abortable wait', async () => {
-    const { admin } = adminOf([db], {}, {}, clock)
-    const { signal } = new AbortController()
-    replaceConstructor()
-    const read = admin.readReadiness({ signal })
-    // The wait starts its work a microtask later, so the built-in stays replaced past it.
+  it.each(
+    (['before the first read', 'over kept observations', 'during the run'] as const).flatMap(
+      (when) => ENTRY_POINTS.map((entry) => [entry, when] as const)
+    )
+  )('refuses %s when a built-in is replaced %s', async (entry, when) => {
+    const built = adminOf(
+      [
+        {
+          name: 'db',
+          check: () => {
+            if (when === 'during the run') replaceConstructor()
+            return Promise.resolve({ status: 'up' })
+          }
+        }
+      ],
+      {},
+      {},
+      clock
+    )
+    if (when === 'over kept observations') await built.health.readObservations()
+    if (when !== 'during the run') replaceConstructor()
+
+    const answer = answerOf(entry, built)
+    // An abortable wait starts its work a microtask later, so the built-in stays replaced past it.
     for (let tick = 0; tick < 3; tick += 1) await undefined
     restorePromise()
 
-    const refusal = await read.catch((error: unknown) => error)
+    expect(await answer).toStrictEqual(
+      entry === 'readObservations'
+        ? undefined
+        : [
+            503,
+            {
+              code: BYMAX_READINESS_UNAVAILABLE,
+              message: 'Readiness cannot be read: a built-in of the runtime was replaced'
+            }
+          ]
+    )
+  })
 
-    expect((refusal as HttpException).getResponse?.()).toStrictEqual({
-      code: BYMAX_READINESS_UNAVAILABLE,
-      message: 'Readiness cannot be read: a built-in of the runtime was replaced'
-    })
-    expect(db.calls).toBe(0)
+  it('gives an abort reason back even when it looks like a guard refusal', async () => {
+    const { admin } = adminOf([db], {}, {}, clock)
+    const reason = Object.assign(new Error('gone'), { count: 1 })
+
+    await expect(admin.readReadiness({ signal: AbortSignal.abort(reason) })).rejects.toBe(reason)
+  })
+
+  it('passes on a failed read that is not a guard refusal', async () => {
+    const { admin, health } = adminOf([db], {}, {}, clock)
+    const failure = new Error('misdeclared')
+    jest.spyOn(health, 'readObservations').mockRejectedValue(failure)
+
+    await expect(admin.readReadiness()).rejects.toBe(failure)
   })
 
   it.each([

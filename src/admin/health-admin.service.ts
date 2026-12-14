@@ -55,7 +55,8 @@ async function observed(
   try {
     return await untilAborted(() => health.readObservations(), signal)
   } catch (cause) {
-    if (isGuardRefusal(cause)) return undefined
+    // The caller's own abort reason is theirs, whatever its shape.
+    if (cause !== signal?.reason && isGuardRefusal(cause)) return undefined
     throw cause
   }
 }
