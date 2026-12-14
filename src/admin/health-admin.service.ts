@@ -12,7 +12,7 @@ import { BYMAX_CORE_OPTIONS } from '../core.tokens'
 import type { CheckObservation } from '../health/health.observation'
 import { BYMAX_HEALTH_READER } from '../health/health.reader'
 import type { IHealthReader } from '../health/health.reader'
-import { frozen } from '../object-prototype'
+import { frozen, isGuardRefusal } from '../object-prototype'
 import { refusal } from '../option-validation'
 import { settleFirst } from '../settle'
 import { writeLog } from '../write-log'
@@ -45,6 +45,19 @@ function untilAborted<T>(work: () => Promise<T>, signal: AbortSignal | undefined
     signal.addEventListener('abort', abort)
     return () => signal.removeEventListener('abort', abort)
   })
+}
+
+/** The observations, or `undefined` where the runtime-integrity guard refused, the wait included. */
+async function observed(
+  health: IHealthReader,
+  signal: AbortSignal | undefined
+): Promise<readonly CheckObservation[] | undefined> {
+  try {
+    return await untilAborted(() => health.readObservations(), signal)
+  } catch (cause) {
+    if (isGuardRefusal(cause)) return undefined
+    throw cause
+  }
 }
 
 /** One observation as the read reports it. */
@@ -136,10 +149,7 @@ export class HealthAdminService implements OnApplicationBootstrap {
    */
   async readReadiness(options: { readonly signal?: AbortSignal } = {}): Promise<ReadinessDetail> {
     const health = this.health
-    const seen =
-      health === undefined
-        ? []
-        : await untilAborted(() => health.readObservations(), options.signal)
+    const seen = health === undefined ? [] : await observed(health, options.signal)
     if (seen === undefined) throw readinessUnavailable()
     const checks = frozen(seen.map((entry) => checkDetail(entry, this.thresholdOf(entry.name))))
     return frozen({

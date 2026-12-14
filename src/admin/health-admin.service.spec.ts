@@ -234,6 +234,24 @@ describe('HealthAdminService', () => {
     expect(BYMAX_READINESS_UNAVAILABLE).toBe('BYMAX_READINESS_UNAVAILABLE')
   })
 
+  it('refuses with the readiness code when the guard refused an abortable wait', async () => {
+    const { admin } = adminOf([db], {}, {}, clock)
+    const { signal } = new AbortController()
+    replaceConstructor()
+    const read = admin.readReadiness({ signal })
+    // The wait starts its work a microtask later, so the built-in stays replaced past it.
+    for (let tick = 0; tick < 3; tick += 1) await undefined
+    restorePromise()
+
+    const refusal = await read.catch((error: unknown) => error)
+
+    expect((refusal as HttpException).getResponse?.()).toStrictEqual({
+      code: BYMAX_READINESS_UNAVAILABLE,
+      message: 'Readiness cannot be read: a built-in of the runtime was replaced'
+    })
+    expect(db.calls).toBe(0)
+  })
+
   it.each([
     [{ degradedAboveMs: 200 }, 'health.degradedAboveMs'],
     [{ degradedAboveMs: 201 }, 'health.degradedAboveMs'],
