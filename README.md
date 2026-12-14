@@ -922,7 +922,7 @@ transition is not recorded twice. The sink receives the cause as structured data
 | `rejected`      | The indicator rejected or threw.                   | `message`   |
 | `timed-out`     | The aggregator gave up after `indicatorTimeoutMs`. | `timeoutMs` |
 
-`message` reads `[redacted]` when it may hold a credential, in the event and in the logged line. The
+`message`, and the logged line's `err`, read `[redacted]` when it may hold a credential. The
 forms are those of `detail` under [reading readiness in detail](#reading-readiness-in-detail).
 
 Every transition also carries `durationMs`, how long the check took.
