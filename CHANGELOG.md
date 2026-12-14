@@ -36,6 +36,11 @@ heading here.
   **Apply to a derived backend:** nothing, unless a contributor builds either value from input that
   can carry such characters; trim it at the source.
 
+### Fixed
+
+- A readiness run started by indicator code while another was starting no longer has its answer
+  replaced in the cache by the older run ending after it.
+
 ## [1.8.2] - 2026-12-13
 
 ### Added
