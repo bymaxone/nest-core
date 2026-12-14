@@ -48,6 +48,7 @@ describe('redactCredentials', () => {
     '{"password":"hunter2"}',
     "{ secret: 'abc' }",
     'password: hunter2',
+    'password = hunter2',
     'token: abc',
     '(using password: hunter2)',
     'password: YESterday',

@@ -12,6 +12,8 @@ heading here.
 
 ## [Unreleased]
 
+## [1.8.3] - 2026-12-14
+
 ### Added
 
 - `./admin` lists the documented routes of the deployment, in production too:
@@ -2219,7 +2221,8 @@ have regressed from. They are kept because the reasoning is worth having.
 [1.6.18]: https://github.com/bymaxone/nest-core/compare/v1.6.17...v1.6.18
 [1.6.17]: https://github.com/bymaxone/nest-core/compare/v1.6.16...v1.6.17
 [1.6.16]: https://github.com/bymaxone/nest-core/compare/v1.6.15...v1.6.16
-[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.8.2...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.8.3...HEAD
+[1.8.3]: https://github.com/bymaxone/nest-core/compare/v1.8.2...v1.8.3
 [1.8.2]: https://github.com/bymaxone/nest-core/compare/v1.8.1...v1.8.2
 [1.8.1]: https://github.com/bymaxone/nest-core/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/bymaxone/nest-core/compare/v1.7.4...v1.8.0

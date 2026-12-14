@@ -1960,7 +1960,7 @@ A failing indicator produces `{ name, status: 'down' }` and nothing else; the re
 logger. Readiness is usually unauthenticated, and a driver's error carries hosts, ports and, in a
 connection string, credentials: in the response it is published to everyone who can reach the
 endpoint, in the log it stays where access is controlled. `health.exposeIndicatorErrors` puts the
-message back for local debugging, defaults to `false`, and carries the same warning as
+message back for local debugging, not redacted, defaults to `false`, and carries the same warning as
 `exposeInternals`. What reaches the log is the top-level `Error#message` only — never the raw
 error, its stack or a nested cause — truncated at 300 characters. A slow indicator is converted to
 `down` by the aggregator, and its `timedOutAfterMs` stays in the response because that number is
