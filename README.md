@@ -2551,7 +2551,7 @@ declared when all of them are up.
 functions and field names over 200 characters are dropped. A string value that may hold a credential reads
 `[redacted]`: an `@` after a `://`; a name ending in `password`, `pwd`, `token`, `secret` or
 `api_key` followed by `=` or `:` and a value, JSON included; a `Bearer` token; or an
-`Authorization` value. MySQL's `using password: YES` is kept. Names match in any case. It is a filter for the
+`Authorization` value. Names match in any case. It is a filter for the
 common forms, not a guarantee, so an indicator should not put secrets in what it reports. `details` that cannot be read leave the field out.
 
 ```ts
