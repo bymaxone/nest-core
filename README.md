@@ -1737,8 +1737,8 @@ which is also when it ends without one) and a `scope`:
 its own. Windows are fixed, not sliding, so a client can spend two limits around a window boundary.
 
 **`failMode` defaults to `'open'`, which is a security choice to make on purpose.** While the store is
-down or slow nothing is limited: the log (`CORE_RATE_LIMIT_STORE_FAILED`) and
-`bymax_core_rate_limit_store_errors_total` are what show it. `'closed'` keeps the limit by refusing
+down or slow nothing is limited: the log (`CORE_RATE_LIMIT_STORE_FAILED`) shows it, and with metrics
+on, `bymax_core_rate_limit_store_errors_total`. `'closed'` keeps the limit by refusing
 every counted request with `503`. It applies to all buckets alike, so an application that must not let
 credential guessing through during an outage takes `'closed'` for its whole API, or protects those
 routes by other means as well.
