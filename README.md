@@ -1714,7 +1714,10 @@ class AppModule {}
 The store is looked up by its token across the application. A shared store with the shape of the port
 is bound the same way, for example `{ provide: BYMAX_RATE_LIMIT_STORE, useExisting: RedisStore }`;
 this package imports no cache. `InMemoryRateLimitStore` counts in one process, so each instance of a
-deployment allows the limit on its own. With `enabled: true` and no store bound, the boot fails.
+deployment allows the limit on its own. It holds at most 100,000 keys; when full it drops those that
+have ended, then the oldest counts, and a running block only when nothing else is left. A client whose
+count is dropped starts a new window, so only a `blockSeconds` block outlasts a flood of new keys.
+With `enabled: true` and no store bound, the boot fails.
 
 ### Options
 
@@ -1733,12 +1736,19 @@ which is also when it ends without one) and a `scope`:
 `'client'` shares one count across the routes of the bucket, `'client-route'` counts each handler on
 its own. Windows are fixed, not sliding, so a client can spend two limits around a window boundary.
 
+**`failMode` defaults to `'open'`, which is a security choice to make on purpose.** While the store is
+down or slow nothing is limited: the log (`CORE_RATE_LIMIT_STORE_FAILED`) and
+`bymax_core_rate_limit_store_errors_total` are what show it. `'closed'` keeps the limit by refusing
+every counted request with `503`. It applies to all buckets alike, so an application that must not let
+credential guessing through during an outage takes `'closed'` for its whole API, or protects those
+routes by other means as well.
+
 ### Decorators and what is not counted
 
 `@RateLimit('sign_in')` puts a handler or a controller in a bucket; a handler's own wins over its
 controller's. `@SkipRateLimit()` leaves it uncounted. A route without either counts in the default
 bucket. The health and metrics routes of this package are never counted, and neither is a GraphQL or
-RPC execution. A handler or class carrying the metadata
+RPC execution, so the application protects `/metrics` itself (`metrics.authToken`, or at the edge). A handler or class carrying the metadata
 `BYMAX_RATE_LIMIT_EXTERNAL_LIMITER_METADATA` with the value `true` belongs to another limiter and is
 left alone.
 

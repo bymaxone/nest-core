@@ -34,7 +34,7 @@ import {
   BYMAX_RATE_LIMIT_IDENTITY,
   BYMAX_RATE_LIMIT_STORE
 } from './rate-limit.tokens'
-import type { BymaxRateLimitModuleOptions, IRateLimitIdentity } from './rate-limit.types'
+import type { BymaxRateLimitModuleOptions } from './rate-limit.types'
 
 const OPTIONS: BymaxRateLimitModuleOptions = {
   enabled: true,
@@ -49,12 +49,15 @@ const STORE: Provider = { provide: BYMAX_RATE_LIMIT_STORE, useClass: InMemoryRat
 
 /** Reads the user a test claims to be; `boom` stands for a verification that fails. */
 @Injectable()
-class HeaderIdentity implements IRateLimitIdentity {
-  async identify(given: unknown): Promise<{ tenantId: string; subjectId: string } | undefined> {
+class HeaderIdentity {
+  // Wider than the port allows: a host written in JavaScript can answer `null`.
+  async identify(
+    given: unknown
+  ): Promise<{ tenantId: string; subjectId: string } | null | undefined> {
     const { headers } = given as { headers: Record<string, string | undefined> }
     const user = headers['x-user']
     if (user === 'boom') throw new Error('secret token abc')
-    if (user === 'nobody') return null as unknown as undefined
+    if (user === 'nobody') return null
     if (user === 'junk') return { tenantId: 't', subjectId: '' }
     return user === undefined ? undefined : { tenantId: 't', subjectId: user }
   }

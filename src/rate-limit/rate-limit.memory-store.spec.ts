@@ -71,6 +71,11 @@ class HexKeyStore extends InMemoryRateLimitStore {
   }
 }
 
+/** Open `count` keys named `k0` onwards; a `limit` of 0 leaves each one blocked. */
+async function fill(store: InMemoryRateLimitStore, count: number, limit = 5): Promise<void> {
+  for (let at = 0; at < count; at += 1) await store.hit(`k${at}`, 1000, limit, 1000)
+}
+
 describe('the published store contract', () => {
   // A window that moves with each hit never ends under steady traffic.
   it('fails a store whose window moves with each hit, on that rule alone', async () => {
@@ -159,13 +164,66 @@ describe('InMemoryRateLimitStore', () => {
     expect(await store.hit('k', 60_000, 1, 5000)).toMatchObject({ hits: 1, isBlocked: false })
   })
 
-  it('drops the oldest key once it holds a hundred thousand', async () => {
+  it('drops the oldest keys, a batch at a time, once it holds a hundred thousand', async () => {
     const store = new InMemoryRateLimitStore(() => 0)
-    for (let at = 0; at < 100_000; at += 1) await store.hit(`k${at}`, 1000, 5, 0)
+    await fill(store, 100_000)
 
     await store.hit('one-more', 1000, 5, 0)
 
     expect(await store.clear('k0')).toBe(false)
-    expect(await store.clear('k1')).toBe(true)
+    expect(await store.clear('k999')).toBe(false)
+    expect(await store.clear('k1000')).toBe(true)
+  })
+
+  // A client rotating its address opens new keys at will, and must not lift another's block by it.
+  it.each([
+    ['while its window runs', 0],
+    ['after its window has ended', 5000]
+  ])('keeps a running block when new keys fill the store %s', async (_when, filledAt) => {
+    let now = 0
+    const store = new InMemoryRateLimitStore(() => now)
+    await store.hit('held', 1000, 0, 3_600_000)
+    now = filledAt
+
+    await fill(store, 100_000)
+
+    // Under a limit it is nowhere near, only the block that was running can refuse it.
+    expect(await store.hit('held', 1000, 5, 0)).toMatchObject({ isBlocked: true })
+  })
+
+  it('drops everything that has ended before any live count', async () => {
+    let now = 0
+    const store = new InMemoryRateLimitStore(() => now)
+    await store.hit('live', 60_000, 5, 0)
+    await fill(store, 99_999)
+    now = 1000
+
+    await store.hit('one-more', 1000, 5, 0)
+
+    expect(await store.clear('live')).toBe(true)
+    expect(await store.clear('k0')).toBe(false)
+    expect(await store.clear('k99998')).toBe(false)
+  })
+
+  it('drops a running block only when nothing else is left to drop', async () => {
+    const store = new InMemoryRateLimitStore(() => 0)
+    await fill(store, 100_000, 0)
+
+    await store.hit('one-more', 1000, 5, 0)
+
+    expect(await store.clear('k0')).toBe(false)
+    expect(await store.clear('k1000')).toBe(true)
+    expect(await store.clear('one-more')).toBe(true)
+  })
+
+  it('keeps what has ended until it needs the room', async () => {
+    let now = 0
+    const store = new InMemoryRateLimitStore(() => now)
+    await store.hit('ended', 10, 5, 0)
+    now = 100
+
+    await store.hit('other', 10, 5, 0)
+
+    expect(await store.clear('ended')).toBe(true)
   })
 })
