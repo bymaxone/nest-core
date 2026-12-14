@@ -39,7 +39,7 @@ function refreshingStore(): IRateLimitStore {
   return {
     kind: 'external',
     hit: async (key, windowMs, limit, blockMs): Promise<RateLimitHit> => {
-      const now = performance.now()
+      const now = Math.floor(performance.now())
       const kept = held.get(key)
       const entry =
         kept !== undefined && (kept.endsAt > now || kept.blockedUntil > now)
@@ -123,6 +123,18 @@ describe('the published store contract', () => {
     }
 
     expect(await failedCases(() => store)).toContain('allows exactly the limit when the hits race')
+  })
+})
+
+describe('the store that restarts its window', () => {
+  // It must break the one rule it is there to break, whatever fraction the process clock reads.
+  it('answers no more time than the window on a fractional clock reading', async () => {
+    const clock = jest.spyOn(performance, 'now').mockReturnValue(12345.678901)
+    try {
+      expect((await refreshingStore().hit('k', 60_000, 1, 0)).resetMs).toBe(60_000)
+    } finally {
+      clock.mockRestore()
+    }
   })
 })
 
