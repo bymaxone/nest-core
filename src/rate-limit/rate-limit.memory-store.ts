@@ -28,7 +28,8 @@ export class InMemoryRateLimitStore implements IRateLimitStore {
 
   /** @inheritdoc */
   async hit(key: string, windowMs: number, limit: number, blockMs: number): Promise<RateLimitHit> {
-    const now = this.now()
+    // Whole milliseconds, so that a time left is never a fraction above the time given.
+    const now = Math.floor(this.now())
     const held = this.entries.get(key)
     if (held !== undefined && held.blockEndsAt > now) return answer(held, now, true)
     const entry =

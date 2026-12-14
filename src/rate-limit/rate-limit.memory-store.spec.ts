@@ -156,6 +156,14 @@ describe('InMemoryRateLimitStore', () => {
     expect((await store.hit('k', 1000, 1, 5000)).hits).toBe(1)
   })
 
+  // A fractional clock reading added to a window and taken away again can leave more than the window.
+  it('never answers more time than it was given, whatever fraction the clock reads', async () => {
+    const store = new InMemoryRateLimitStore(() => 12345.678901)
+
+    expect((await store.hit('k', 60_000, 1, 0)).resetMs).toBe(60_000)
+    expect((await store.hit('k', 60_000, 1, 90_000)).blockResetMs).toBe(90_000)
+  })
+
   // A block shorter than the window would otherwise end with the window still spent.
   it('holds a block shorter than the window until the window ends', async () => {
     let now = 0
