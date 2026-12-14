@@ -224,9 +224,9 @@ export class HealthService
     // too. Names that differ are unaffected: their first outcome finds no
     // previous entry at all.
     if (previous !== undefined && seq <= previous.seq) {
-      // Two indicators under one name in one probe: the administration read shows the one that is
-      // down, as the aggregate answer counts it.
-      if (seq === previous.seq && !outcome.isUp && previous.observation.isUp) {
+      // Runs never overlap, so this is a second indicator under one name in the same probe: the
+      // administration read shows the one that is down, as the aggregate answer counts it.
+      if (!outcome.isUp && previous.observation.isUp) {
         previous.observation = outcome.observation
       }
       return

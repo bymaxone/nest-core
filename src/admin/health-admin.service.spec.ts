@@ -157,6 +157,22 @@ describe('HealthAdminService', () => {
     })
   })
 
+  it('dates an answer at its newest check, wherever that check is declared', async () => {
+    const after = (name: string, milliseconds: number): IHealthIndicator => ({
+      name,
+      check: () => new Promise((resolve) => setTimeout(resolve, milliseconds, { status: 'up' }))
+    })
+    const { admin, health } = adminOf([after('slow', 30), after('quick', 10), after('mid', 20)])
+    const run = health.checkReadiness()
+    await jest.advanceTimersByTimeAsync(30)
+    await run
+    await jest.advanceTimersByTimeAsync(1_000)
+
+    expect((await admin.readReadiness()).checkedAt).toBe(
+      new Date(Date.parse(NOW) + 30).toISOString()
+    )
+  })
+
   it('says when the process is draining', async () => {
     const { admin, health } = adminOf([db])
     health.beforeApplicationShutdown()
@@ -253,7 +269,11 @@ describe('HealthAdminService', () => {
     admin.onApplicationBootstrap()
 
     expect(warn.mock.calls.map(([entry]) => entry)).toStrictEqual([
-      expect.objectContaining({ event: 'CORE_ADMIN_UNKNOWN_CHECK', checks: ['ghost', 'gone'] })
+      expect.objectContaining({
+        event: 'CORE_ADMIN_UNKNOWN_CHECK',
+        message: 'health.degradedAboveMsByCheck names checks that are not registered; ignored',
+        checks: ['ghost', 'gone']
+      })
     ])
   })
 

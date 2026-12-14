@@ -42,7 +42,7 @@ function untilAborted<T>(work: () => Promise<T>, signal: AbortSignal | undefined
   signal.throwIfAborted()
   return settleFirst(work, (_win, lose) => {
     const abort = (): void => lose(signal.reason)
-    signal.addEventListener('abort', abort, { once: true })
+    signal.addEventListener('abort', abort)
     return () => signal.removeEventListener('abort', abort)
   })
 }

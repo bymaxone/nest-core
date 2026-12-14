@@ -288,17 +288,33 @@ describe('HealthService as a reader', () => {
   })
 
   it.each([
-    ['up first', ['up', 'down']],
-    ['down first', ['down', 'up']]
-  ] as const)('shows the down one of two checks under one name, %s', async (_order, answers) => {
-    const twins = answers.map((status) => {
+    ['the first when both are up', ['up', 'up'], 1],
+    ['the first when both are down', ['down', 'down'], 1],
+    ['the down one declared second', ['up', 'down'], 2],
+    ['the down one declared first', ['down', 'up'], 1]
+  ] as const)('shows, of two checks under one name, %s', async (_rule, answers, shown) => {
+    const twins = answers.map((status, at) => {
       const twin = new TimedIndicator('db', clock)
-      twin.answer = () => ({ status })
+      twin.answer = () => ({ status, details: { twin: at + 1 } })
       return twin
     })
     const { service } = serviceOf(clock, twins)
+    service.keepDetails()
 
-    expect((await service.readObservations())?.map((seen) => seen.isUp)).toStrictEqual([false])
+    const seen = await service.readObservations()
+
+    expect(seen?.map((check) => check.detail)).toStrictEqual([{ twin: shown }])
+  })
+
+  it('answers nothing over kept observations while a built-in is replaced', async () => {
+    const { service } = serviceOf(clock, [indicator])
+    await service.checkReadiness()
+    replaceConstructor()
+
+    const read = service.readObservations()
+    restorePromise()
+
+    expect(await read).toBeUndefined()
   })
 
   it('records the duration of each executed check in seconds, once', async () => {

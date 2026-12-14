@@ -2528,6 +2528,9 @@ refuses.
 read when there is no check), `isDraining` and `checks`, in declared order. With health disabled
 `status` is `ok`, `checks` is empty, and `isDraining` is `false` because there is no probe.
 
+Indicators that share a name make one entry: the first one declared that is down, or the first one
+declared when all of them are up.
+
 | Check field       | On                | Meaning                                                                                          |
 | ----------------- | ----------------- | ------------------------------------------------------------------------------------------------ |
 | `name`, `status`  | every check       | `up`, `degraded` or `down`.                                                                      |
