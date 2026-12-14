@@ -2642,7 +2642,7 @@ was requested, the same on both records), `target` (empty here) and `outcome`.
 `auditTimeoutMs` is an option of `BymaxCoreAdminModule`, 1 to 60000 (default 2000), and each write
 has its own. A sink that gives no answer in time may still record the event later.
 
-`succeeded` means the checks ran, a `down` one included; `failed` means the run itself was refused.
+`succeeded` means the run was not refused, a `down` check included; `failed` means it was.
 Each caller has its own pair of records, though callers at the same time share one run. While the
 process drains nothing is run and the answer says `isDraining`. With health disabled the call is
 audited and answers `ok` with no checks. `signal` stops the caller's wait only: once `requested` is
