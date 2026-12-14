@@ -1748,9 +1748,9 @@ routes by other means as well.
 `@RateLimit('sign_in')` puts a handler or a controller in a bucket; a handler's own wins over its
 controller's. `@SkipRateLimit()` leaves it uncounted. A route without either counts in the default
 bucket. The health and metrics routes of this package are never counted, and neither is a GraphQL or
-RPC execution, so the application protects `/metrics` itself (`metrics.authToken`, or at the edge). A handler or class carrying the metadata
-`BYMAX_RATE_LIMIT_EXTERNAL_LIMITER_METADATA` with the value `true` belongs to another limiter and is
-left alone.
+RPC execution, so the application protects `/metrics` itself (`metrics.authToken`, or at the edge).
+A handler or class carrying the metadata `BYMAX_RATE_LIMIT_EXTERNAL_LIMITER_METADATA` with the value
+`true` belongs to another limiter and is left alone.
 
 The guard is an `APP_GUARD`, so it runs in the order the modules that bind guards are imported. Import
 it before your authentication module to count refused credentials too.
