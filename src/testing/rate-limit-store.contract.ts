@@ -3,6 +3,8 @@
  * run. The test functions are handed in, so this file imports no test framework.
  * @layer Utility
  */
+import { setTimeout as sleep } from 'node:timers/promises'
+
 import type { IRateLimitStore } from '../rate-limit/rate-limit.types'
 
 /** What the suite uses of `expect`. */
@@ -26,8 +28,8 @@ const WINDOW_MS = 400
 const LONG_MS = 60_000
 
 /** Wait, with a margin over a store's timer resolution. */
-function after(ms: number): Promise<void> {
-  return new Promise((done) => setTimeout(done, ms + 100))
+async function after(ms: number): Promise<void> {
+  await sleep(ms + 100)
 }
 
 /** One case: what it is called, and what it asserts against a fresh store. */
@@ -56,10 +58,11 @@ const WINDOW_CASES: readonly Case[] = [
   [
     'allows exactly the limit when the hits race',
     async (store, expect, key): Promise<void> => {
-      const hits = await Promise.all(
-        Array.from({ length: 200 }, () => store.hit(key, LONG_MS, 100, 0))
-      )
-      expect(hits.filter((hit) => !hit.isBlocked).length).toBe(100)
+      // Every hit is started before the first one is awaited.
+      const pending = Array.from({ length: 200 }, () => store.hit(key, LONG_MS, 100, 0))
+      let allowed = 0
+      for (const hit of pending) allowed += (await hit).isBlocked ? 0 : 1
+      expect(allowed).toBe(100)
     }
   ],
   [
