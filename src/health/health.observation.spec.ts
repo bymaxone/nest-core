@@ -47,7 +47,10 @@ describe('redactCredentials', () => {
     'password: hunter2',
     'token: abc',
     '(using password: hunter2)',
-    'password: YESterday'
+    'password: YESterday',
+    'host=db password=no)Xy9',
+    'token=yes)Xy9',
+    'using password: YES) password=hunter2'
   ])('replaces the whole of %s, which has no URL userinfo', (text) => {
     expect(redactCredentials(text)).toBe('[redacted]')
   })

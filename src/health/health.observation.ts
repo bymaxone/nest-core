@@ -39,9 +39,12 @@ export interface CheckObservation {
 }
 
 // A secret name followed by `=` or `:` and a value, a `Bearer` token, or an `Authorization` value.
-// Any name ending in one of the words counts. MySQL's `using password: YES)` carries no secret.
+// Any name ending in one of the words counts.
 const NAMED_CREDENTIAL =
-  /(?<![\w.-])[\w.-]*(?:password|pwd|token|secret|api[_-]?key)["']?\s*[:=]\s*(?!(?:yes|no)\))\S|\bbearer\s+\S|\bauthorization["']?\s*[:=]/i
+  /(?<![\w.-])[\w.-]*(?:password|pwd|token|secret|api[_-]?key)["']?\s*[:=]\s*\S|\bbearer\s+\S|\bauthorization["']?\s*[:=]/i
+
+// What MySQL says about whether a password was sent, which names no secret.
+const PASSWORD_WAS_SENT = /\busing password: (?:YES|NO)\)/g
 
 /**
  * Whether a string may hold a credential: a named one, or an `@` anywhere after a `://`. A password
@@ -49,7 +52,10 @@ const NAMED_CREDENTIAL =
  */
 function holdsCredentials(text: string): boolean {
   const scheme = text.indexOf('://')
-  return (scheme !== -1 && text.indexOf('@', scheme) !== -1) || NAMED_CREDENTIAL.test(text)
+  return (
+    (scheme !== -1 && text.indexOf('@', scheme) !== -1) ||
+    NAMED_CREDENTIAL.test(text.replace(PASSWORD_WAS_SENT, ' '))
+  )
 }
 
 /**

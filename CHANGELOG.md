@@ -41,7 +41,7 @@ heading here.
   readiness read; `details.error` under `health.exposeIndicatorErrors` is unchanged.
 
   **Apply to a derived backend:** nothing, unless an alert or a test matches the text of such a
-  message; match the check name and `cause.kind` instead.
+  message; match the check name and `cause.kind` instead. A redacted sink failure also carries no `err.cause`.
 
 ### Fixed
 
