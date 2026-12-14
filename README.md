@@ -1728,7 +1728,8 @@ deployment allows the limit on its own. With `enabled: true` and no store bound,
 | `excludePaths`   | none     | Path prefixes never counted, matched on whole segments and case-sensitively, with or without a trailing slash. |
 
 A bucket has a `name` (`[a-z][a-z0-9_]{0,31}`), a `limit`, `windowSeconds`, an optional `blockSeconds`
-(how long a client past the limit stays refused; without it, until the window ends) and a `scope`:
+(the least time a client past the limit stays refused; the refusal never ends before the window does,
+which is also when it ends without one) and a `scope`:
 `'client'` shares one count across the routes of the bucket, `'client-route'` counts each handler on
 its own. Windows are fixed, not sliding, so a client can spend two limits around a window boundary.
 
@@ -1794,8 +1795,8 @@ interface IRateLimitStore {
 }
 ```
 
-`hit` counts and decides in one atomic step. While a block runs it neither counts nor extends it. It
-answers a `RateLimitHit`:
+`hit` counts and decides in one atomic step. A block lasts `blockMs`, or until the window ends if
+that is later, and `hit` neither counts nor extends it while it runs. It answers a `RateLimitHit`:
 
 | Field          | Meaning                                                    |
 | -------------- | ---------------------------------------------------------- |

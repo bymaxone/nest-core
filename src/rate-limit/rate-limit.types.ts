@@ -26,8 +26,8 @@ export interface RateLimitBucketOptions {
   /** The length of the fixed window in seconds, 1 to 86400. */
   readonly windowSeconds: number
   /**
-   * How long a client that passed the limit stays refused, 0 to 86400 seconds. Default 0: it is
-   * refused until the window ends.
+   * The least time a client that passed the limit stays refused, 0 to 86400 seconds; the refusal
+   * never ends before the window does. Default 0: it is refused until the window ends.
    */
   readonly blockSeconds?: number
   /** Default `'client'`. */
@@ -101,7 +101,8 @@ export interface RateLimitHit {
 /**
  * The counter a rate limiter keeps. A fixed window that starts at the first counted request.
  * While a block runs, `hit` neither counts nor extends it. A request past `limit` is refused:
- * with `blockMs` above 0 a block starts, otherwise it is refused until the window ends.
+ * with `blockMs` above 0 a block starts, otherwise it is refused until the window ends. A block
+ * lasts `blockMs`, or until the window ends if that is later.
  */
 export interface IRateLimitStore {
   /** `'memory'` for the bundled store; `'external'` for any shared store. */
@@ -112,7 +113,7 @@ export interface IRateLimitStore {
    * @param key - A lowercase hexadecimal digest.
    * @param windowMs - The length of the window.
    * @param limit - How many requests a window allows.
-   * @param blockMs - How long a client past the limit stays refused; 0 for no block.
+   * @param blockMs - The least time a client past the limit stays refused; 0 for no block.
    */
   hit(key: string, windowMs: number, limit: number, blockMs: number): Promise<RateLimitHit>
   /**

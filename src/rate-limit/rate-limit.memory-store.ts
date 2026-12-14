@@ -35,7 +35,8 @@ export class InMemoryRateLimitStore implements IRateLimitStore {
       held !== undefined && held.windowEndsAt > now ? held : this.open(key, now + windowMs)
     entry.hits += 1
     const isOver = entry.hits > limit
-    if (isOver && blockMs > 0) entry.blockEndsAt = now + blockMs
+    // A block that ended inside a spent window would send its client back to be refused again.
+    if (isOver && blockMs > 0) entry.blockEndsAt = Math.max(now + blockMs, entry.windowEndsAt)
     return answer(entry, now, isOver)
   }
 
