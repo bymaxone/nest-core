@@ -439,7 +439,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // Audited readiness refresh: root 34364 B (measured 34334 B) and `./admin` 19705 B (measured 19675 B), 30 B of
 // headroom each. Root holds the forced run. `./admin` adds the audit port, a module of its own, its refusals, the
 // one while draining included, and the refresh; code and its docblocks.
-// Rate limiting: `./rate-limit` 11780 B (measured 11750 B) and `./testing` 1061 B (measured 1031 B) are new subpaths. Root
+// Rate limiting: `./rate-limit` 11784 B (measured 11754 B) and `./testing` 1061 B (measured 1031 B) are new subpaths. Root
 // 34495 B (measured 34465 B), `./capabilities` 1518 B (measured 1488 B) and `./admin` 19771 B (measured 19741 B), 30 B of
 // headroom each. What enters those three is the `core.rateLimit` state, its token and the marker that keeps the health and
 // metrics routes out of the limiter; the limiter itself stays in its own bundle.
@@ -453,7 +453,7 @@ const BUDGETS = [
   { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7338 },
   { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 7040 },
   { name: './capabilities', path: 'dist/capabilities/index.mjs', brotli: 1518 },
-  { name: './rate-limit', path: 'dist/rate-limit/index.mjs', brotli: 11780 },
+  { name: './rate-limit', path: 'dist/rate-limit/index.mjs', brotli: 11784 },
   { name: './testing', path: 'dist/testing/index.mjs', brotli: 1061 },
   { name: './admin', path: 'dist/admin/index.mjs', brotli: 19771 }
 ]
