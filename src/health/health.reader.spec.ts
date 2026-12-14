@@ -306,6 +306,35 @@ describe('HealthService as a reader', () => {
     expect(seen?.map((check) => check.detail)).toStrictEqual([{ twin: shown }])
   })
 
+  it('keeps the newer observation when a probe started earlier ends last', async () => {
+    let newer: Promise<unknown> | undefined
+    let probed = false
+    let calls = 0
+    const db: IHealthIndicator = {
+      // Probing from the first name read is what starts a second run beside the first.
+      get name() {
+        if (!probed) {
+          probed = true
+          newer = service.checkReadiness()
+        }
+        return 'db'
+      },
+      check: () => {
+        calls += 1
+        if (calls === 1) return Promise.resolve({ status: 'up' as const })
+        return new Promise((resolve) => setTimeout(resolve, 10, { status: 'down' }))
+      }
+    }
+    const { service } = serviceOf(clock, [db])
+
+    const older = service.checkReadiness()
+    await jest.advanceTimersByTimeAsync(10)
+    await Promise.all([older, newer])
+
+    expect(calls).toBe(2)
+    expect((await service.readObservations())?.map((seen) => seen.isUp)).toStrictEqual([true])
+  })
+
   it('answers nothing over kept observations while a built-in is replaced', async () => {
     const { service } = serviceOf(clock, [indicator])
     await service.checkReadiness()

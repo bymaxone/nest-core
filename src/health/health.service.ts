@@ -124,12 +124,10 @@ export class HealthService
   private keepsDetails = false
 
   /**
-   * Counts readiness probes, so an outcome can be ordered against what is
-   * already recorded. Readiness is not called one at a time: an orchestrator's
-   * probe and a load balancer's health check reach this concurrently, and this
-   * feature's own subject — a dependency that hangs until `indicatorTimeoutMs`
-   * elapses — is exactly what makes an earlier probe finish after a later one.
-   * Comparing states alone would then let the stale observation win.
+   * Counts readiness runs, so an outcome can be ordered against what is already
+   * recorded. Concurrent probes share one run, but a `checkReadiness` call made
+   * by indicator code before that run is shared starts another, which can finish
+   * first. Comparing states alone would then let the stale observation win.
    */
   private probeSequence = 0
 
@@ -211,10 +209,9 @@ export class HealthService
     const name = outcome.entry.name
     const previous = this.lastState.get(name)
     // An outcome no newer than the one already recorded describes a moment that
-    // has since been superseded, so it is dropped rather than reported. Without
-    // this a hung dependency writes the sequence backwards: the later probe
-    // reports the recovery, then the earlier one's timeout lands behind it and
-    // reports the dependency down again.
+    // has since been superseded, so it is dropped rather than reported. Probes
+    // share one run, but a `checkReadiness` call made by indicator code before
+    // that run is shared starts another, which can finish first.
     //
     // `<=` rather than `<` also settles the one case where two outcomes share a
     // probe: nothing stops a consumer binding two indicators under the same
@@ -224,9 +221,9 @@ export class HealthService
     // too. Names that differ are unaffected: their first outcome finds no
     // previous entry at all.
     if (previous !== undefined && seq <= previous.seq) {
-      // Runs never overlap, so this is a second indicator under one name in the same probe: the
-      // administration read shows the one that is down, as the aggregate answer counts it.
-      if (!outcome.isUp && previous.observation.isUp) {
+      // Two indicators under one name in one probe: the administration read shows the one that is
+      // down, as the aggregate answer counts it.
+      if (seq === previous.seq && !outcome.isUp && previous.observation.isUp) {
         previous.observation = outcome.observation
       }
       return
