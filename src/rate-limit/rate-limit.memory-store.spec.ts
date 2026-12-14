@@ -33,36 +33,15 @@ async function failedCases(makeStore: () => IRateLimitStore): Promise<string[]> 
   return failed
 }
 
-/** A store that restarts its window on every hit, as a lifetime refreshed per increment does. */
-function refreshingStore(): IRateLimitStore {
-  const held = new Map<string, { hits: number; endsAt: number; blockedUntil: number }>()
-  return {
-    kind: 'external',
-    hit: async (key, windowMs, limit, blockMs): Promise<RateLimitHit> => {
-      const now = Math.floor(performance.now())
-      const kept = held.get(key)
-      const entry =
-        kept !== undefined && (kept.endsAt > now || kept.blockedUntil > now)
-          ? kept
-          : { hits: 0, endsAt: 0, blockedUntil: 0 }
-      held.set(key, entry)
-      const isRunning = entry.blockedUntil > now
-      if (!isRunning) {
-        entry.hits += 1
-        entry.endsAt = now + windowMs
-        if (entry.hits > limit && blockMs > 0) {
-          entry.blockedUntil = now + Math.max(blockMs, windowMs)
-        }
-      }
-      const resetMs = Math.max(0, entry.endsAt - now)
-      return {
-        hits: resetMs > 0 ? entry.hits : 0,
-        resetMs,
-        isBlocked: isRunning || entry.hits > limit,
-        blockResetMs: Math.max(0, entry.blockedUntil - now)
-      }
-    },
-    clear: async (key) => held.delete(key)
+/** A store that answers the whole window left on every hit, as one whose window each hit moves. */
+class MovingWindowStore extends InMemoryRateLimitStore {
+  override async hit(
+    key: string,
+    windowMs: number,
+    limit: number,
+    blockMs: number
+  ): Promise<RateLimitHit> {
+    return { ...(await super.hit(key, windowMs, limit, blockMs)), resetMs: windowMs }
   }
 }
 
@@ -94,8 +73,8 @@ class HexKeyStore extends InMemoryRateLimitStore {
 
 describe('the published store contract', () => {
   // A window that moves with each hit never ends under steady traffic.
-  it('fails a store that restarts its window on every hit, on that rule alone', async () => {
-    expect(await failedCases(refreshingStore)).toStrictEqual([
+  it('fails a store whose window moves with each hit, on that rule alone', async () => {
+    expect(await failedCases(() => new MovingWindowStore())).toStrictEqual([
       'keeps the window where it started, however often it is hit'
     ])
   })
@@ -123,18 +102,6 @@ describe('the published store contract', () => {
     }
 
     expect(await failedCases(() => store)).toContain('allows exactly the limit when the hits race')
-  })
-})
-
-describe('the store that restarts its window', () => {
-  // It must break the one rule it is there to break, whatever fraction the process clock reads.
-  it('answers no more time than the window on a fractional clock reading', async () => {
-    const clock = jest.spyOn(performance, 'now').mockReturnValue(12345.678901)
-    try {
-      expect((await refreshingStore().hit('k', 60_000, 1, 0)).resetMs).toBe(60_000)
-    } finally {
-      clock.mockRestore()
-    }
   })
 })
 
