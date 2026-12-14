@@ -23,10 +23,30 @@ describe('redactCredentials', () => {
   })
 
   it.each([
+    'GET /auth?password=hunter2 failed',
+    'GET /auth?user=a&token=abc123',
+    'Server=db;Pwd=hunter2',
+    'host=db API_KEY=abc123',
+    'secret=abc123 rejected',
+    'https://host/cb?access_token=abc123',
+    'client_secret=abc123',
+    'x-api-key=abc123',
+    'header Authorization: Basic dXNlcg==',
+    '{"authorization":"abc123"}',
+    'sent BEARER abc123 upstream'
+  ])('replaces the whole of %s, which has no URL userinfo', (text) => {
+    expect(redactCredentials(text)).toBe('[redacted]')
+  })
+
+  it.each([
     'connection refused',
     'https://host:443/path',
     'mail user@example.com',
-    'user@host: see https://docs'
+    'user@host: see https://docs',
+    'password authentication failed for user "app"',
+    'token expired',
+    'mytoken=1',
+    'expected a bearer'
   ])('keeps %s', (text) => {
     expect(redactCredentials(text)).toBe(text)
   })

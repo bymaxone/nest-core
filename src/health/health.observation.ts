@@ -1,7 +1,7 @@
 /**
  * @fileoverview What the readiness aggregator remembers of the last run of a check, and the filter an
- * indicator's `details` pass through before they are kept: bounded, scalar, and with no URL that
- * carries credentials.
+ * indicator's `details` pass through before they are kept: bounded, scalar, and with no text that
+ * may hold a credential.
  * @layer Utility
  */
 import { frozen } from '../object-prototype'
@@ -38,18 +38,23 @@ export interface CheckObservation {
   readonly detail?: CheckDetail
 }
 
+// A secret parameter after `?`, `&`, `;`, a space or the start, a `Bearer` token, or an
+// `Authorization` value. The name may carry a prefix such as `access_` or `x-`.
+const NAMED_CREDENTIAL =
+  /(?:^|[?&;\s])(?:[\w-]*[_-])?(?:password|pwd|token|secret|api[_-]?key)=|\bbearer\s+\S|\bauthorization["']?\s*[:=]/i
+
 /**
- * Whether a string may hold a URL with credentials: an `@` anywhere after a `://`. A password may
- * hold `/`, `?`, `#` or a space unencoded, so no character ends the search.
+ * Whether a string may hold a credential: a named one, or an `@` anywhere after a `://`. A password
+ * in a URL may hold `/`, `?`, `#` or a space unencoded, so no character ends that search.
  */
 function holdsCredentials(text: string): boolean {
   const scheme = text.indexOf('://')
-  return scheme !== -1 && text.indexOf('@', scheme) !== -1
+  return (scheme !== -1 && text.indexOf('@', scheme) !== -1) || NAMED_CREDENTIAL.test(text)
 }
 
 /**
- * Replace a string that may hold a URL with credentials. Applied before any truncation: a cut that
- * removed the `@` would leave the credentials unrecognizable and served.
+ * Replace a string that may hold a credential. Applied before any truncation: a cut that removed
+ * what marks the credential would leave it unrecognizable and served.
  *
  * @param text - Any text a driver or an indicator authored.
  * @returns The text, or `"[redacted]"`.

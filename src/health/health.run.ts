@@ -175,6 +175,8 @@ function rejected(
 ): IndicatorOutcome {
   const whole = rejectionMessage(reason)
   const message = truncated(whole)
+  // The sink and the log line usually end in a log, so they get the message redacted.
+  const redacted = truncated(redactCredentials(whole))
   return outcomeOf({
     entry: exposeErrors
       ? { name, status: 'down', details: { error: message } }
@@ -183,10 +185,10 @@ function rejected(
       ...observed(name, latencyMs),
       isUp: false,
       cause: 'rejected',
-      reason: truncated(redactCredentials(whole))
+      reason: redacted
     }),
     isUp: false,
-    cause: { kind: 'rejected', message }
+    cause: { kind: 'rejected', message: redacted }
   })
 }
 

@@ -922,6 +922,9 @@ transition is not recorded twice. The sink receives the cause as structured data
 | `rejected`      | The indicator rejected or threw.                   | `message`   |
 | `timed-out`     | The aggregator gave up after `indicatorTimeoutMs`. | `timeoutMs` |
 
+`message` reads `[redacted]` when it may hold a credential, in the event and in the logged line. The
+forms are those of `detail` under [reading readiness in detail](#reading-readiness-in-detail).
+
 Every transition also carries `durationMs`, how long the check took.
 
 `timed-out` cannot be observed anywhere else: an abandoned indicator is never told, and a hung
@@ -2520,7 +2523,8 @@ The read is for a platform administrator and takes no tenant: the checks are tho
 
 It reports the last observation of each check and runs the checks only when none has been observed
 yet, so a dashboard that polls adds no load on a dependency. A probe, or the first read, refreshes
-it. `readReadiness({ signal })` stops waiting when the signal aborts; a run shared with a probe
+it. With nothing probing readiness, every later read serves that first observation; each check's
+`checkedAt` shows its age. `readReadiness({ signal })` stops waiting when the signal aborts; a run shared with a probe
 goes on. It rejects with `503 BYMAX_READINESS_UNAVAILABLE` when the runtime-integrity guard
 refuses.
 
@@ -2531,21 +2535,24 @@ read when there is no check), `isDraining` and `checks`, in declared order. With
 Indicators that share a name make one entry: the first one declared that is down, or the first one
 declared when all of them are up.
 
-| Check field       | On                | Meaning                                                                                          |
-| ----------------- | ----------------- | ------------------------------------------------------------------------------------------------ |
-| `name`, `status`  | every check       | `up`, `degraded` or `down`.                                                                      |
-| `latencyMs`       | every check       | Whole milliseconds on a monotonic clock; the timeout bound for `timed-out`.                      |
-| `checkedAt`       | every check       | When its outcome was had.                                                                        |
-| `degradedAboveMs` | `up`, `degraded`  | The threshold it is held to; a `latencyMs` above it is `degraded`.                               |
-| `cause`           | `down`            | `rejected`, `reported-down` or `timed-out`.                                                      |
-| `timeoutMs`       | `timed-out`       | `health.indicatorTimeoutMs`.                                                                     |
-| `reason`          | `rejected`        | The top-level message, at most 300 characters; `[redacted]` when it may hold a credentialed URL. |
-| `detail`          | when there is one | The indicator's `details`, filtered.                                                             |
+| Check field       | On                | Meaning                                                                                    |
+| ----------------- | ----------------- | ------------------------------------------------------------------------------------------ |
+| `name`, `status`  | every check       | `up`, `degraded` or `down`.                                                                |
+| `latencyMs`       | every check       | Whole milliseconds on a monotonic clock; the timeout bound for `timed-out`.                |
+| `checkedAt`       | every check       | When its outcome was had.                                                                  |
+| `degradedAboveMs` | `up`, `degraded`  | The threshold it is held to; a `latencyMs` above it is `degraded`.                         |
+| `cause`           | `down`            | `rejected`, `reported-down` or `timed-out`.                                                |
+| `timeoutMs`       | `timed-out`       | `health.indicatorTimeoutMs`.                                                               |
+| `reason`          | `rejected`        | The top-level message, at most 300 characters; `[redacted]` when it may hold a credential. |
+| `detail`          | when there is one | The indicator's `details`, filtered.                                                       |
 
 `detail` keeps the first 20 own fields whose value is a string, a finite number, a boolean or
 `null`; a non-finite number is dropped, a string is cut to 200 characters, and nested objects,
-functions and field names over 200 characters are dropped. A string value with an `@` after a
-`://` reads `[redacted]`, since it may hold credentials. `details` that cannot be read leave the field out.
+functions and field names over 200 characters are dropped. A string value that may hold a credential reads
+`[redacted]`: an `@` after a `://`; a `password`, `pwd`, `token`, `secret` or `api_key` parameter,
+with or without a prefix such as `access_`, after `?`, `&`, `;`, a space or at the start; a
+`Bearer` token; or an `Authorization` value. Names are matched in any case. It is a filter for the
+common forms, not a guarantee, so an indicator should not put secrets in what it reports. `details` that cannot be read leave the field out.
 
 ```ts
 BymaxCoreAdminModule.forRoot({
