@@ -14,7 +14,7 @@ heading here.
 
 ### Added
 
-- Two new subpaths. `./rate-limit` limits HTTP requests by named buckets:
+- `./rate-limit` limits HTTP requests by named buckets:
   `BymaxRateLimitModule`, `@RateLimit()`, `@SkipRateLimit()`, a store port the application binds
   (`BYMAX_RATE_LIMIT_STORE`), an optional identity port and `InMemoryRateLimitStore`. A request past
   its limit answers `429` with `Retry-After`. It is off until `enabled: true`. `./testing` holds the
