@@ -576,7 +576,7 @@ export class HealthService
    *
    * @param outcomes - The outcomes, in declared order.
    * @param seq - The probe that produced them.
-   * @returns The aggregated health response, cached for the next probe.
+   * @returns The aggregated health response, cached for the next probe when no later run has started.
    */
   private publish(outcomes: readonly IndicatorOutcome[], seq: number): HealthResponse {
     const entries: HealthCheckEntry[] = []
@@ -592,7 +592,8 @@ export class HealthService
     const checks = frozen(entries)
     const status = allUp ? 'ok' : 'error'
     const response = outcomeOf<HealthResponse>({ status, checks })
-    this.cached = { at: performance.now(), response }
+    // A run started earlier never replaces the answer of one started later.
+    if (seq === this.probeSequence) this.cached = { at: performance.now(), response }
     this.refusing = false
     return response
   }
