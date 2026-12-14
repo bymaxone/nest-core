@@ -36,7 +36,10 @@ export function invalidAdminQuery(parameter: string, reason: string): HttpExcept
 /** No audit sink is bound, so the action did not run. Status 503. */
 export const BYMAX_ADMIN_AUDIT_UNAVAILABLE = 'BYMAX_ADMIN_AUDIT_UNAVAILABLE'
 
-/** The audit sink threw or did not answer in time, so the action did not run. Status 503. */
+/**
+ * The audit sink threw or did not answer in time. On `requested` the action does not run and the call
+ * answers 503; on an outcome write the code is only logged.
+ */
 export const BYMAX_ADMIN_AUDIT_FAILED = 'BYMAX_ADMIN_AUDIT_FAILED'
 
 /** The actor of an action is missing or malformed. Status 400. */

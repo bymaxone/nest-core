@@ -1,7 +1,7 @@
 /**
  * @fileoverview The detailed readiness read and its audited refresh. It reports what the readiness
- * aggregator observed and derives `degraded` from each check's latency; the public probe is not
- * touched. Mount it behind an administrator check.
+ * aggregator observed and derives `degraded` from each check's latency. A refresh feeds the answer
+ * the public probe serves; a read does not. Mount it behind an administrator check.
  * @layer Service
  */
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common'

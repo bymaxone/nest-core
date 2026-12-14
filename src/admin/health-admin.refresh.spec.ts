@@ -52,11 +52,15 @@ class Sink implements IAdminAuditSink {
 function adminOf(
   indicators: IHealthIndicator[],
   sink: IAdminAuditSink | undefined,
-  core: NonNullable<BymaxCoreModuleOptions['health']> = {}
+  core: NonNullable<BymaxCoreModuleOptions['health']> = {},
+  auditTimeoutMs?: number
 ): { admin: HealthAdminService; health: HealthService } {
   const options = normalizeCoreOptions({ health: { readinessCacheMs: 60_000, ...core } })
   const health = new HealthService(indicators, options)
-  const resolved = resolveCoreAdminOptions({ runtime: RUNTIME })
+  const resolved = resolveCoreAdminOptions({
+    runtime: RUNTIME,
+    ...(auditTimeoutMs === undefined ? {} : { auditTimeoutMs })
+  })
   return { admin: new HealthAdminService(resolved, options, health, sink), health }
 }
 
@@ -82,6 +86,7 @@ describe('HealthAdminService.refreshReadiness', () => {
   })
 
   afterEach(() => {
+    jest.useRealTimers()
     restorePromise()
     jest.restoreAllMocks()
   })
@@ -199,7 +204,22 @@ describe('HealthAdminService.refreshReadiness', () => {
     expect(sink.outcomes()).toStrictEqual(['requested', 'failed'])
   })
 
-  it('reports the audit time limit it holds writes to', () => {
+  it('gives up on a sink at the configured audit time limit', async () => {
+    jest.useFakeTimers()
+    const mute: IAdminAuditSink = { record: () => new Promise<void>(() => undefined) }
+    const { admin } = adminOf([db], mute, {}, 500)
+    let answer: unknown
+
+    void refusalOf(admin.refreshReadiness({ actor: ACTOR })).then((value) => (answer = value))
+    await jest.advanceTimersByTimeAsync(499)
+    expect(answer).toBeUndefined()
+    await jest.advanceTimersByTimeAsync(1)
+
+    expect(answer).toStrictEqual([503, BYMAX_ADMIN_AUDIT_FAILED])
+    expect(db.calls).toBe(0)
+  })
+
+  it('reports the default audit time limit', () => {
     const { admin } = adminOf([db], sink)
 
     expect(admin.describeConfig().auditTimeoutMs).toBe(2000)
