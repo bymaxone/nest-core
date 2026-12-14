@@ -44,8 +44,9 @@ export type HealthTransitionCause =
       /** The indicator rejected, or threw synchronously. */
       readonly kind: 'rejected'
       /**
-       * The rejection's top-level message, truncated to 300 characters. Never
-       * the raw error, its stack, or any nested cause.
+       * The rejection's top-level message, truncated to 300 characters, or
+       * `"[redacted]"` when it may hold a credential. Never the raw error, its
+       * stack, or any nested cause.
        *
        * This reaches the sink whether or not `health.exposeIndicatorErrors` is
        * set: that option governs what is written into the HTTP response, which

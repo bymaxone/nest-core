@@ -56,14 +56,13 @@ function truncated(message: string): string {
  * The result is written to the logger, not to the readiness response. An
  * indicator usually does not author this text — it lets a driver's error
  * propagate, and driver errors carry hosts, ports and sometimes credentials —
- * so bounding it is not enough to make it safe to serve. Where it goes is what
- * makes it safe.
+ * so it reads `[redacted]` when it may hold one, and is never served.
  *
  * @param reason - Whatever was thrown or rejected with.
  * @returns At most 300 characters.
  */
 export function summarizeRejection(reason: unknown): string {
-  return truncated(rejectionMessage(reason))
+  return truncated(redactCredentials(rejectionMessage(reason)))
 }
 
 /**
@@ -175,6 +174,8 @@ function rejected(
 ): IndicatorOutcome {
   const whole = rejectionMessage(reason)
   const message = truncated(whole)
+  // The sink and the log line usually end in a log, so they get the message redacted.
+  const redacted = truncated(redactCredentials(whole))
   return outcomeOf({
     entry: exposeErrors
       ? { name, status: 'down', details: { error: message } }
@@ -183,10 +184,10 @@ function rejected(
       ...observed(name, latencyMs),
       isUp: false,
       cause: 'rejected',
-      reason: truncated(redactCredentials(whole))
+      reason: redacted
     }),
     isUp: false,
-    cause: { kind: 'rejected', message }
+    cause: { kind: 'rejected', message: redacted }
   })
 }
 

@@ -335,11 +335,14 @@ export class HealthService
    * @param error - Whatever the sink threw or rejected with.
    */
   private reportSinkFailure(error: unknown): void {
+    const message = summarizeRejection(error)
+    // The thrown error would carry the redacted text back into the line as its cause.
+    const options = message === '[redacted]' ? undefined : { cause: asHostError(error) }
     this.writeLine(
       {
         event: 'CORE_HEALTH_SINK_FAILED',
         message: 'The transition sink threw and was ignored',
-        err: new Error(summarizeRejection(error), { cause: asHostError(error) })
+        err: new Error(message, options)
       },
       true
     )

@@ -36,6 +36,13 @@ heading here.
   **Apply to a derived backend:** nothing, unless a contributor builds either value from input that
   can carry such characters; trim it at the source.
 
+- A readiness failure message that may hold a credential now reads `[redacted]`. This covers the
+  health transition sink, the `CORE_HEALTH_DOWN` and `CORE_HEALTH_SINK_FAILED` lines and the `reason` and `detail` of the detailed
+  readiness read; `details.error` under `health.exposeIndicatorErrors` is unchanged.
+
+  **Apply to a derived backend:** nothing, unless an alert or a test matches the text of such a
+  message; match the check name and `cause.kind` instead. A redacted sink failure also carries no `err.cause`.
+
 ### Fixed
 
 - A readiness run started by indicator code while another was starting no longer has its answer

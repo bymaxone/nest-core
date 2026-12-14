@@ -38,8 +38,8 @@ export interface ReadinessDownCheck {
   /** The bound that elapsed, for `timed-out`. */
   readonly timeoutMs?: number
   /**
-   * For `rejected`: the top-level message, at most 300 characters, or `"[redacted]"` when it holds a
-   * URL with credentials (an `@` after a `://`). It may carry hosts and ports.
+   * For `rejected`: the top-level message, at most 300 characters, or `"[redacted]"` when it may
+   * hold a credential. It may carry hosts and ports.
    */
   readonly reason?: string
   /** The indicator's `details`, filtered to scalar values. */

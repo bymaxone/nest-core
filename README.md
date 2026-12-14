@@ -922,6 +922,9 @@ transition is not recorded twice. The sink receives the cause as structured data
 | `rejected`      | The indicator rejected or threw.                   | `message`   |
 | `timed-out`     | The aggregator gave up after `indicatorTimeoutMs`. | `timeoutMs` |
 
+`message`, and the logged line's `err`, read `[redacted]` when it may hold a credential. The
+forms are those of `detail` under [reading readiness in detail](#reading-readiness-in-detail).
+
 Every transition also carries `durationMs`, how long the check took.
 
 `timed-out` cannot be observed anywhere else: an abandoned indicator is never told, and a hung
@@ -987,7 +990,7 @@ Every operational line this package writes through Nest's `Logger` is an object 
 `{ event: 'CORE_<EVENT>', message: '<short text>', ...fields }`, where the fields are numbers or names
 the application chose. `@bymax-one/nest-logger` 1.4.23 or later writes the object as structured fields,
 so an alert matches on `event`; with another logger the object reaches it as it is. Match on `event`,
-not on the text. `message` is this package's own text: what code of yours threw goes under `err`, for your logger to treat as your data, and never inside `message`. Something that is not an `Error` (a string, an object) is carried as a `NonErrorThrownError` with the value as its `cause`; a string is also its message (your text, cut at 500 characters), and any other value gives a message that names only its type (a number as itself). The exception is `CORE_HEALTH_DOWN`, whose `err` is a new `Error` that carries only the indicator's summarized text and has no `cause`. `routes` and `entries` list what a warning is about (operation keys such as `GET /users/{id}`, contributed components), with the rest elided as `, and <n> more`. Each listed item is written for a log line: a control, format, lone-surrogate, line-separator or paragraph-separator character (the Unicode categories `Cc`, `Cf`, `Cs`, `Zl` and `Zp`) is written as `\uXXXX`, or `\u{X}` beyond the Basic Multilingual Plane, and an item over 200 characters is cut and ends with `…`. Every line this package writes goes through your logger and a logger that throws is absorbed, so a failing logger never changes what a probe, the shutdown deadline or a boot does; a rejection of an `async` logger method is not caught here: Nest's `Logger` does not await it, so it is an unhandled rejection that ends the process unless your application handles `unhandledRejection`, and the logger you install should not be `async`.
+not on the text. `message` is this package's own text: what code of yours threw goes under `err`, for your logger to treat as your data, and never inside `message`. Something that is not an `Error` (a string, an object) is carried as a `NonErrorThrownError` with the value as its `cause`; a string is also its message (your text, cut at 500 characters), and any other value gives a message that names only its type (a number as itself). The exception is `CORE_HEALTH_DOWN`, whose `err` is a new `Error` that carries only the indicator's summarized text and has no `cause`; a `CORE_HEALTH_SINK_FAILED` whose `err` reads `[redacted]` has none either. `routes` and `entries` list what a warning is about (operation keys such as `GET /users/{id}`, contributed components), with the rest elided as `, and <n> more`. Each listed item is written for a log line: a control, format, lone-surrogate, line-separator or paragraph-separator character (the Unicode categories `Cc`, `Cf`, `Cs`, `Zl` and `Zp`) is written as `\uXXXX`, or `\u{X}` beyond the Basic Multilingual Plane, and an item over 200 characters is cut and ends with `…`. Every line this package writes goes through your logger and a logger that throws is absorbed, so a failing logger never changes what a probe, the shutdown deadline or a boot does; a rejection of an `async` logger method is not caught here: Nest's `Logger` does not await it, so it is an unhandled rejection that ends the process unless your application handles `unhandledRejection`, and the logger you install should not be `async`.
 
 A boot error about something you declared has a message that is this package's own text, with what you declared as properties of the error. A string property, or each string of a list, is written out and cut, and a list keeps its first ten items and ends with `and <n> more`. Match on those, not on the message; what your contributor threw is its `cause`.
 
@@ -1013,27 +1016,27 @@ A boot error about something you declared has a message that is this package's o
 | `label`                | a `metrics.defaultLabels` value that is not a string                                   | the label name                                |
 | `count`                | `Object.prototype` holding a name outside the standard ones, or a changed standard one | how many names or changes                     |
 
-| `event`                            | Level | When                                                                                                                                                                                            | Fields                               |
-| ---------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `CORE_IDEMPOTENCY_SCOPE_FAILED`    | warn  | The `scope` function threw; the request is answered `503`.                                                                                                                                      | `err`                                |
-| `CORE_IDEMPOTENCY_STORE_FAILED`    | warn  | The store failed to claim a key and the route is fail-open, so the handler runs unprotected.                                                                                                    | `err`                                |
-| `CORE_IDEMPOTENCY_COMPLETE_FAILED` | warn  | The answer could not be stored; it is sent, and the claim ends with its lease.                                                                                                                  | `err`                                |
-| `CORE_IDEMPOTENCY_RELEASE_FAILED`  | warn  | The claim could not be released; it ends with its lease.                                                                                                                                        | `err`                                |
-| `CORE_IDEMPOTENCY_BODY_TOO_LARGE`  | warn  | A stored answer went over `maxBodyBytes`, so it is kept without a body and a repeat answers `409`. Written once per such answer, with no body content.                                          | (none)                               |
-| `CORE_HEALTH_DOWN`                 | warn  | A health check changed from up to down, or was first seen down; `cause` says why (`rejected`, `timed-out` or `reported-down`). Not written when a `BYMAX_HEALTH_TRANSITION_SINK` is bound.      | `check`, `cause`, `timeoutMs`, `err` |
-| `CORE_HEALTH_RUNTIME_ALTERED`      | warn  | A promise built-in was replaced or given a `then` after load, so readiness answers not ready with a `runtime` check down. Written once until a probe answers normally again, whatever the sink. | `check`                              |
-| `CORE_HEALTH_RECOVERED`            | log   | A health check that had been down is reachable again. Not written when a `BYMAX_HEALTH_TRANSITION_SINK` is bound.                                                                               | `check`                              |
-| `CORE_HEALTH_SINK_FAILED`          | warn  | The bound health transition sink threw or rejected; the probe is unaffected. `err` is a new `Error` whose `cause` is what the sink threw (a `NonErrorThrownError` when it is not an `Error`).   | `err`                                |
-| `CORE_ADMIN_UNKNOWN_CHECK`         | warn  | `health.degradedAboveMsByCheck` of the administration module names no registered check. Written once at boot.                                                                                   | `checks`                             |
-| `CORE_HANDLER_LATE_ERROR`          | error | A handler threw after its request was answered `504`; the handler's own error is `err`, or a `NonErrorThrownError` holding what it threw as `cause`.                                            | `err`                                |
-| `CORE_SHUTDOWN_DEADLINE`           | error | Shutdown did not finish within `shutdown.deadlineMs`; the process exits with code `1`.                                                                                                          | `deadlineMs`                         |
-| `CORE_METRICS_RUNTIME_ALTERED`     | warn  | A built-in was replaced or given a `then` after load, so scrapes answer `503`. Written once until a scrape passes again.                                                                        | (none)                               |
-| `CORE_METRICS_SCRAPE_SLOW`         | warn  | A metrics collection is past `metrics.scrapeTimeoutMs`; scrapes answer `503` until it ends.                                                                                                     | `timeoutMs`                          |
-| `CORE_METRICS_CONTRIBUTORS`        | log   | Contributors registered their metrics at boot; their labels follow.                                                                                                                             | `contributors`, `labels`             |
-| `CORE_OPENAPI_SERVED`              | log   | The OpenAPI document was mounted.                                                                                                                                                               | `path`, `jsonPath`                   |
-| `CORE_OPENAPI_PRODUCTION_REFUSED`  | warn  | The OpenAPI document was requested in production and is never served there.                                                                                                                     |                                      |
-| `CORE_OPENAPI_UNSECURED`           | warn  | Operations state no security requirement while others in the document do.                                                                                                                       | `operations`, `routes`               |
-| `CORE_OPENAPI_COMPONENT_CONFLICT`  | warn  | A library contributed a component the document already defines; the contributed one is not served.                                                                                              | `components`, `entries`              |
+| `event`                            | Level | When                                                                                                                                                                                                                                        | Fields                               |
+| ---------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `CORE_IDEMPOTENCY_SCOPE_FAILED`    | warn  | The `scope` function threw; the request is answered `503`.                                                                                                                                                                                  | `err`                                |
+| `CORE_IDEMPOTENCY_STORE_FAILED`    | warn  | The store failed to claim a key and the route is fail-open, so the handler runs unprotected.                                                                                                                                                | `err`                                |
+| `CORE_IDEMPOTENCY_COMPLETE_FAILED` | warn  | The answer could not be stored; it is sent, and the claim ends with its lease.                                                                                                                                                              | `err`                                |
+| `CORE_IDEMPOTENCY_RELEASE_FAILED`  | warn  | The claim could not be released; it ends with its lease.                                                                                                                                                                                    | `err`                                |
+| `CORE_IDEMPOTENCY_BODY_TOO_LARGE`  | warn  | A stored answer went over `maxBodyBytes`, so it is kept without a body and a repeat answers `409`. Written once per such answer, with no body content.                                                                                      | (none)                               |
+| `CORE_HEALTH_DOWN`                 | warn  | A health check changed from up to down, or was first seen down; `cause` says why (`rejected`, `timed-out` or `reported-down`). Not written when a `BYMAX_HEALTH_TRANSITION_SINK` is bound.                                                  | `check`, `cause`, `timeoutMs`, `err` |
+| `CORE_HEALTH_RUNTIME_ALTERED`      | warn  | A promise built-in was replaced or given a `then` after load, so readiness answers not ready with a `runtime` check down. Written once until a probe answers normally again, whatever the sink.                                             | `check`                              |
+| `CORE_HEALTH_RECOVERED`            | log   | A health check that had been down is reachable again. Not written when a `BYMAX_HEALTH_TRANSITION_SINK` is bound.                                                                                                                           | `check`                              |
+| `CORE_HEALTH_SINK_FAILED`          | warn  | The bound health transition sink threw or rejected; the probe is unaffected. `err` is a new `Error` whose `cause` is what the sink threw (a `NonErrorThrownError` when it is not an `Error`), left out when the message reads `[redacted]`. | `err`                                |
+| `CORE_ADMIN_UNKNOWN_CHECK`         | warn  | `health.degradedAboveMsByCheck` of the administration module names no registered check. Written once at boot.                                                                                                                               | `checks`                             |
+| `CORE_HANDLER_LATE_ERROR`          | error | A handler threw after its request was answered `504`; the handler's own error is `err`, or a `NonErrorThrownError` holding what it threw as `cause`.                                                                                        | `err`                                |
+| `CORE_SHUTDOWN_DEADLINE`           | error | Shutdown did not finish within `shutdown.deadlineMs`; the process exits with code `1`.                                                                                                                                                      | `deadlineMs`                         |
+| `CORE_METRICS_RUNTIME_ALTERED`     | warn  | A built-in was replaced or given a `then` after load, so scrapes answer `503`. Written once until a scrape passes again.                                                                                                                    | (none)                               |
+| `CORE_METRICS_SCRAPE_SLOW`         | warn  | A metrics collection is past `metrics.scrapeTimeoutMs`; scrapes answer `503` until it ends.                                                                                                                                                 | `timeoutMs`                          |
+| `CORE_METRICS_CONTRIBUTORS`        | log   | Contributors registered their metrics at boot; their labels follow.                                                                                                                                                                         | `contributors`, `labels`             |
+| `CORE_OPENAPI_SERVED`              | log   | The OpenAPI document was mounted.                                                                                                                                                                                                           | `path`, `jsonPath`                   |
+| `CORE_OPENAPI_PRODUCTION_REFUSED`  | warn  | The OpenAPI document was requested in production and is never served there.                                                                                                                                                                 |                                      |
+| `CORE_OPENAPI_UNSECURED`           | warn  | Operations state no security requirement while others in the document do.                                                                                                                                                                   | `operations`, `routes`               |
+| `CORE_OPENAPI_COMPONENT_CONFLICT`  | warn  | A library contributed a component the document already defines; the contributed one is not served.                                                                                                                                          | `components`, `entries`              |
 
 ## 📈 Metrics
 
@@ -2520,7 +2523,8 @@ The read is for a platform administrator and takes no tenant: the checks are tho
 
 It reports the last observation of each check and runs the checks only when none has been observed
 yet, so a dashboard that polls adds no load on a dependency. A probe, or the first read, refreshes
-it. `readReadiness({ signal })` stops waiting when the signal aborts; a run shared with a probe
+it. With nothing probing readiness, every later read serves that first observation; each check's
+`checkedAt` shows its age. `readReadiness({ signal })` stops waiting when the signal aborts; a run shared with a probe
 goes on. It rejects with `503 BYMAX_READINESS_UNAVAILABLE` when the runtime-integrity guard
 refuses.
 
@@ -2531,21 +2535,24 @@ read when there is no check), `isDraining` and `checks`, in declared order. With
 Indicators that share a name make one entry: the first one declared that is down, or the first one
 declared when all of them are up.
 
-| Check field       | On                | Meaning                                                                                          |
-| ----------------- | ----------------- | ------------------------------------------------------------------------------------------------ |
-| `name`, `status`  | every check       | `up`, `degraded` or `down`.                                                                      |
-| `latencyMs`       | every check       | Whole milliseconds on a monotonic clock; the timeout bound for `timed-out`.                      |
-| `checkedAt`       | every check       | When its outcome was had.                                                                        |
-| `degradedAboveMs` | `up`, `degraded`  | The threshold it is held to; a `latencyMs` above it is `degraded`.                               |
-| `cause`           | `down`            | `rejected`, `reported-down` or `timed-out`.                                                      |
-| `timeoutMs`       | `timed-out`       | `health.indicatorTimeoutMs`.                                                                     |
-| `reason`          | `rejected`        | The top-level message, at most 300 characters; `[redacted]` when it may hold a credentialed URL. |
-| `detail`          | when there is one | The indicator's `details`, filtered.                                                             |
+| Check field       | On                | Meaning                                                                                    |
+| ----------------- | ----------------- | ------------------------------------------------------------------------------------------ |
+| `name`, `status`  | every check       | `up`, `degraded` or `down`.                                                                |
+| `latencyMs`       | every check       | Whole milliseconds on a monotonic clock; the timeout bound for `timed-out`.                |
+| `checkedAt`       | every check       | When its outcome was had.                                                                  |
+| `degradedAboveMs` | `up`, `degraded`  | The threshold it is held to; a `latencyMs` above it is `degraded`.                         |
+| `cause`           | `down`            | `rejected`, `reported-down` or `timed-out`.                                                |
+| `timeoutMs`       | `timed-out`       | `health.indicatorTimeoutMs`.                                                               |
+| `reason`          | `rejected`        | The top-level message, at most 300 characters; `[redacted]` when it may hold a credential. |
+| `detail`          | when there is one | The indicator's `details`, filtered.                                                       |
 
 `detail` keeps the first 20 own fields whose value is a string, a finite number, a boolean or
 `null`; a non-finite number is dropped, a string is cut to 200 characters, and nested objects,
-functions and field names over 200 characters are dropped. A string value with an `@` after a
-`://` reads `[redacted]`, since it may hold credentials. `details` that cannot be read leave the field out.
+functions and field names over 200 characters are dropped. A string value that may hold a credential reads
+`[redacted]`: an `@` after a `://`; a name ending in `password`, `pwd`, `token`, `secret` or
+`api_key` followed by `=` or `:` and a value, JSON included; a `Bearer` token; or an
+`Authorization` value. Names match in any case. It is a filter for the
+common forms, not a guarantee, so an indicator should not put secrets in what it reports. `details` that cannot be read leave the field out.
 
 ```ts
 BymaxCoreAdminModule.forRoot({

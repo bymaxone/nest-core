@@ -23,10 +23,52 @@ describe('redactCredentials', () => {
   })
 
   it.each([
+    'GET /auth?password=hunter2 failed',
+    'GET /auth?user=a&token=abc123',
+    'Server=db;Pwd=hunter2',
+    'host=db API_KEY=abc123',
+    'secret=abc123 rejected',
+    'https://host/cb?access_token=abc123',
+    'client_secret=abc123',
+    'x-api-key=abc123',
+    'apikey=abc123',
+    'GET /cb?accessToken=abc123',
+    'PGPASSWORD=hunter2 pg_dump',
+    'spring.datasource.password=hunter2',
+    'mytoken=1',
+    'header Authorization: Basic dXNlcg==',
+    '{"authorization":"abc123"}',
+    'sent BEARER abc123 upstream',
+    'sent Bearer  abc123 upstream',
+    'header authorization : abc123',
+    'invalid options (host=db,password=hunter2)',
+    'user=a,password=b',
+    'options {pwd=abc}',
+    "dsn 'token=abc'",
+    '{"password":"hunter2"}',
+    "{ secret: 'abc' }",
+    'password: hunter2',
+    'token: abc',
+    '(using password: hunter2)',
+    'password: YESterday',
+    'host=db password=no)Xy9',
+    'token=yes)Xy9',
+    "Access denied for user 'app'@'db' (using password: YES)"
+  ])('replaces the whole of %s, which has no URL userinfo', (text) => {
+    expect(redactCredentials(text)).toBe('[redacted]')
+  })
+
+  it.each([
     'connection refused',
     'https://host:443/path',
     'mail user@example.com',
-    'user@host: see https://docs'
+    'user@host: see https://docs',
+    'password authentication failed for user "app"',
+    'token expired',
+    'passwords: 3 rejected',
+    'expected a bearer',
+    'missing password:',
+    'GET /auth?password='
   ])('keeps %s', (text) => {
     expect(redactCredentials(text)).toBe(text)
   })
