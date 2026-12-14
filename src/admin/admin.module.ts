@@ -11,6 +11,7 @@ import { DiscoveryModule } from '@nestjs/core'
 import { resolveCoreAdminOptions } from './admin.options'
 import type { BymaxCoreAdminModuleOptions } from './admin.options'
 import { BYMAX_CORE_ADMIN_OPTIONS } from './admin.tokens'
+import { HealthAdminService } from './health-admin.service'
 import { RouteCatalogueService } from './route-catalogue.service'
 import { RouteCatalogueStore } from './route-catalogue.store'
 import { RuntimeDescriptionService } from './runtime-description.service'
@@ -30,10 +31,20 @@ export interface BymaxCoreAdminModuleAsyncOptions {
 }
 
 /** What both registrations provide besides the options. */
-const SERVICES = [RuntimeDescriptionService, RouteCatalogueStore, RouteCatalogueService]
+const SERVICES = [
+  RuntimeDescriptionService,
+  RouteCatalogueStore,
+  RouteCatalogueService,
+  HealthAdminService
+]
 
 /** What both registrations export. */
-const EXPORTS = [BYMAX_CORE_ADMIN_OPTIONS, RuntimeDescriptionService, RouteCatalogueService]
+const EXPORTS = [
+  BYMAX_CORE_ADMIN_OPTIONS,
+  RuntimeDescriptionService,
+  RouteCatalogueService,
+  HealthAdminService
+]
 
 /**
  * Read-only administration services. It imports `DiscoveryModule` itself: the route catalogue reads

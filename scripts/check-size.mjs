@@ -431,8 +431,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // (measured 16231 B), 30 B of headroom each. Root holds the preparation record and its token. `./admin` holds the OpenAPI
 // document build it shares with the mount and the printable and length checks of every copied string, so it is larger
 // than `./openapi`.
+// Detailed readiness read: root 34054 B (measured 34024 B) and `./admin` 18581 B (measured 18551 B), 30 B of
+// headroom each. Root holds the check observation, the run that fills it, the reader token and the duration
+// histogram; `./admin` holds the health admin service and its threshold options.
 const BUDGETS = [
-  { name: '. (root)', path: 'dist/index.mjs', brotli: 32699 },
+  { name: '. (root)', path: 'dist/index.mjs', brotli: 34054 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
   { name: './health', path: 'dist/health/index.mjs', brotli: 0.5 * 1024 },
   { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11996 },
@@ -441,7 +444,7 @@ const BUDGETS = [
   { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7338 },
   { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 7040 },
   { name: './capabilities', path: 'dist/capabilities/index.mjs', brotli: 1456 },
-  { name: './admin', path: 'dist/admin/index.mjs', brotli: 16261 }
+  { name: './admin', path: 'dist/admin/index.mjs', brotli: 18581 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

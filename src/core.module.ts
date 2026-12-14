@@ -50,6 +50,7 @@ import { BymaxExceptionFilter } from './envelope/exception.filter'
 import type { IUnexpectedErrorSink } from './envelope/unexpected-error.sink'
 import { BymaxHandlerTimeoutInterceptor } from './handler-timeout/handler-timeout.interceptor'
 import { createHealthController } from './health/health.controller'
+import { BYMAX_HEALTH_READER } from './health/health.reader'
 import { assertStaticHealthService } from './health/health.scope'
 import { HealthService } from './health/health.service'
 import { MetricsContributionRunner } from './metrics/metrics.contribution'
@@ -119,6 +120,22 @@ const CAPABILITY_EXPORTS = [
 ]
 
 /**
+ * The tokens the synchronous path exports: only those {@link buildSyncProviders} binds, so the
+ * timing sink is exported when the metrics bridge replaced the middleware's own no-op.
+ * `BYMAX_CORRELATION_PROVIDER` and `BYMAX_HEALTH_INDICATORS` are never exported here; see
+ * `augmentModule`.
+ */
+function buildSyncExports(resolved: ResolvedCoreOptions): NonNullable<DynamicModule['exports']> {
+  const tokens: NonNullable<DynamicModule['exports']> = [BYMAX_CORE_OPTIONS, ...CAPABILITY_EXPORTS]
+  if (resolved.health.enabled) tokens.push(BYMAX_HEALTH_READER)
+  if (resolved.metrics.enabled) {
+    tokens.push(BYMAX_METRICS_REGISTRY)
+    if (resolved.timing.enabled) tokens.push(BYMAX_TIMING_SINK)
+  }
+  return tokens
+}
+
+/**
  * Build the feature providers registered on the synchronous path. Disabled
  * features contribute nothing, so a fully-disabled configuration yields an
  * empty array. The envelope filter registers as the outermost `APP_FILTER`
@@ -151,7 +168,7 @@ function buildSyncProviders(resolved: ResolvedCoreOptions): Provider[] {
     providers.push(BymaxShutdownDeadline)
   }
   if (resolved.health.enabled) {
-    providers.push(HealthService)
+    providers.push(HealthService, buildHealthReaderProvider())
   }
   if (resolved.telemetry.enabled) {
     providers.push(buildTraceContextProvider())
@@ -167,6 +184,11 @@ function buildSyncProviders(resolved: ResolvedCoreOptions): Provider[] {
     }
   }
   return providers
+}
+
+/** The read the administration module asks of the aggregator, behind a token rather than its class. */
+function buildHealthReaderProvider(): Provider {
+  return { provide: BYMAX_HEALTH_READER, useExisting: HealthService }
 }
 
 /**
@@ -402,21 +424,6 @@ export class BymaxCoreModule extends BymaxCoreModuleBase implements NestModule, 
       ...buildCapabilityProviders(),
       ...buildSyncProviders(resolved)
     ]
-    // Export only the tokens `buildSyncProviders` actually bound above: the
-    // metrics registry when metrics are enabled, and the timing sink when the
-    // metrics bridge replaced the interceptor's own no-op fallback (metrics
-    // and timing both enabled). `BYMAX_CORRELATION_PROVIDER` and
-    // `BYMAX_HEALTH_INDICATORS` are never exported here; see `augmentModule`.
-    const exportTokens: NonNullable<DynamicModule['exports']> = [
-      BYMAX_CORE_OPTIONS,
-      ...CAPABILITY_EXPORTS
-    ]
-    if (resolved.metrics.enabled) {
-      exportTokens.push(BYMAX_METRICS_REGISTRY)
-      if (resolved.timing.enabled) {
-        exportTokens.push(BYMAX_TIMING_SINK)
-      }
-    }
     // `DiscoveryModule` is imported only when a marker-based scan can actually
     // run — readiness discovery, metrics contribution, or OpenAPI contribution —
     // so a configuration that needs none of them registers nothing extra.
@@ -435,7 +442,7 @@ export class BymaxCoreModule extends BymaxCoreModuleBase implements NestModule, 
       super.forRoot(given ?? {}),
       providers,
       buildControllers(resolved),
-      exportTokens,
+      buildSyncExports(resolved),
       imports
     )
   }
@@ -480,6 +487,7 @@ export class BymaxCoreModule extends BymaxCoreModuleBase implements NestModule, 
       // when shutdown begins and does nothing without a deadline.
       BymaxShutdownDeadline,
       HealthService,
+      buildHealthReaderProvider(),
       buildMetricsRegistryProvider(),
       buildMetricsTimingSinkProvider(),
       buildHealthStatusRecorderProvider(),
@@ -498,7 +506,13 @@ export class BymaxCoreModule extends BymaxCoreModuleBase implements NestModule, 
       super.forRootAsync(options),
       providers,
       [createHealthController(DEFAULT_HEALTH_PATH), createMetricsController(DEFAULT_METRICS_PATH)],
-      [BYMAX_CORE_OPTIONS, BYMAX_TIMING_SINK, BYMAX_METRICS_REGISTRY, ...CAPABILITY_EXPORTS],
+      [
+        BYMAX_CORE_OPTIONS,
+        BYMAX_TIMING_SINK,
+        BYMAX_METRICS_REGISTRY,
+        BYMAX_HEALTH_READER,
+        ...CAPABILITY_EXPORTS
+      ],
       [DiscoveryModule]
     )
   }

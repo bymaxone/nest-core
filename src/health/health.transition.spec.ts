@@ -130,7 +130,16 @@ function serviceWithSink(
   options: ResolvedCoreOptions = normalizeCoreOptions({ health: { readinessCacheMs: 0 } })
 ): { service: HealthService; sink: RecordingSink } {
   const sink = new RecordingSink()
-  const service = new HealthService(indicators, options, undefined, undefined, sink)
+  const still = { now: (): number => 0 }
+  const service = new HealthService(
+    indicators,
+    options,
+    undefined,
+    undefined,
+    sink,
+    undefined,
+    still
+  )
   return { service, sink }
 }
 
@@ -162,7 +171,7 @@ describe('HealthService readiness transitions', () => {
     await service.checkReadiness()
 
     expect(sink.transitions).toEqual([
-      { name: 'redis', isUp: false, cause: { kind: 'reported-down' } }
+      { name: 'redis', isUp: false, cause: { kind: 'reported-down' }, durationMs: 0 }
     ])
   })
 
@@ -216,8 +225,8 @@ describe('HealthService readiness transitions', () => {
     await service.checkReadiness()
 
     expect(sink.transitions).toEqual([
-      { name: 'redis', isUp: false, cause: { kind: 'reported-down' } },
-      { name: 'redis', isUp: true }
+      { name: 'redis', isUp: false, cause: { kind: 'reported-down' }, durationMs: 0 },
+      { name: 'redis', isUp: true, durationMs: 0 }
     ])
   })
 
@@ -260,7 +269,8 @@ describe('HealthService readiness transitions', () => {
       {
         name: 'database',
         isUp: false,
-        cause: { kind: 'rejected', message: 'connection refused' }
+        cause: { kind: 'rejected', message: 'connection refused' },
+        durationMs: 0
       }
     ])
   })
@@ -283,7 +293,7 @@ describe('HealthService readiness transitions', () => {
     await service.checkReadiness()
 
     expect(sink.transitions).toEqual([
-      { name: 'database', isUp: false, cause: { kind: 'timed-out', timeoutMs: 20 } }
+      { name: 'database', isUp: false, cause: { kind: 'timed-out', timeoutMs: 20 }, durationMs: 20 }
     ])
   })
 
@@ -306,9 +316,9 @@ describe('HealthService readiness transitions', () => {
     await service.checkReadiness()
 
     expect(sink.transitions).toEqual([
-      { name: 'redis', isUp: false, cause: { kind: 'reported-down' } },
-      { name: 'database', isUp: false, cause: { kind: 'reported-down' } },
-      { name: 'redis', isUp: true }
+      { name: 'redis', isUp: false, cause: { kind: 'reported-down' }, durationMs: 0 },
+      { name: 'database', isUp: false, cause: { kind: 'reported-down' }, durationMs: 0 },
+      { name: 'redis', isUp: true, durationMs: 0 }
     ])
   })
 
@@ -332,7 +342,8 @@ describe('HealthService readiness transitions', () => {
       {
         name: 'database',
         isUp: false,
-        cause: { kind: 'rejected', message: 'connection refused' }
+        cause: { kind: 'rejected', message: 'connection refused' },
+        durationMs: 0
       }
     ])
   })
@@ -400,8 +411,8 @@ describe('HealthService readiness transitions', () => {
     await service.checkReadiness()
 
     expect(sink.transitions).toEqual([
-      { name: 'database', isUp: false, cause: { kind: 'reported-down' } },
-      { name: 'database', isUp: true }
+      { name: 'database', isUp: false, cause: { kind: 'reported-down' }, durationMs: 0 },
+      { name: 'database', isUp: true, durationMs: 0 }
     ])
   })
 

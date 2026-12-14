@@ -6,7 +6,8 @@
 import { randomUUID } from 'node:crypto'
 
 import { assertObjectPrototypeClean } from '../object-prototype'
-import { booleanOption, checkedBlock, refusal } from '../option-validation'
+import { booleanOption, checkedBlock, isPlainRecord, refusal } from '../option-validation'
+import { MAX_TIMER_DELAY_MS, positiveSafeInteger } from '../positive-integer'
 import { PRINTABLE } from '../printable'
 import { readOptions } from '../read-options'
 
@@ -16,6 +17,9 @@ const MAX_IDENTITY_LENGTH = 100
 /** The route catalogue bounds. */
 const DEFAULT_MAX_ROUTES = 2000
 const MAX_ROUTES_CEILING = 10_000
+
+/** The most per-check thresholds held. */
+const MAX_CHECK_THRESHOLDS = 100
 
 /** What identifies the application and this process of it. */
 export interface CoreAdminRuntimeOptions {
@@ -33,12 +37,25 @@ export interface CoreAdminRouteCatalogueOptions {
   readonly maxRoutes?: number
 }
 
+/** The readiness detail block. */
+export interface CoreAdminHealthOptions {
+  /**
+   * A check that answers more slowly than this is `degraded`: a positive integer below
+   * `health.indicatorTimeoutMs`. Default 250, which a lower timeout never reaches.
+   */
+  readonly degradedAboveMs?: number
+  /** The same per check name, at most 100 of them. A name no check has is ignored with a warning. */
+  readonly degradedAboveMsByCheck?: Readonly<Record<string, number>>
+}
+
 /** What a host passes to `BymaxCoreAdminModule.forRoot`. */
 export interface BymaxCoreAdminModuleOptions {
   /** What `RuntimeDescriptionService` reports about the application. */
   readonly runtime: CoreAdminRuntimeOptions
   /** What `RouteCatalogueService` reports. */
   readonly routeCatalogue?: CoreAdminRouteCatalogueOptions
+  /** What `HealthAdminService` holds a check to. */
+  readonly health?: CoreAdminHealthOptions
   /** Register globally. Default `false`: an administration surface is wired where it is used. */
   readonly isGlobal?: boolean
 }
@@ -52,6 +69,11 @@ export interface ResolvedCoreAdminOptions {
   }
   /** The route catalogue block, defaults applied. */
   readonly routeCatalogue: { readonly enabled: boolean; readonly maxRoutes: number }
+  /** The thresholds the host gave; the default is applied where they are read. */
+  readonly health: {
+    readonly degradedAboveMs: number | undefined
+    readonly degradedAboveMsByCheck: Readonly<Record<string, number>>
+  }
   /** Whether the module is global. */
   readonly isGlobal: boolean
 }
@@ -60,7 +82,13 @@ export interface ResolvedCoreAdminOptions {
 const SERVICE_KEYS = { name: 0, version: 0 } as const
 const RUNTIME_KEYS = { service: SERVICE_KEYS, instanceId: 0 } as const
 const CATALOGUE_KEYS = { enabled: 0, maxRoutes: 0 } as const
-const ADMIN_KEYS = { runtime: RUNTIME_KEYS, routeCatalogue: CATALOGUE_KEYS, isGlobal: 0 } as const
+const HEALTH_KEYS = { degradedAboveMs: 0, degradedAboveMsByCheck: 0 } as const
+const ADMIN_KEYS = {
+  runtime: RUNTIME_KEYS,
+  routeCatalogue: CATALOGUE_KEYS,
+  health: HEALTH_KEYS,
+  isGlobal: 0
+} as const
 
 /** A printable string of 1 to 100 characters, or a refusal naming the option. */
 function identity(name: string, value: unknown): string {
@@ -102,6 +130,35 @@ function routeCatalogueOptions(given: unknown): ResolvedCoreAdminOptions['routeC
   })
 }
 
+/** The per-check thresholds, copied; too many or an unusable one is refused. */
+function checkThresholds(given: unknown): Readonly<Record<string, number>> {
+  const name = 'health.degradedAboveMsByCheck'
+  if (given === undefined || given === null) return Object.freeze({})
+  if (!isPlainRecord(given)) throw refusal(name, 'an object', given)
+  const entries = Object.entries(given)
+  if (entries.length > MAX_CHECK_THRESHOLDS) {
+    throw refusal(name, `an object of at most ${MAX_CHECK_THRESHOLDS} checks`, entries.length)
+  }
+  const checked = entries.map(([check, value]) => [
+    check,
+    positiveSafeInteger(`${name} entry`, value, MAX_TIMER_DELAY_MS)
+  ])
+  return Object.freeze(Object.fromEntries(checked) as Record<string, number>)
+}
+
+/** The readiness detail block. Whether a threshold is below the timeout is checked at boot. */
+function healthOptions(given: unknown): ResolvedCoreAdminOptions['health'] {
+  const block = checkedBlock<CoreAdminHealthOptions>('health', given, HEALTH_KEYS)
+  const degradedAboveMs = block?.degradedAboveMs
+  return Object.freeze({
+    degradedAboveMs:
+      degradedAboveMs === undefined
+        ? undefined
+        : positiveSafeInteger('health.degradedAboveMs', degradedAboveMs, MAX_TIMER_DELAY_MS),
+    degradedAboveMsByCheck: checkThresholds(block?.degradedAboveMsByCheck)
+  })
+}
+
 /**
  * Validate the module options and give each its default.
  *
@@ -134,6 +191,7 @@ export function resolveCoreAdminOptions(given: unknown): ResolvedCoreAdminOption
           instanceId === undefined ? randomUUID() : identity('runtime.instanceId', instanceId)
       }),
       routeCatalogue: routeCatalogueOptions(raw.routeCatalogue),
+      health: healthOptions(raw.health),
       isGlobal: booleanOption('isGlobal', raw.isGlobal, false)
     })
   } catch (error) {
