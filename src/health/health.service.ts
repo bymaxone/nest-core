@@ -576,7 +576,7 @@ export class HealthService
    *
    * @param outcomes - The outcomes, in declared order.
    * @param seq - The probe that produced them.
-   * @returns The aggregated health response, cached for the next probe when no later run has started.
+   * @returns The aggregated health response.
    */
   private publish(outcomes: readonly IndicatorOutcome[], seq: number): HealthResponse {
     const entries: HealthCheckEntry[] = []
