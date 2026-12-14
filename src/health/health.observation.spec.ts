@@ -37,7 +37,17 @@ describe('redactCredentials', () => {
     'mytoken=1',
     'header Authorization: Basic dXNlcg==',
     '{"authorization":"abc123"}',
-    'sent BEARER abc123 upstream'
+    'sent BEARER abc123 upstream',
+    'invalid options (host=db,password=hunter2)',
+    'user=a,password=b',
+    'options {pwd=abc}',
+    "dsn 'token=abc'",
+    '{"password":"hunter2"}',
+    "{ secret: 'abc' }",
+    'password: hunter2',
+    'token: abc',
+    '(using password: hunter2)',
+    'password: YESterday'
   ])('replaces the whole of %s, which has no URL userinfo', (text) => {
     expect(redactCredentials(text)).toBe('[redacted]')
   })
@@ -50,7 +60,11 @@ describe('redactCredentials', () => {
     'password authentication failed for user "app"',
     'token expired',
     'passwords: 3 rejected',
-    'expected a bearer'
+    'expected a bearer',
+    "Access denied for user 'app'@'db' (using password: YES)",
+    "Access denied for user 'app'@'db' (using password: NO)",
+    'missing password:',
+    'GET /auth?password='
   ])('keeps %s', (text) => {
     expect(redactCredentials(text)).toBe(text)
   })

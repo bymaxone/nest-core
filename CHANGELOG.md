@@ -37,7 +37,7 @@ heading here.
   can carry such characters; trim it at the source.
 
 - A readiness failure message that may hold a credential now reads `[redacted]`. This covers the
-  health transition sink, the `CORE_HEALTH_DOWN` line and the `reason` and `detail` of the detailed
+  health transition sink, the `CORE_HEALTH_DOWN` and `CORE_HEALTH_SINK_FAILED` lines and the `reason` and `detail` of the detailed
   readiness read; `details.error` under `health.exposeIndicatorErrors` is unchanged.
 
   **Apply to a derived backend:** nothing, unless an alert or a test matches the text of such a

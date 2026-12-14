@@ -6,6 +6,7 @@
  * line, while the response's own diagnostics keep what was thrown.
  * Mocks: Nest's `Logger.warn`.
  */
+import { inspect } from 'node:util'
 import { Logger } from '@nestjs/common'
 import { normalizeCoreOptions } from '../core.options'
 import type { IHealthIndicator } from './health.interfaces'
@@ -52,5 +53,31 @@ describe('HealthService rejection messages', () => {
     expect(warn).toHaveBeenCalledWith(
       expect.objectContaining({ check: 'database', err: new Error('[redacted]') })
     )
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('hunter2')
+    expect(inspect(warn.mock.calls, { depth: 10 })).not.toContain('hunter2')
+  })
+
+  it('logs a sink failure with neither its credential nor the error that carries it', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined)
+    const service = new HealthService(
+      [rejecting('connection refused')],
+      normalizeCoreOptions({ health: { readinessCacheMs: 0 } }),
+      undefined,
+      undefined,
+      {
+        record: (): never => {
+          throw new Error('log store refused password=hunter2')
+        }
+      }
+    )
+
+    await service.checkReadiness()
+
+    expect(warn).toHaveBeenCalledWith({
+      event: 'CORE_HEALTH_SINK_FAILED',
+      message: 'The transition sink threw and was ignored',
+      err: new Error('[redacted]')
+    })
+    expect(inspect(warn.mock.calls, { depth: 10 })).not.toContain('hunter2')
   })
 })

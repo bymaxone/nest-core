@@ -56,14 +56,13 @@ function truncated(message: string): string {
  * The result is written to the logger, not to the readiness response. An
  * indicator usually does not author this text — it lets a driver's error
  * propagate, and driver errors carry hosts, ports and sometimes credentials —
- * so bounding it is not enough to make it safe to serve. Where it goes is what
- * makes it safe.
+ * so it reads `[redacted]` when it may hold one, and is never served.
  *
  * @param reason - Whatever was thrown or rejected with.
  * @returns At most 300 characters.
  */
 export function summarizeRejection(reason: unknown): string {
-  return truncated(rejectionMessage(reason))
+  return truncated(redactCredentials(rejectionMessage(reason)))
 }
 
 /**

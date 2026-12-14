@@ -38,10 +38,10 @@ export interface CheckObservation {
   readonly detail?: CheckDetail
 }
 
-// A secret parameter after `?`, `&`, `;`, a space or the start, a `Bearer` token, or an
-// `Authorization` value. Any name ending in one of the words counts, as `accessToken` does.
+// A secret name followed by `=` or `:` and a value, a `Bearer` token, or an `Authorization` value.
+// Any name ending in one of the words counts. MySQL's `using password: YES)` carries no secret.
 const NAMED_CREDENTIAL =
-  /(?:^|[?&;\s])[\w.-]*(?:password|pwd|token|secret|api[_-]?key)=|\bbearer\s+\S|\bauthorization["']?\s*[:=]/i
+  /(?<![\w.-])[\w.-]*(?:password|pwd|token|secret|api[_-]?key)["']?\s*[:=]\s*(?!(?:yes|no)\))\S|\bbearer\s+\S|\bauthorization["']?\s*[:=]/i
 
 /**
  * Whether a string may hold a credential: a named one, or an `@` anywhere after a `://`. A password
