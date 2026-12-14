@@ -2579,8 +2579,8 @@ one `CORE_ADMIN_UNKNOWN_CHECK` warning.
 ### Refreshing readiness
 
 `refreshReadiness({ actor, signal })` runs every check now, whatever `readinessCacheMs` holds, and
-answers the detail. The public probe serves the new result. It is an action, so it is audited: bind
-a sink in a global module, or every call is refused.
+answers the detail. The public probe serves the new result for `readinessCacheMs`. It is an action,
+so it is audited: bind a sink in a global module, or every call is refused.
 
 ```ts
 import { Controller, Global, Module, Post, Req, UseGuards } from '@nestjs/common'
@@ -2626,11 +2626,11 @@ The call is a run of your dependencies that an authenticated caller can trigger.
 is shared with probes and other callers, and nothing else bounds the rate, so rate limit the route.
 This package ships no route.
 
-`actor` is `{ id, plane?, tenantId? }`, each 1 to 200 letters, marks, numbers, punctuation, symbols
-or spaces; control, format (bidirectional marks included) and line separator characters are
-refused. Only those three fields reach the sink. The sink's `record` receives a new frozen
-`AdminAuditEvent` on each write: `action` (`core.readiness.refresh`), `actor`, `at` (when the action
-was requested, the same on both records), `target` (empty here) and `outcome`.
+`actor` is `{ id, plane?, tenantId? }`, each 1 to 200 UTF-16 code units: letters, marks, numbers,
+punctuation, symbols and the plain space; control, format (bidirectional ones included) and line
+separator characters are refused. Only those three fields reach the sink. Its `record` receives a
+new frozen `AdminAuditEvent` per write: `action` (`core.readiness.refresh`), `actor`, `at` (the
+request instant, on both records), `target` (empty here) and `outcome`.
 
 | Step                           | What happens                                                                                                                                                     |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
