@@ -10,6 +10,7 @@ import {
   canonicalBody,
   digest,
   fingerprint,
+  IllFormedField,
   UnfingerprintableBody,
   validKey
 } from './idempotency.key'
@@ -30,6 +31,24 @@ describe('validKey', () => {
 })
 
 describe('digest', () => {
+  it.each([
+    ['a lone high surrogate', '\uD800'],
+    ['a lone low surrogate', '\uDC00'],
+    ['a high surrogate ending the field', 'ab\uD83D'],
+    ['a low surrogate opening the field', '\uDE00ab'],
+    ['a reversed pair', '\uDE00\uD83D']
+  ])('refuses %s in any field', (_what, field) => {
+    expect(() => digest([field])).toThrow(IllFormedField)
+    expect(() => digest(['ok', field])).toThrow(IllFormedField)
+    expect(() => digest([field, 'ok'])).toThrow(IllFormedField)
+  })
+
+  it('keeps a paired surrogate and U+FFFD apart, and hashes both', () => {
+    expect(digest(['\u{1F600}'])).toMatch(/^[0-9a-f]{64}$/)
+    expect(digest(['\uFFFD'])).not.toBe(digest(['\u{1F600}']))
+    expect(digest(['a\uFFFD'])).toMatch(/^[0-9a-f]{64}$/)
+  })
+
   it('is 64 lower-case hex characters', () => {
     expect(digest(['a'])).toMatch(/^[0-9a-f]{64}$/)
   })

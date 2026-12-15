@@ -28,6 +28,11 @@ heading here.
   `auditTimeoutMs` (default 2000). While the process drains the call is refused. The package ships
   no route: rate limit the one you mount.
 
+### Fixed
+
+- Ill-formed UTF-16 scopes are refused. An `@Idempotent` route whose `scope` function returns a string
+  with a lone surrogate now fails closed with `503` like an empty scope.
+
 ## [1.8.3] - 2026-12-14
 
 ### Added

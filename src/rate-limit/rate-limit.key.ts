@@ -7,9 +7,6 @@ import { createHash } from 'node:crypto'
 
 import type { RateLimitSubject } from './rate-limit.types'
 
-/** With the `u` flag a paired surrogate is one code point, so only a lone one matches. */
-const LONE_SURROGATE = /\p{Surrogate}/u
-
 /**
  * The subject, copied, when it can be counted by: a string tenant, a non-empty string id, and no
  * lone surrogate in either.
@@ -23,7 +20,7 @@ export function readSubject(given: unknown): RateLimitSubject | undefined {
     return undefined
   }
   // `encodeURIComponent` throws on a lone surrogate.
-  if (LONE_SURROGATE.test(tenantId) || LONE_SURROGATE.test(subjectId)) return undefined
+  if (!tenantId.isWellFormed() || !subjectId.isWellFormed()) return undefined
   return { tenantId, subjectId }
 }
 
