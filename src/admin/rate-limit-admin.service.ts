@@ -195,8 +195,8 @@ export class RateLimitAdminService {
           } catch {
             throw storeUnavailable()
           }
-          if (isCleared === undefined) throw rateLimitEntryNotFound()
-          return Object.freeze({ isCleared })
+          if (isCleared === undefined && held === undefined) throw rateLimitEntryNotFound()
+          return Object.freeze({ isCleared: isCleared ?? false })
         }
       }
     )

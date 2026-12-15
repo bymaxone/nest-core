@@ -205,6 +205,30 @@ describe('a held client', () => {
     expect(results.map(({ isCleared }) => isCleared).sort()).toStrictEqual([false, true])
     expect(rig.service.listTopRefused({}).items).toStrictEqual([])
   })
+
+  it('answers the call whose request is written after another cleared the entry with isCleared false', async () => {
+    let writes = 0
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const sink: IAdminAuditSink = {
+      record: async (): Promise<void> => {
+        writes += 1
+        if (writes === 2) await held
+      }
+    }
+    const rig = await boot({ sink })
+    const entryId = await refused(rig)
+    writes = 0
+
+    const first = rig.service.unblockClient({ entryId, actor: ACTOR })
+    const second = rig.service.unblockClient({ entryId, actor: ACTOR })
+    await expect(first).resolves.toStrictEqual({ isCleared: true })
+    release()
+
+    await expect(second).resolves.toStrictEqual({ isCleared: false })
+  })
 })
 
 describe('a request that is refused before the store is asked', () => {
