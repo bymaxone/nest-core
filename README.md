@@ -2953,6 +2953,12 @@ call to the instance that listed it, or to every instance. A failed store call l
 place, and `store.clear` is bounded by `storeTimeoutMs`. Two calls for one entry at once both
 succeed; one of them answers `isCleared: false`.
 
+Two limits remain, both bounded. A `store.clear` that runs past `storeTimeoutMs` is abandoned, not
+cancelled: the call answers `503`, and if the store applies the clear late it can wipe a counter
+rebuilt after that `503`, which lifts a block early under a slow store and never blocks a client
+that should pass. A refusal whose store hit lands before the clear but is recorded after the entry
+was forgotten leaves a listing with no counter behind it, and it expires on its own.
+
 ### What must stay private
 
 Publish a feature a visitor can already see, such as a sign-in method or a public page. Never publish
