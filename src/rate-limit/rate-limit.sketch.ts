@@ -159,7 +159,7 @@ export class RefusalSketch {
   /** Count one more for an entry already held. */
   private promote(entry: Entry): void {
     this.unrank(entry)
-    if (entry.refusals === this.lowest && !this.ranks.has(this.lowest)) this.lowest += 1
+    if (!this.ranks.has(this.lowest)) this.lowest += 1
     entry.refusals += 1
     this.rank(entry)
   }
