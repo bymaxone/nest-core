@@ -64,13 +64,9 @@ export class RefusalSketch {
   private readonly entries = new Map<string, Entry>()
   /** The entry ids at each count, so the least refused is found without a scan. */
   private readonly ranks = new Map<number, Set<string>>()
-  /**
-   * The least count held. A sweep can leave it behind the entries that remain, but it also leaves
-   * room, and an admission into room is counted 1 and sets it before any eviction reads it.
-   */
+  /** The least count held; a sweep can leave it stale until the next admission sets it. */
   private lowest = 1
   private evictedAt = -Infinity
-  /** Nothing expires before the first interval sweep, so a first admission needs none. */
   private sweptAt = 0
   private readonly timer: NodeJS.Timeout
 
