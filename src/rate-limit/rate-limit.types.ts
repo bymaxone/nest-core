@@ -36,6 +36,14 @@ export interface RateLimitBucketOptions {
   readonly isDefault?: boolean
 }
 
+/** How much of the most-refused clients is remembered. */
+export interface RateLimitTopRefusedOptions {
+  /** The most clients remembered, 10 to 5000. Default 500. */
+  readonly capacity?: number
+  /** How long a client is remembered after its last refusal, 60 to 86400 seconds. Default 3600. */
+  readonly windowSeconds?: number
+}
+
 /** What a host passes to `BymaxRateLimitModule.forRoot`. */
 export interface BymaxRateLimitModuleOptions {
   /** Default `false`: the guard lets every request through without reading it. */
@@ -53,6 +61,13 @@ export interface BymaxRateLimitModuleOptions {
    * request arrived on, on whole segments and case-sensitively.
    */
   readonly excludePaths?: readonly string[]
+  /** The bounds of the most-refused read that `RateLimitAdminService` answers. */
+  readonly topRefused?: RateLimitTopRefusedOptions
+  /**
+   * How many instances of the application run, a positive integer. Default 1. Above 1 the
+   * most-refused read reports itself as partial; nothing else changes.
+   */
+  readonly instanceCount?: number
 }
 
 /** Async wiring for `BymaxRateLimitModule.forRootAsync`. */
@@ -84,6 +99,10 @@ export interface ResolvedRateLimitOptions {
   readonly clientIpSource: RateLimitClientIpSource
   /** The excluded prefixes, without a trailing slash. */
   readonly excludePaths: readonly string[]
+  /** The bounds of the most-refused read. */
+  readonly topRefused: Required<RateLimitTopRefusedOptions>
+  /** How many instances of the application run. */
+  readonly instanceCount: number
 }
 
 /** What a store says about one counted request. */

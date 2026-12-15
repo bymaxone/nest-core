@@ -21,7 +21,8 @@ describe('the rate limit barrel', () => {
       'BymaxRateLimitModule',
       'InMemoryRateLimitStore',
       'RateLimit',
-      'SkipRateLimit'
+      'SkipRateLimit',
+      'maskRateLimitClient'
     ])
   })
 

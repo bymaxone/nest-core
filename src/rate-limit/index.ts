@@ -12,6 +12,7 @@ export {
   BYMAX_RATE_LIMIT_STORE
 } from './rate-limit.tokens'
 export { InMemoryRateLimitStore } from './rate-limit.memory-store'
+export { maskRateLimitClient } from './rate-limit.mask'
 export { BYMAX_RATE_LIMIT_STORE_UNAVAILABLE } from './rate-limit.codes'
 export type {
   BymaxRateLimitModuleAsyncOptions,
@@ -24,6 +25,7 @@ export type {
   RateLimitHit,
   RateLimitScope,
   RateLimitSubject,
+  RateLimitTopRefusedOptions,
   ResolvedRateLimitBucket,
   ResolvedRateLimitOptions
 } from './rate-limit.types'

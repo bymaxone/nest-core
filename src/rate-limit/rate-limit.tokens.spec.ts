@@ -11,6 +11,7 @@ import {
   BYMAX_RATE_LIMIT_EXTERNAL_LIMITER_METADATA,
   BYMAX_RATE_LIMIT_IDENTITY,
   BYMAX_RATE_LIMIT_OPTIONS,
+  BYMAX_RATE_LIMIT_REPORT,
   BYMAX_RATE_LIMIT_STORE
 } from './rate-limit.tokens'
 
@@ -19,6 +20,7 @@ describe('the rate limit tokens', () => {
     ['rate-limit-store', BYMAX_RATE_LIMIT_STORE],
     ['rate-limit-identity', BYMAX_RATE_LIMIT_IDENTITY],
     ['rate-limit-options', BYMAX_RATE_LIMIT_OPTIONS],
+    ['rate-limit-report', BYMAX_RATE_LIMIT_REPORT],
     ['rate-limit-skip', RATE_LIMIT_SKIP_METADATA],
     ['rate-limit-bucket', RATE_LIMIT_BUCKET_METADATA]
   ])('registers %s', (name, token) => {

@@ -4,7 +4,7 @@
  * @layer Service
  */
 import { Inject, Injectable, Logger } from '@nestjs/common'
-import type { OnModuleInit } from '@nestjs/common'
+import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common'
 import { DiscoveryService, ModuleRef } from '@nestjs/core'
 
 import type { RateLimitState } from '../capabilities/rate-limit.state'
@@ -17,10 +17,12 @@ import { boundIdentity, boundStore } from './rate-limit.bindings'
 import { clientBucket, UNKNOWN_CLIENT } from './rate-limit.client'
 import { checkRoutes } from './rate-limit.discovery'
 import { addressTracker, readSubject, subjectTracker } from './rate-limit.key'
+import { rateLimitEntryHandle } from './rate-limit.mask'
 import { RateLimitMetrics } from './rate-limit.metrics'
 import type { RateLimitKeyKind } from './rate-limit.metrics'
 import { clientAddress } from './rate-limit.request'
 import type { LimitedRequest } from './rate-limit.request'
+import { RefusalSketch } from './rate-limit.sketch'
 import { countHit } from './rate-limit.store-call'
 import { BYMAX_RATE_LIMIT_OPTIONS } from './rate-limit.tokens'
 import type {
@@ -39,16 +41,19 @@ const WARNING_INTERVAL_MS = 30_000
 export interface Sender {
   readonly tracker: string
   readonly kind: RateLimitKeyKind
+  /** The subject's tenant; `undefined` for an address. */
+  readonly tenantId?: string
 }
 
 /** The limiter's state. */
 @Injectable()
-export class RateLimitRuntime implements OnModuleInit {
+export class RateLimitRuntime implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('BymaxRateLimit')
   private readonly warnedAt = new Map<string, number>()
   private store: IRateLimitStore | undefined
   private identity: IRateLimitIdentity | undefined
   private metrics: RateLimitMetrics | undefined
+  private sketch: RefusalSketch | undefined
 
   constructor(
     @Inject(BYMAX_RATE_LIMIT_OPTIONS) readonly options: ResolvedRateLimitOptions,
@@ -56,12 +61,39 @@ export class RateLimitRuntime implements OnModuleInit {
     @Inject(DiscoveryService) private readonly discovery: DiscoveryService
   ) {}
 
+  /** The kind of the bound store, `'none'` while disabled. */
+  get storeKind(): IRateLimitStore['kind'] | 'none' {
+    return this.store?.kind ?? 'none'
+  }
+
+  /** Whether an identity port is in use. */
+  get isIdentityBound(): boolean {
+    return this.identity !== undefined
+  }
+
+  /** Whether the refusal counter is registered. */
+  get isRefusalMetricRegistered(): boolean {
+    return this.metrics !== undefined
+  }
+
+  /** The record of refusals; `undefined` while disabled. */
+  get refusals(): RefusalSketch | undefined {
+    return this.sketch
+  }
+
+  /** Stop the timer of the record. */
+  onModuleDestroy(): void {
+    this.sketch?.stop()
+  }
+
   /** Find the ports, check the routes and register the counters. A disabled limiter does nothing. */
   async onModuleInit(): Promise<void> {
     if (!this.options.enabled) return
     this.store = boundStore(this.moduleRef)
     this.identity = boundIdentity(this.moduleRef)
     checkRoutes(this.discovery, this.options.buckets)
+    const { capacity, windowSeconds } = this.options.topRefused
+    this.sketch = new RefusalSketch(capacity, windowSeconds * 1000)
     this.fromCore<RateLimitState>(BYMAX_RATE_LIMIT_STATE)?.markEnabled()
     const core = this.fromCore<ResolvedCoreOptions>(BYMAX_CORE_OPTIONS)
     if (core?.metrics.enabled !== true) return
@@ -77,7 +109,10 @@ export class RateLimitRuntime implements OnModuleInit {
    */
   async senderOf(request: LimitedRequest): Promise<Sender> {
     const subject = await this.subjectOf(request)
-    if (subject !== undefined) return { tracker: subjectTracker(subject), kind: 'subject' }
+    if (subject !== undefined) {
+      const { tenantId } = subject
+      return { tracker: subjectTracker(subject), kind: 'subject', tenantId }
+    }
     const client = clientBucket(clientAddress(request, this.options.clientIpSource))
     const kind = client === UNKNOWN_CLIENT ? 'unknown' : 'address'
     return { tracker: addressTracker(client), kind }
@@ -100,9 +135,16 @@ export class RateLimitRuntime implements OnModuleInit {
     }
   }
 
-  /** Count a refusal. */
-  refused(bucket: string, route: string, kind: RateLimitKeyKind): void {
-    this.metrics?.refused(bucket, route, kind)
+  /** Count a refusal and record who was refused. A failure here never changes the answer. */
+  refused(key: string, bucket: string, route: string, sender: Sender): void {
+    try {
+      const { kind: keyKind, tracker, tenantId } = sender
+      this.metrics?.refused(bucket, route, keyKind)
+      const entryId = rateLimitEntryHandle(key)
+      this.sketch?.record({ entryId, bucket, keyKind, tracker, tenantId, route })
+    } catch {
+      this.warn({ event: 'CORE_RATE_LIMIT_RECORD_FAILED', message: 'A refusal was not recorded' })
+    }
   }
 
   /** The verified subject, or `undefined` for an anonymous request. */

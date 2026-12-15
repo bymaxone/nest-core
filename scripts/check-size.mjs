@@ -443,6 +443,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // 34495 B (measured 34465 B), `./capabilities` 1518 B (measured 1488 B) and `./admin` 19771 B (measured 19741 B), 30 B of
 // headroom each. What enters those three is the `core.rateLimit` state, its token and the marker that keeps the health and
 // metrics routes out of the limiter; the limiter itself stays in its own bundle.
+// Rate limit admin reads: `./rate-limit` 14220 B (measured 14190 B) and `./admin` 20576 B (measured 20546 B), 30 B of
+// headroom each. `./rate-limit` gains the record of refusals, the client mask, the report and the two options; `./admin`
+// gains `RateLimitAdminService`, the report's token and the read's bound. No external module is added but `crypto`.
+// The handle of an entry, the contained write of a refusal and the own-property read of a query account for the
+// last 72 B and 31 B. The record finds its least refused entry through a count index, never a scan.
 const BUDGETS = [
   { name: '. (root)', path: 'dist/index.mjs', brotli: 34495 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
@@ -453,9 +458,9 @@ const BUDGETS = [
   { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7338 },
   { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 7040 },
   { name: './capabilities', path: 'dist/capabilities/index.mjs', brotli: 1518 },
-  { name: './rate-limit', path: 'dist/rate-limit/index.mjs', brotli: 11997 },
+  { name: './rate-limit', path: 'dist/rate-limit/index.mjs', brotli: 14220 },
   { name: './testing', path: 'dist/testing/index.mjs', brotli: 1061 },
-  { name: './admin', path: 'dist/admin/index.mjs', brotli: 19771 }
+  { name: './admin', path: 'dist/admin/index.mjs', brotli: 20576 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

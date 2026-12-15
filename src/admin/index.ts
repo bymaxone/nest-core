@@ -26,6 +26,14 @@ export {
   BYMAX_ADMIN_INVALID_QUERY,
   BYMAX_READINESS_UNAVAILABLE
 } from './admin.errors'
+export { RateLimitAdminService } from './rate-limit-admin.service'
+export type {
+  RateLimitBucketDescription,
+  RateLimitDescription,
+  RateLimitRefusedClient,
+  RateLimitTopRefused,
+  RateLimitTopRefusedQuery
+} from '../rate-limit/rate-limit.report.types'
 export { HealthAdminService } from './health-admin.service'
 export type {
   HealthAdminConfig,

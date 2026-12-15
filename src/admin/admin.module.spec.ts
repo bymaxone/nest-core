@@ -12,6 +12,7 @@ import { DiscoveryModule } from '@nestjs/core'
 import { BymaxCoreAdminModule } from './admin.module'
 import { BYMAX_CORE_ADMIN_OPTIONS } from './admin.tokens'
 import { HealthAdminService } from './health-admin.service'
+import { RateLimitAdminService } from './rate-limit-admin.service'
 import { RouteCatalogueService } from './route-catalogue.service'
 import { RouteCatalogueStore } from './route-catalogue.store'
 import { RuntimeDescriptionService } from './runtime-description.service'
@@ -29,13 +30,15 @@ const SERVICES = [
   RuntimeDescriptionService,
   RouteCatalogueStore,
   RouteCatalogueService,
-  HealthAdminService
+  HealthAdminService,
+  RateLimitAdminService
 ]
 const EXPORTED = [
   BYMAX_CORE_ADMIN_OPTIONS,
   RuntimeDescriptionService,
   RouteCatalogueService,
-  HealthAdminService
+  HealthAdminService,
+  RateLimitAdminService
 ]
 
 describe('BymaxCoreAdminModule', () => {

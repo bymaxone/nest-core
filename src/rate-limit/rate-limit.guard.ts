@@ -55,10 +55,11 @@ export class BymaxRateLimitGuard implements CanActivate {
     ) as ResolvedRateLimitBucket
     const sender = await this.runtime.senderOf(request)
     const scope = bucket.scope === 'client' ? '*' : routeScope(controller, handler)
-    const hit = await this.runtime.count(rateLimitKey(bucket.name, scope, sender.tracker), bucket)
+    const key = rateLimitKey(bucket.name, scope, sender.tracker)
+    const hit = await this.runtime.count(key, bucket)
     if (hit === undefined) return this.unavailable()
     if (!hit.isBlocked) return true
-    this.runtime.refused(bucket.name, readRequestInfo(request).route, sender.kind)
+    this.runtime.refused(key, bucket.name, readRequestInfo(request).route, sender)
     const reply = context.switchToHttp().getResponse<ReplyLike>()
     setReplyHeader(reply, 'Retry-After', String(retryAfterSeconds(hit)))
     throw new HttpException(

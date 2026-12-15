@@ -24,9 +24,12 @@ describe('resolveRateLimitOptions', () => {
       failMode: 'open',
       storeTimeoutMs: 250,
       clientIpSource: 'peer',
-      excludePaths: []
+      excludePaths: [],
+      topRefused: { capacity: 500, windowSeconds: 3600 },
+      instanceCount: 1
     })
     expect(Object.isFrozen(resolved)).toBe(true)
+    expect(Object.isFrozen(resolved.topRefused)).toBe(true)
     expect(Object.isFrozen(resolved.buckets)).toBe(true)
     expect(Object.isFrozen(resolved.buckets[0])).toBe(true)
     expect(Object.isFrozen(resolved.excludePaths)).toBe(true)
@@ -79,6 +82,18 @@ describe('resolveRateLimitOptions', () => {
     }
   })
 
+  it.each([
+    [10, 60, 1],
+    [5000, 86_400, 10_000]
+  ])(
+    'takes a capacity of %d, a window of %d and %d instances',
+    (capacity, windowSeconds, count) => {
+      expect(
+        resolveRateLimitOptions({ topRefused: { capacity, windowSeconds }, instanceCount: count })
+      ).toMatchObject({ topRefused: { capacity, windowSeconds }, instanceCount: count })
+    }
+  )
+
   it.each<[string, unknown, string]>([
     ['no options', undefined, 'options must be an object'],
     ['a string', 'on', 'options must be an object'],
@@ -123,7 +138,17 @@ describe('resolveRateLimitOptions', () => {
     ],
     ['a path with no slash', { excludePaths: ['a'] }, 'excludePaths[0] must be a path'],
     ['a path with a query', { excludePaths: ['/a?b'] }, 'excludePaths[0] must be a path'],
-    ['a path that is a number', { excludePaths: [1] }, 'excludePaths[0] must be a path']
+    ['a path that is a number', { excludePaths: [1] }, 'excludePaths[0] must be a path'],
+    ['topRefused as a number', { topRefused: 1 }, 'topRefused must be an object'],
+    ['an unknown read option', { topRefused: { size: 1 } }, 'topRefused has an unknown option'],
+    ['a capacity of 9', { topRefused: { capacity: 9 } }, 'topRefused.capacity must be'],
+    ['a capacity past 5000', { topRefused: { capacity: 5001 } }, 'topRefused.capacity must be'],
+    ['a fraction of a capacity', { topRefused: { capacity: 10.5 } }, 'capacity must be an integer'],
+    ['a capacity as a string', { topRefused: { capacity: '10' } }, 'capacity must be an integer'],
+    ['a window of 59', { topRefused: { windowSeconds: 59 } }, 'topRefused.windowSeconds must be'],
+    ['a window past a day', { topRefused: { windowSeconds: 86_401 } }, 'windowSeconds must be'],
+    ['no instance', { instanceCount: 0 }, 'instanceCount must be an integer from 1 to 10000'],
+    ['ten thousand and one instances', { instanceCount: 10_001 }, 'instanceCount must be']
   ])('refuses %s', (_what, given, expected) => {
     expect(() => resolveRateLimitOptions(given)).toThrow(expected)
     expect(() => resolveRateLimitOptions(given)).toThrow(/^\[BymaxRateLimitModule\] /)

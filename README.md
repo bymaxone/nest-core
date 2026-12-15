@@ -127,7 +127,7 @@ leave off never loads its peer, which the release gate asserts against the packe
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.`               | `BymaxCoreModule`, the error envelope and its code catalog, the request-timing middleware, the DI tokens, and every option type                                                                                                                                                                                                     |
 | `./capabilities`  | The capability contribution contract, its `@BymaxCapabilityContributor()` marker and `CapabilitiesService`, so a library that only contributes does not import the module                                                                                                                                                           |
-| `./admin`         | `BymaxCoreAdminModule`, `RuntimeDescriptionService`, `RouteCatalogueService` and `HealthAdminService`: views of the running deployment and an audited readiness refresh. Services only: no controller, no guard                                                                                                                     |
+| `./admin`         | `BymaxCoreAdminModule`, `RuntimeDescriptionService`, `RouteCatalogueService`, `HealthAdminService` and `RateLimitAdminService`: views of the running deployment and an audited readiness refresh. Services only: no controller, no guard                                                                                            |
 | `./pagination`    | `normalizePageQuery`, `buildPageResult`, `normalizeCursorQuery`, `buildCursorResult`, `encodeCursor`, `decodeCursor` and their types — pure functions, no NestJS provider involved                                                                                                                                                  |
 | `./health`        | `IHealthIndicator`, `HealthResponse`, the indicator contracts and the `@BymaxHealthIndicator()` marker, so a package that only implements an indicator does not import the module                                                                                                                                                   |
 | `./metrics`       | `IMetricsContributor` and the `@BymaxMetricsContributor()` marker, so a package that only publishes metrics imports neither the module nor its DI tokens. The one subpath whose types name `@prometheus-io/client`, which anyone implementing the contract already depends on                                                       |
@@ -1031,6 +1031,7 @@ A boot error about something you declared has a message that is this package's o
 | `CORE_IDEMPOTENCY_BODY_TOO_LARGE`  | warn  | A stored answer went over `maxBodyBytes`, so it is kept without a body and a repeat answers `409`. Written once per such answer, with no body content.                                                                                      | (none)                               |
 | `CORE_RATE_LIMIT_STORE_FAILED`     | warn  | The rate limit store failed or ran past `storeTimeoutMs`. At most one line each 30 seconds. What was thrown is left out, as it may hold a key.                                                                                              | `failMode`                           |
 | `CORE_RATE_LIMIT_IDENTITY_FAILED`  | warn  | The bound rate limit identity threw or answered a subject that cannot be counted by, so the request is counted by address. At most one line each 30 seconds. What was thrown is left out.                                                   | (none)                               |
+| `CORE_RATE_LIMIT_RECORD_FAILED`    | warn  | A refusal could not be recorded for the admin read; the request is still answered 429. At most one line each 30 seconds. What was thrown is left out.                                                                                       | (none)                               |
 | `CORE_HEALTH_DOWN`                 | warn  | A health check changed from up to down, or was first seen down; `cause` says why (`rejected`, `timed-out` or `reported-down`). Not written when a `BYMAX_HEALTH_TRANSITION_SINK` is bound.                                                  | `check`, `cause`, `timeoutMs`, `err` |
 | `CORE_HEALTH_RUNTIME_ALTERED`      | warn  | A promise built-in was replaced or given a `then` after load, so readiness answers not ready with a `runtime` check down. Written once until a probe answers normally again, whatever the sink.                                             | `check`                              |
 | `CORE_HEALTH_RECOVERED`            | log   | A health check that had been down is reachable again. Not written when a `BYMAX_HEALTH_TRANSITION_SINK` is bound.                                                                                                                           | `check`                              |
@@ -1736,6 +1737,11 @@ which is also when it ends without one) and a `scope`:
 `'client'` shares one count across the routes of the bucket, `'client-route'` counts each handler on
 its own. Windows are fixed, not sliding, so a client can spend two limits around a window boundary.
 
+Two options serve only the [administrator's read](#reading-the-rate-limiter-to-an-administrator):
+`topRefused` (`capacity`, 10 to 5000, default 500: how many refused clients are remembered;
+`windowSeconds`, 60 to 86400, default 3600: for how long after a client's last refusal) and
+`instanceCount` (a positive integer, default 1: how many instances of the application run).
+
 **`failMode` defaults to `'open'`, which is a security choice to make on purpose.** While the store is
 down or slow nothing is limited: the log (`CORE_RATE_LIMIT_STORE_FAILED`) shows it, and with metrics
 on, `bymax_core_rate_limit_store_errors_total`. `'closed'` keeps the limit by refusing
@@ -2290,29 +2296,32 @@ in the sections above.
 
 ### `./admin`
 
-| Export                                                                     | Kind     | Description                                                         |
-| -------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------- |
-| `BymaxCoreAdminModule`                                                     | class    | `forRoot` and `forRootAsync`.                                       |
-| `BymaxCoreAdminModuleOptions`, `CoreAdminRuntimeOptions`                   | types    | The options.                                                        |
-| `CoreAdminRouteCatalogueOptions`                                           | type     | The route catalogue options.                                        |
-| `BymaxCoreAdminModuleAsyncOptions`                                         | type     | The async wiring.                                                   |
-| `BYMAX_CORE_ADMIN_OPTIONS`                                                 | token    | Where the validated options are registered.                         |
-| `RuntimeDescriptionService`                                                | class    | Describes the running deployment.                                   |
-| `RuntimeDescription`, `RuntimeFeatures`, `RuntimeLibrary`                  | types    | What it returns.                                                    |
-| `prepareBymaxRouteCatalogue`                                               | function | Builds the route catalogue at bootstrap.                            |
-| `RouteCatalogueService`                                                    | class    | Lists the routes.                                                   |
-| `RouteCatalogue`, `RouteEntry`, `RouteAuth`, `RouteAuthScheme`             | types    | What it returns.                                                    |
-| `RouteCatalogueQuery`, `RouteCatalogueConfig`, `RouteCataloguePreparation` | types    | Its filters, its configuration and the outcome of the preparation.  |
-| `BYMAX_ADMIN_INVALID_QUERY`                                                | code     | A malformed query, `400`.                                           |
-| `CoreAdminHealthOptions`                                                   | type     | The readiness detail thresholds.                                    |
-| `HealthAdminService`                                                       | class    | Reads and refreshes readiness.                                      |
-| `IAdminAuditSink`, `AdminActor`, `AdminAuditEvent`                         | types    | The audit port of the administration actions.                       |
-| `BYMAX_ADMIN_AUDIT_SINK`                                                   | token    | Where the application binds its audit sink.                         |
-| `BYMAX_ADMIN_INVALID_ACTOR`                                                | code     | A missing or malformed actor, `400`.                                |
-| `BYMAX_ADMIN_AUDIT_UNAVAILABLE`, `BYMAX_ADMIN_AUDIT_FAILED`                | codes    | No sink bound, or `requested` not written, `503`.                   |
-| `ReadinessDetail`, `ReadinessCheckDetail`, `HealthAdminConfig`             | types    | What it returns.                                                    |
-| `ReadinessUpCheck`, `ReadinessDownCheck`, `CheckDetail`, `DetailValue`     | types    | The parts of one check.                                             |
-| `BYMAX_READINESS_UNAVAILABLE`                                              | code     | Readiness cannot be vouched for, or a refresh came in drain, `503`. |
+| Export                                                                      | Kind     | Description                                                         |
+| --------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------- |
+| `BymaxCoreAdminModule`                                                      | class    | `forRoot` and `forRootAsync`.                                       |
+| `BymaxCoreAdminModuleOptions`, `CoreAdminRuntimeOptions`                    | types    | The options.                                                        |
+| `CoreAdminRouteCatalogueOptions`                                            | type     | The route catalogue options.                                        |
+| `BymaxCoreAdminModuleAsyncOptions`                                          | type     | The async wiring.                                                   |
+| `BYMAX_CORE_ADMIN_OPTIONS`                                                  | token    | Where the validated options are registered.                         |
+| `RuntimeDescriptionService`                                                 | class    | Describes the running deployment.                                   |
+| `RuntimeDescription`, `RuntimeFeatures`, `RuntimeLibrary`                   | types    | What it returns.                                                    |
+| `prepareBymaxRouteCatalogue`                                                | function | Builds the route catalogue at bootstrap.                            |
+| `RouteCatalogueService`                                                     | class    | Lists the routes.                                                   |
+| `RouteCatalogue`, `RouteEntry`, `RouteAuth`, `RouteAuthScheme`              | types    | What it returns.                                                    |
+| `RouteCatalogueQuery`, `RouteCatalogueConfig`, `RouteCataloguePreparation`  | types    | Its filters, its configuration and the outcome of the preparation.  |
+| `BYMAX_ADMIN_INVALID_QUERY`                                                 | code     | A malformed query, `400`.                                           |
+| `CoreAdminHealthOptions`                                                    | type     | The readiness detail thresholds.                                    |
+| `HealthAdminService`                                                        | class    | Reads and refreshes readiness.                                      |
+| `RateLimitAdminService`                                                     | class    | Describes the rate limiter and lists the most-refused clients.      |
+| `RateLimitDescription`, `RateLimitBucketDescription`                        | types    | What `describe()` returns.                                          |
+| `RateLimitTopRefused`, `RateLimitRefusedClient`, `RateLimitTopRefusedQuery` | types    | What `listTopRefused()` returns and takes.                          |
+| `IAdminAuditSink`, `AdminActor`, `AdminAuditEvent`                          | types    | The audit port of the administration actions.                       |
+| `BYMAX_ADMIN_AUDIT_SINK`                                                    | token    | Where the application binds its audit sink.                         |
+| `BYMAX_ADMIN_INVALID_ACTOR`                                                 | code     | A missing or malformed actor, `400`.                                |
+| `BYMAX_ADMIN_AUDIT_UNAVAILABLE`, `BYMAX_ADMIN_AUDIT_FAILED`                 | codes    | No sink bound, or `requested` not written, `503`.                   |
+| `ReadinessDetail`, `ReadinessCheckDetail`, `HealthAdminConfig`              | types    | What it returns.                                                    |
+| `ReadinessUpCheck`, `ReadinessDownCheck`, `CheckDetail`, `DetailValue`      | types    | The parts of one check.                                             |
+| `BYMAX_READINESS_UNAVAILABLE`                                               | code     | Readiness cannot be vouched for, or a refresh came in drain, `503`. |
 
 ### `./pagination`
 
@@ -2379,11 +2388,13 @@ in the sections above.
 | `BYMAX_RATE_LIMIT_OPTIONS`                                                                  | token     | The resolved options.                                                   |
 | `BYMAX_RATE_LIMIT_EXTERNAL_LIMITER_METADATA`                                                | constant  | The metadata key that marks a handler as limited elsewhere.             |
 | `InMemoryRateLimitStore`                                                                    | class     | A single-process store.                                                 |
+| `maskRateLimitClient`                                                                       | function  | Masks the string a client is counted by, for a log or a screen.         |
 | `BYMAX_RATE_LIMIT_STORE_UNAVAILABLE`                                                        | code      | The `503` of a failed store when `failMode` is `'closed'`.              |
 | `IRateLimitStore`, `RateLimitHit`                                                           | types     | The store port and what `hit` returns.                                  |
 | `IRateLimitIdentity`, `RateLimitSubject`                                                    | types     | The identity port and the subject it names.                             |
 | `BymaxRateLimitModuleOptions`, `BymaxRateLimitModuleAsyncOptions`, `RateLimitBucketOptions` | types     | What the host passes.                                                   |
 | `ResolvedRateLimitOptions`, `ResolvedRateLimitBucket`                                       | types     | The options with their defaults applied.                                |
+| `RateLimitTopRefusedOptions`                                                                | type      | The bounds of the most-refused read.                                    |
 | `RateLimitScope`, `RateLimitFailMode`, `RateLimitClientIpSource`                            | types     | The values of `scope`, `failMode` and `clientIpSource`.                 |
 
 ### `./testing`
@@ -2838,6 +2849,69 @@ process drains nothing is run: the call answers `503 BYMAX_READINESS_UNAVAILABLE
 disabled the call is audited and answers `ok` with no checks. `signal` stops the caller's wait only: once `requested` is
 being written the run goes on and its outcome is recorded, and a signal already aborted writes and
 runs nothing.
+
+### Reading the rate limiter to an administrator
+
+`RateLimitAdminService` answers "what is limited, and who is being refused?". It only reads.
+
+```ts
+import { Controller, Get, Inject, Query, UseGuards } from '@nestjs/common'
+import type { CanActivate } from '@nestjs/common'
+import { RateLimitAdminService } from '@bymax-one/nest-core/admin'
+import type { RateLimitDescription, RateLimitTopRefused } from '@bymax-one/nest-core/admin'
+
+/** Your own authorization: this one lets nobody in. */
+class PlatformAdminGuard implements CanActivate {
+  canActivate(): boolean {
+    return false
+  }
+}
+
+@Controller('admin/rate-limit')
+@UseGuards(PlatformAdminGuard)
+export class RateLimitAdminController {
+  constructor(@Inject(RateLimitAdminService) private readonly limiter: RateLimitAdminService) {}
+
+  @Get()
+  describe(): RateLimitDescription {
+    return this.limiter.describe()
+  }
+
+  @Get('refused')
+  refused(@Query('limit') limit?: string): RateLimitTopRefused {
+    return this.limiter.listTopRefused(limit === undefined ? {} : { limit: Number(limit) })
+  }
+}
+```
+
+**The unfiltered read covers every tenant: give it to a platform administrator only.** A tenant
+administrator may be given `listTopRefused({ tenantId })`, with the tenant taken from their own
+session and never from the request. A client counted by address has no tenant, so a tenant's read
+holds only signed-in users.
+
+`describe()` answers every bucket with its limit, window, block, scope, how clients are told apart
+(`key`: `'address'` until an identity port is bound) and the handlers that name it with `@RateLimit`;
+a handler counted by the default bucket without naming it is not listed. It also answers `failMode`,
+`clientIpSource`, `storeKind`, `storeTimeoutMs`, `isIdentityBound`, `excludedPaths`, `topRefused`
+(the bounds of the read) and `isRefusalMetricRegistered`.
+Without `BymaxRateLimitModule`, `isConfigured` is `false`. **While `isEnabled` is `false` the other
+values are not settings in force**: nothing is counted, so `failMode: 'open'` there does not mean a
+failed store lets requests through. With `isEnabled: true`, a missing store fails the boot, and an
+unbound identity port counts every client by address.
+
+`listTopRefused({ limit, bucket, tenantId })` answers up to `limit` entries (default 10, at most 50),
+the most refused first: `entryId`, `bucket`, `keyKind`, `client`, `tenantId`, `refusals`,
+`lastRefusedAt` and `lastRoute`, the route's template. A malformed parameter is refused with
+`400 BYMAX_ADMIN_INVALID_QUERY`. An entry is dropped once `windowSeconds` pass without a refusal,
+and `refusals` counts since first seen, that is since the entry was made: it is not a rate, nor a
+count over the last `windowSeconds`. `isComplete` is `false` when a client was dropped to make room
+within the last window, when `refusals` may also overstate, and when `instanceCount` is above 1: the
+record lives in one process, so read each instance.
+
+`client` is masked, never the address or the user id: `203.0.113.x` for IPv4, `2001:db8:0:x::/64`
+for IPv6, and for a signed-in user twelve characters of a digest keyed anew at each boot, which
+matches entries of one process and says nothing about the id. `maskRateLimitClient` from
+`./rate-limit` applies the same mask, for your own logs.
 
 ### What must stay private
 

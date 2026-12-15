@@ -17,6 +17,7 @@ describe('the admin barrel', () => {
         'BYMAX_READINESS_UNAVAILABLE',
         'BymaxCoreAdminModule',
         'HealthAdminService',
+        'RateLimitAdminService',
         'RouteCatalogueService',
         'RuntimeDescriptionService',
         'prepareBymaxRouteCatalogue'

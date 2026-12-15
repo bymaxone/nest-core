@@ -9,8 +9,9 @@ import { APP_GUARD, DiscoveryModule } from '@nestjs/core'
 
 import { BymaxRateLimitGuard } from './rate-limit.guard'
 import { resolveRateLimitOptions } from './rate-limit.options'
+import { RateLimitReport } from './rate-limit.report'
 import { RateLimitRuntime } from './rate-limit.runtime'
-import { BYMAX_RATE_LIMIT_OPTIONS } from './rate-limit.tokens'
+import { BYMAX_RATE_LIMIT_OPTIONS, BYMAX_RATE_LIMIT_REPORT } from './rate-limit.tokens'
 import type {
   BymaxRateLimitModuleAsyncOptions,
   BymaxRateLimitModuleOptions
@@ -25,6 +26,8 @@ function register(options: Provider, imports: DynamicModule['imports'] = []): Dy
       options,
       RateLimitRuntime,
       BymaxRateLimitGuard,
+      RateLimitReport,
+      { provide: BYMAX_RATE_LIMIT_REPORT, useExisting: RateLimitReport },
       { provide: APP_GUARD, useExisting: BymaxRateLimitGuard }
     ],
     exports: [BYMAX_RATE_LIMIT_OPTIONS]
