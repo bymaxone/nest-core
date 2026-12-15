@@ -3,7 +3,7 @@
  * run. The test functions are handed in, so this file imports no test framework.
  * @layer Utility
  */
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import type { IRateLimitStore, RateLimitHit } from '../rate-limit/rate-limit.types'
@@ -173,7 +173,7 @@ export function describeRateLimitStoreContract(
   makeStore: () => IRateLimitStore | Promise<IRateLimitStore>,
   { describe, it, expect }: RateLimitStoreContractRunner
 ): void {
-  const run = Math.random().toString(36).slice(2)
+  const run = randomUUID()
   describe('the IRateLimitStore contract', () => {
     for (const [name, check] of [...WINDOW_CASES, ...BLOCK_CASES]) {
       it(name, async () => check(await makeStore(), expect, digest(`${run}:${name}`)))

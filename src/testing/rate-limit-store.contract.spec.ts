@@ -22,10 +22,16 @@ const SHORTER = 'holds a block shorter than the window until the window ends'
 const CLEARS = 'clears the count and the block, and says whether there was anything to clear'
 
 /** The cases of one declaration of the suite, by name. */
-function casesOf(makeStore: () => IRateLimitStore): Map<string, () => Promise<void>> {
+function casesOf(
+  makeStore: () => IRateLimitStore,
+  suites: string[] = []
+): Map<string, () => Promise<void>> {
   const cases = new Map<string, () => Promise<void>>()
   describeRateLimitStoreContract(makeStore, {
-    describe: (_name, suite) => suite(),
+    describe: (name, suite) => {
+      suites.push(name)
+      suite()
+    },
     it: (name, test) => {
       cases.set(name, test)
     },
@@ -226,6 +232,13 @@ function countingARefusal(): Change {
     blockMs > windowMs && nth(key) === 3 ? { ...hit, hits: hit.hits + 1 } : hit
 }
 
+/** The third hit of a key, the one a block refuses inside its window, counts once more. */
+function countingInsideABlock(): Change {
+  const nth = countByKey()
+  return (hit, _windowMs, _blockMs, key) =>
+    nth(key) === 3 && hit.isBlocked && hit.hits > 0 ? { ...hit, hits: hit.hits + 1 } : hit
+}
+
 /** The third hit of a key that is let through, the first after a `clear` in that case, is altered. */
 function afterClear(alter: (hit: RateLimitHit) => RateLimitHit): () => Change {
   return () => {
@@ -307,6 +320,7 @@ const BROKEN: ReadonlyArray<[string, string, () => IRateLimitStore]> = [
     )
   ],
   ['counts a request it refuses', LONGER, changed(countingARefusal)],
+  ['counts a request a block refuses inside the window', LONGER, changed(countingInsideABlock)],
   [
     'ends a block with its window',
     LONGER,
@@ -350,6 +364,14 @@ describe('describeRateLimitStoreContract', () => {
       SHORTER,
       CLEARS
     ])
+  })
+
+  it('declares its cases under one named suite', () => {
+    const suites: string[] = []
+
+    casesOf(() => new InMemoryRateLimitStore(), suites)
+
+    expect(suites).toStrictEqual(['the IRateLimitStore contract'])
   })
 
   // A test run against a shared store finds what the run before it left there.
