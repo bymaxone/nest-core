@@ -14,6 +14,11 @@ heading here.
 
 ### Added
 
+- `./rate-limit` limits HTTP requests by named buckets:
+  `BymaxRateLimitModule`, `@RateLimit()`, `@SkipRateLimit()`, a store port the application binds
+  (`BYMAX_RATE_LIMIT_STORE`), an optional identity port and `InMemoryRateLimitStore`. A request past
+  its limit answers `429` with `Retry-After`. It is off until `enabled: true`. `./testing` holds the
+  conformance suite for a store. `core.rateLimit` reports whether the limiter is on.
 - `./admin` can run every readiness check on demand: `HealthAdminService.refreshReadiness({ actor })`
   answers the fresh detail and leaves it for the public probe for `readinessCacheMs`. It is audited:
   bind an `IAdminAuditSink` to `BYMAX_ADMIN_AUDIT_SINK`, or every call is refused. New option

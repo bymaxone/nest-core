@@ -133,6 +133,8 @@ leave off never loads its peer, which the release gate asserts against the packe
 | `./metrics`       | `IMetricsContributor` and the `@BymaxMetricsContributor()` marker, so a package that only publishes metrics imports neither the module nor its DI tokens. The one subpath whose types name `@prometheus-io/client`, which anyone implementing the contract already depends on                                                       |
 | `./http`          | `applyHttpFloors`, the one bootstrap call for the HTTP-level floors: security headers, compressed request bodies refused, and the header and request timeouts — separate so an application that never calls it never loads `helmet`                                                                                                 |
 | `./idempotency`   | `@Idempotent()`, the interceptor, the `IIdempotencyStore` port, `InMemoryIdempotencyStore` and the `BYMAX_IDEMPOTENCY_*` codes                                                                                                                                                                                                      |
+| `./rate-limit`    | `BymaxRateLimitModule` and its guard, `@RateLimit()` and `@SkipRateLimit()`, the store and identity ports, `InMemoryRateLimitStore`                                                                                                                                                                                                 |
+| `./testing`       | `describeRateLimitStoreContract`, the conformance suite for an `IRateLimitStore`; it takes your test runner's `describe`, `it` and `expect` and imports none                                                                                                                                                                        |
 | `./openapi`       | `applyBymaxOpenApi`, the one bootstrap call that builds and mounts the OpenAPI document — separate so an application that imports neither it nor `./admin` never loads the code that does                                                                                                                                           |
 | `./metrics-admin` | `MetricsAdminModule`, `MetricsCatalogueService` and `MetricsSeriesService`: a read-only metric catalogue and bounded series queries over a Prometheus-compatible store. Services only: no controller, no guard, no authentication — separate so an application that never reads its own metrics back never loads the code that does |
 
@@ -992,7 +994,7 @@ the application chose. `@bymax-one/nest-logger` 1.4.23 or later writes the objec
 so an alert matches on `event`; with another logger the object reaches it as it is. Match on `event`,
 not on the text. `message` is this package's own text: what code of yours threw goes under `err`, for your logger to treat as your data, and never inside `message`. Something that is not an `Error` (a string, an object) is carried as a `NonErrorThrownError` with the value as its `cause`; a string is also its message (your text, cut at 500 characters), and any other value gives a message that names only its type (a number as itself). The exception is `CORE_HEALTH_DOWN`, whose `err` is a new `Error` that carries only the indicator's summarized text and has no `cause`; a `CORE_HEALTH_SINK_FAILED` whose `err` reads `[redacted]` has none either. `routes` and `entries` list what a warning is about (operation keys such as `GET /users/{id}`, contributed components), with the rest elided as `, and <n> more`. Each listed item is written for a log line: a control, format, lone-surrogate, line-separator or paragraph-separator character (the Unicode categories `Cc`, `Cf`, `Cs`, `Zl` and `Zp`) is written as `\uXXXX`, or `\u{X}` beyond the Basic Multilingual Plane, and an item over 200 characters is cut and ends with `…`. Every line this package writes goes through your logger and a logger that throws is absorbed, so a failing logger never changes what a probe, the shutdown deadline or a boot does; a rejection of an `async` logger method is not caught here: Nest's `Logger` does not await it, so it is an unhandled rejection that ends the process unless your application handles `unhandledRejection`, and the logger you install should not be `async`.
 
-A boot error about something you declared has a message that is this package's own text, with what you declared as properties of the error. A string property, or each string of a list, is written out and cut, and a list keeps its first ten items and ends with `and <n> more`. Match on those, not on the message; what your contributor threw is its `cause`.
+A boot error about something you declared has a message that is this package's own text, with what you declared as properties of the error; some of the rate limiter's messages also carry names you declared, escaped. A string property, or each string of a list, is written out and cut, and a list keeps its first ten items and ends with `and <n> more`. Match on those, not on the message; what your contributor threw is its `cause`.
 
 | Property               | On the error about                                                                     | Holds                                         |
 | ---------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------- |
@@ -1004,9 +1006,9 @@ A boot error about something you declared has a message that is this package's o
 | `provider`             | a marked provider that is not a singleton, or an indicator without the contract        | its class name or token                       |
 | `scope`                | a non-singleton marked provider, or a request-scoped filter or health binding          | the scope, such as `transient`                |
 | `providers`            | a request-scoped filter or health binding                                              | the tokens whose binding is request-scoped    |
-| `handlerKey`           | two route handlers that answer to one key                                              | the key, `<ControllerClassName>.<methodName>` |
-| `handlerKeys`          | a fragment that addresses handlers the application does not have                       | the keys it addressed                         |
-| `knownHandlers`        | the same error                                                                         | the keys the application has                  |
+| `handlerKey`           | two route handlers that answer to one key, or an unknown `@RateLimit` bucket           | the key, `<ControllerClassName>.<methodName>` |
+| `handlerKeys`          | a fragment that addresses missing handlers, or a shared rate limit count               | the keys concerned                            |
+| `knownHandlers`        | a bad fragment                                                                         | the keys the application has                  |
 | `duplicates`           | OpenAPI contributors that share a class name                                           | the names                                     |
 | `schemes`              | a security requirement that names a scheme the document does not define                | the scheme names                              |
 | `declaredSchemes`      | the same error                                                                         | the schemes the document defines              |
@@ -1015,6 +1017,10 @@ A boot error about something you declared has a message that is this package's o
 | `option`               | an option block with a key it does not document                                        | the key, cut at 40 characters                 |
 | `label`                | a `metrics.defaultLabels` value that is not a string                                   | the label name                                |
 | `count`                | `Object.prototype` holding a name outside the standard ones, or a changed standard one | how many names or changes                     |
+| `bucket`               | route handlers that would share one count in a `client-route` bucket                   | the name of the bucket                        |
+| `configured`           | an `@RateLimit` that names a bucket that is not configured                             | the names of the buckets                      |
+| `modules`              | route handlers that would share one count                                              | the names of their modules                    |
+| `token`                | a rate limit port the boot refuses                                                     | the token                                     |
 
 | `event`                            | Level | When                                                                                                                                                                                                                                        | Fields                               |
 | ---------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
@@ -1023,6 +1029,8 @@ A boot error about something you declared has a message that is this package's o
 | `CORE_IDEMPOTENCY_COMPLETE_FAILED` | warn  | The answer could not be stored; it is sent, and the claim ends with its lease.                                                                                                                                                              | `err`                                |
 | `CORE_IDEMPOTENCY_RELEASE_FAILED`  | warn  | The claim could not be released; it ends with its lease.                                                                                                                                                                                    | `err`                                |
 | `CORE_IDEMPOTENCY_BODY_TOO_LARGE`  | warn  | A stored answer went over `maxBodyBytes`, so it is kept without a body and a repeat answers `409`. Written once per such answer, with no body content.                                                                                      | (none)                               |
+| `CORE_RATE_LIMIT_STORE_FAILED`     | warn  | The rate limit store failed or ran past `storeTimeoutMs`. At most one line each 30 seconds. What was thrown is left out, as it may hold a key.                                                                                              | `failMode`                           |
+| `CORE_RATE_LIMIT_IDENTITY_FAILED`  | warn  | The bound rate limit identity threw or answered a subject that cannot be counted by, so the request is counted by address. At most one line each 30 seconds. What was thrown is left out.                                                   | (none)                               |
 | `CORE_HEALTH_DOWN`                 | warn  | A health check changed from up to down, or was first seen down; `cause` says why (`rejected`, `timed-out` or `reported-down`). Not written when a `BYMAX_HEALTH_TRANSITION_SINK` is bound.                                                  | `check`, `cause`, `timeoutMs`, `err` |
 | `CORE_HEALTH_RUNTIME_ALTERED`      | warn  | A promise built-in was replaced or given a `then` after load, so readiness answers not ready with a `runtime` check down. Written once until a probe answers normally again, whatever the sink.                                             | `check`                              |
 | `CORE_HEALTH_RECOVERED`            | log   | A health check that had been down is reachable again. Not written when a `BYMAX_HEALTH_TRANSITION_SINK` is bound.                                                                                                                           | `check`                              |
@@ -1064,12 +1072,14 @@ application leaves a small observer and a timer behind.
 
 The metrics this package registers, besides the default collectors:
 
-| Metric                                     | Type      | Labels                           | Meaning                                                                                             | When                       |
-| ------------------------------------------ | --------- | -------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------- |
-| `http_requests_total`                      | counter   | `method`, `route`, `status_code` | Completed HTTP requests; `route` is the route template, or `<unmatched>`, never the requested path. | timing and metrics enabled |
-| `http_request_duration_seconds`            | histogram | `method`, `route`, `status_code` | HTTP request duration in seconds.                                                                   | timing and metrics enabled |
-| `bymax_core_health_status`                 | gauge     | `indicator`                      | Readiness state of each health check: `1` while its dependency is up, `0` while it is down.         | health and metrics enabled |
-| `bymax_core_health_check_duration_seconds` | histogram | `indicator`                      | How long each executed health check took, in seconds; a timed-out one counts the bound.             | health and metrics enabled |
+| Metric                                     | Type      | Labels                           | Meaning                                                                                             | When                        |
+| ------------------------------------------ | --------- | -------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------- |
+| `http_requests_total`                      | counter   | `method`, `route`, `status_code` | Completed HTTP requests; `route` is the route template, or `<unmatched>`, never the requested path. | timing and metrics enabled  |
+| `http_request_duration_seconds`            | histogram | `method`, `route`, `status_code` | HTTP request duration in seconds.                                                                   | timing and metrics enabled  |
+| `bymax_core_health_status`                 | gauge     | `indicator`                      | Readiness state of each health check: `1` while its dependency is up, `0` while it is down.         | health and metrics enabled  |
+| `bymax_core_health_check_duration_seconds` | histogram | `indicator`                      | How long each executed health check took, in seconds; a timed-out one counts the bound.             | health and metrics enabled  |
+| `bymax_core_rate_limit_refusals_total`     | counter   | `bucket`, `route`, `key_kind`    | Requests answered `429`; `key_kind` is `subject`, `address` or `unknown`, never who was refused.    | limiter and metrics enabled |
+| `bymax_core_rate_limit_store_errors_total` | counter   | `fail_mode`                      | Calls to the rate limit store that failed or ran past `storeTimeoutMs`.                             | limiter and metrics enabled |
 
 `bymax_core_health_status` has one series per health check, named as the indicator declares it, so its
 cardinality is the number of indicators. A series appears when the check is first probed (a request to the readiness route
@@ -1665,6 +1675,159 @@ explained.
   `health.indicatorTimeoutMs`, but pass the `signal` on so the work stops too.
 - Leave the OpenAPI document off in production; it is refused there anyway.
 
+## 🚦 Rate Limiting
+
+`@bymax-one/nest-core/rate-limit` counts each HTTP request in a named bucket and answers the one past
+the limit with `429 BYMAX_TOO_MANY_REQUESTS` and a `Retry-After` header. It is off until
+`enabled: true`, and it keeps no counter itself: the application binds a store.
+
+```ts
+import { Global, Module } from '@nestjs/common'
+import {
+  BYMAX_RATE_LIMIT_STORE,
+  BymaxRateLimitModule,
+  InMemoryRateLimitStore
+} from '@bymax-one/nest-core/rate-limit'
+
+@Global()
+@Module({
+  providers: [{ provide: BYMAX_RATE_LIMIT_STORE, useValue: new InMemoryRateLimitStore() }],
+  exports: [BYMAX_RATE_LIMIT_STORE]
+})
+class RateLimitStoreModule {}
+
+@Module({
+  imports: [
+    RateLimitStoreModule,
+    BymaxRateLimitModule.forRoot({
+      enabled: true,
+      buckets: [
+        { name: 'default', limit: 100, windowSeconds: 60, isDefault: true },
+        { name: 'sign_in', limit: 5, windowSeconds: 60, blockSeconds: 900, scope: 'client-route' }
+      ]
+    })
+  ]
+})
+class AppModule {}
+```
+
+The store is looked up by its token across the application. A shared store with the shape of the port
+is bound the same way, for example `{ provide: BYMAX_RATE_LIMIT_STORE, useExisting: RedisStore }`;
+this package imports no cache. `InMemoryRateLimitStore` counts in one process, so each instance of a
+deployment allows the limit on its own. It holds at most 100,000 keys; when full it drops those that
+have ended, then the oldest counts, and a running block only when nothing else is left. A client whose
+count is dropped starts a new window, so only a `blockSeconds` block outlasts a flood of new keys.
+With `enabled: true` and no store bound, the boot fails.
+
+### Options
+
+| Option           | Default  | Meaning                                                                                                        |
+| ---------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| `enabled`        | `false`  | Whether requests are counted.                                                                                  |
+| `buckets`        | none     | 1 to 20 limits, exactly one with `isDefault: true`; required when enabled.                                     |
+| `failMode`       | `'open'` | What a failed or slow store does: `'open'` lets the request through, `'closed'` answers `503`.                 |
+| `storeTimeoutMs` | `250`    | How long one store call may take.                                                                              |
+| `clientIpSource` | `'peer'` | `'peer'` counts the socket's address; `'trusted-proxy'` counts the address the HTTP adapter resolved.          |
+| `excludePaths`   | none     | Path prefixes never counted, matched on whole segments and case-sensitively, with or without a trailing slash. |
+
+A bucket has a `name` (`[a-z][a-z0-9_]{0,31}`), a `limit`, `windowSeconds`, an optional `blockSeconds`
+(the least time a client past the limit stays refused; the refusal never ends before the window does,
+which is also when it ends without one) and a `scope`:
+`'client'` shares one count across the routes of the bucket, `'client-route'` counts each handler on
+its own. Windows are fixed, not sliding, so a client can spend two limits around a window boundary.
+
+**`failMode` defaults to `'open'`, which is a security choice to make on purpose.** While the store is
+down or slow nothing is limited: the log (`CORE_RATE_LIMIT_STORE_FAILED`) shows it, and with metrics
+on, `bymax_core_rate_limit_store_errors_total`. `'closed'` keeps the limit by refusing
+every counted request with `503`. It applies to all buckets alike, so an application that must not let
+credential guessing through during an outage takes `'closed'` for its whole API, or protects those
+routes by other means as well.
+
+### Decorators and what is not counted
+
+`@RateLimit('sign_in')` puts a handler or a controller in a bucket; a handler's own wins over its
+controller's. `@SkipRateLimit()` leaves it uncounted. A route without either counts in the default
+bucket. The health and metrics routes of this package are never counted, and neither is a GraphQL or
+RPC execution, so the application protects `/metrics` itself (`metrics.authToken`, or at the edge).
+A handler or class carrying the metadata `BYMAX_RATE_LIMIT_EXTERNAL_LIMITER_METADATA` with the value
+`true` belongs to another limiter and is left alone.
+
+The guard is an `APP_GUARD`, so it runs in the order the modules that bind guards are imported. Import
+it before your authentication module to count refused credentials too.
+
+### Who is counted
+
+Without `BYMAX_RATE_LIMIT_IDENTITY`, every client is counted by address: an IPv4 address, or the /64
+network of an IPv6 one. Clients whose address cannot be read share one count.
+
+Behind a proxy, the default `'peer'` sees the proxy's address, so all clients share one count. Set
+`clientIpSource: 'trusted-proxy'` and tell the adapter which proxies to trust (Express
+`app.set('trust proxy', ...)`, Fastify `trustProxy`). Trusting every hop lets a client choose its
+address with `X-Forwarded-For`.
+
+Bind an `IRateLimitIdentity` to count a signed-in client by tenant and subject instead:
+
+```ts
+import { Injectable } from '@nestjs/common'
+import type { IRateLimitIdentity, RateLimitSubject } from '@bymax-one/nest-core/rate-limit'
+
+@Injectable()
+export class SessionRateLimitIdentity implements IRateLimitIdentity {
+  async identify(request: unknown): Promise<RateLimitSubject | undefined> {
+    // Verify the session or token here, then name its owner. Anonymous until then.
+    return undefined
+  }
+}
+```
+
+**It must verify the credential it reads.** A subject taken from an unverified token lets a client
+pick a new one for every request, or spend somebody else's limit. It runs in the guard, so it cannot
+rely on what a later guard puts on the request. One that throws, or answers a subject that cannot be
+used, leaves the request counted by address. A subject is `{ tenantId, subjectId }`: `tenantId` is
+empty where the application has no tenants, `subjectId` is never empty.
+
+The store receives a SHA-256 digest, never an address or an id.
+
+### Answers
+
+| Code                                 | Status | When                                                            |
+| ------------------------------------ | ------ | --------------------------------------------------------------- |
+| `BYMAX_TOO_MANY_REQUESTS`            | 429    | The bucket's limit is passed; `Retry-After` says when to retry. |
+| `BYMAX_RATE_LIMIT_STORE_UNAVAILABLE` | 503    | The store failed or timed out and `failMode` is `'closed'`.     |
+
+### The store port and its conformance suite
+
+```ts
+interface IRateLimitStore {
+  readonly kind: 'memory' | 'external'
+  hit(key: string, windowMs: number, limit: number, blockMs: number): Promise<RateLimitHit>
+  clear(key: string): Promise<boolean>
+}
+```
+
+`hit` counts and decides in one atomic step. A block lasts `blockMs`, or until the window ends if
+that is later, and `hit` neither counts nor extends it while it runs. It answers a `RateLimitHit`:
+
+| Field          | Meaning                                                    |
+| -------------- | ---------------------------------------------------------- |
+| `hits`         | The requests counted in the current window.                |
+| `resetMs`      | Milliseconds until the window ends; 0 when it already has. |
+| `isBlocked`    | Whether this request is refused.                           |
+| `blockResetMs` | Milliseconds until a block ends; 0 when none is running.   |
+
+Run the conformance suite of `@bymax-one/nest-core/testing` against a store of your own:
+
+```ts
+import { describeRateLimitStoreContract } from '@bymax-one/nest-core/testing'
+import { InMemoryRateLimitStore } from '@bymax-one/nest-core/rate-limit'
+
+describeRateLimitStoreContract(() => new InMemoryRateLimitStore(), { describe, it, expect })
+```
+
+It waits on the real clock, with windows of a few hundred milliseconds.
+
+---
+
 ## 🔁 HTTP Idempotency
 
 `@Idempotent()` (from `@bymax-one/nest-core/idempotency`) makes a route safe to retry: a repeat of a request
@@ -2016,6 +2179,7 @@ memory and mounts none of it.
 | Body nesting        | Opt-in `bodyDepth` refuses a body nested deeper than `maxDepth` with a `400`, so a few kilobytes of nested arrays cannot overflow a recursive validator into a `500`                                                          |
 | HTTP floors         | `applyHttpFloors`: compressed request bodies refused with `415`, header and request timeouts of 15 s and 30 s, `helmet` headers without HSTS                                                                                  |
 | Request accounting  | Every closed request is counted, including the ones a guard rejected (`401`/`403`/`429`) and the ones that matched no route (`404`), so an attack in progress moves the graph                                                 |
+| Rate limiting       | Opt-in `./rate-limit`: keys are digests, the `429` names no bucket, limit or key, and `failMode` states what a failed store does                                                                                              |
 | Route labels        | Taken from the matched template; an unmatched request records the constant `<unmatched>`, never the requested path, so a scan cannot grow the metric registry without bound                                                   |
 | Pagination cursors  | Opaque, not authenticated; treated as client-supplied input on the way back in                                                                                                                                                |
 | Metrics             | Opt-in; `@prometheus-io/client` never imported while it is off                                                                                                                                                                |
@@ -2204,6 +2368,31 @@ in the sections above.
 | `InMemoryIdempotencyStore`                           | class    | A single-process store.                                                                                        |
 | `IdempotencyRequest`, `IdempotencyStoreErrorMode`    | types    | The request a `scope` function reads, and `'fail-open'` or `'fail-closed'`.                                    |
 
+### `./rate-limit`
+
+| Export                                                                                      | Kind      | Description                                                             |
+| ------------------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------- |
+| `BymaxRateLimitModule`                                                                      | class     | `forRoot` and `forRootAsync`; binds the guard as `APP_GUARD`.           |
+| `BymaxRateLimitGuard`                                                                       | class     | Counts each HTTP request and refuses with `429`.                        |
+| `RateLimit`, `SkipRateLimit`                                                                | functions | The route decorators: the bucket a handler counts in, or none.          |
+| `BYMAX_RATE_LIMIT_STORE`, `BYMAX_RATE_LIMIT_IDENTITY`                                       | tokens    | Where the application provides its store and, optionally, its identity. |
+| `BYMAX_RATE_LIMIT_OPTIONS`                                                                  | token     | The resolved options.                                                   |
+| `BYMAX_RATE_LIMIT_EXTERNAL_LIMITER_METADATA`                                                | constant  | The metadata key that marks a handler as limited elsewhere.             |
+| `InMemoryRateLimitStore`                                                                    | class     | A single-process store.                                                 |
+| `BYMAX_RATE_LIMIT_STORE_UNAVAILABLE`                                                        | code      | The `503` of a failed store when `failMode` is `'closed'`.              |
+| `IRateLimitStore`, `RateLimitHit`                                                           | types     | The store port and what `hit` returns.                                  |
+| `IRateLimitIdentity`, `RateLimitSubject`                                                    | types     | The identity port and the subject it names.                             |
+| `BymaxRateLimitModuleOptions`, `BymaxRateLimitModuleAsyncOptions`, `RateLimitBucketOptions` | types     | What the host passes.                                                   |
+| `ResolvedRateLimitOptions`, `ResolvedRateLimitBucket`                                       | types     | The options with their defaults applied.                                |
+| `RateLimitScope`, `RateLimitFailMode`, `RateLimitClientIpSource`                            | types     | The values of `scope`, `failMode` and `clientIpSource`.                 |
+
+### `./testing`
+
+| Export                           | Kind     | Description                                      |
+| -------------------------------- | -------- | ------------------------------------------------ |
+| `describeRateLimitStoreContract` | function | The behaviour every `IRateLimitStore` must show. |
+| `RateLimitStoreContractRunner`   | type     | The `describe`, `it` and `expect` it is handed.  |
+
 ### `./openapi`
 
 | Export                                                                                 | Kind                | Description                                                                                       |
@@ -2298,7 +2487,7 @@ both; and past 200 contributors.
 | `core.routeCatalogue` | a route catalogue was prepared    | no     |
 | `core.metrics`        | `metrics.enabled`                 | no     |
 | `core.health`         | `health.enabled`                  | no     |
-| `core.rateLimit`      | never: not offered yet            | no     |
+| `core.rateLimit`      | `BymaxRateLimitModule` is enabled | no     |
 
 `core.openapi` is on when `openapi.enabled` is set, `applyBymaxOpenApi` has mounted the document in
 this application and the runtime is not production. It is read on each call, so the document and its
@@ -2645,8 +2834,8 @@ has its own. A sink that gives no answer in time may still record the event late
 `succeeded` means the run was not refused, a `down` check included; `failed` means it was.
 Each caller has its own pair of records, though callers at the same time share one run. While the
 process drains nothing is run: the call answers `503 BYMAX_READINESS_UNAVAILABLE` and records
-`failed`. With health disabled the call is
-audited and answers `ok` with no checks. `signal` stops the caller's wait only: once `requested` is
+`failed`. A drain that begins while the checks run refuses the call the same way. With health
+disabled the call is audited and answers `ok` with no checks. `signal` stops the caller's wait only: once `requested` is
 being written the run goes on and its outcome is recorded, and a signal already aborted writes and
 runs nothing.
 
@@ -2683,6 +2872,8 @@ administrators only, since versions and the process id help fingerprint a deploy
 - **It mounts no metrics-administration route and authorizes no caller.** `./metrics-admin` is services only; the
   routes, the guard and the audience are yours, and it only ever sends `GET` to the store: `pnpm check:metrics-admin-readonly` fails the build when a `fetch` call in the subpath is not a literal `GET`, as a guard against an accidental write rather than a security boundary. It accepts no query
   language: no PromQL, LogQL or TraceQL text crosses its boundary.
+- **The rate limiter is not a quota system.** It counts requests in fixed windows: no daily or
+  monthly allowance, no billing, no Redis store of its own and no reconfiguration at runtime.
 
 ## 🤝 Contributing
 

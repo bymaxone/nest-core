@@ -154,6 +154,30 @@ describe('HealthAdminService.refreshReadiness', () => {
     expect(sink.outcomes()).toStrictEqual(['requested', 'failed'])
   })
 
+  it('refuses a run the drain began in, and records failed', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    let calls = 0
+    const slow: IHealthIndicator = {
+      name: 'db',
+      check: async () => {
+        calls += 1
+        await gate
+        return { status: 'up' }
+      }
+    }
+    const { admin, health } = adminOf([slow], sink)
+
+    const answer = refusalOf(admin.refreshReadiness({ actor: ACTOR }))
+    await new Promise((resolve) => setImmediate(resolve))
+    health.beforeApplicationShutdown()
+    release()
+
+    expect(await answer).toStrictEqual([503, BYMAX_READINESS_UNAVAILABLE])
+    expect(calls).toBe(1)
+    expect(sink.outcomes()).toStrictEqual(['requested', 'failed'])
+  })
+
   it('vouches for no observation of a draining aggregator under a replaced built-in', async () => {
     const { health } = adminOf([db], sink)
     await health.readObservations()

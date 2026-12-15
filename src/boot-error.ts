@@ -1,6 +1,6 @@
 /**
- * @fileoverview The error a boot throws about something a host declared: a message that is this
- * package's own text, and the host's names as properties of the error.
+ * @fileoverview The error a boot throws about something a host declared: a message holding no value
+ * the host wrote, and the host's names as properties of the error.
  * @layer Utility
  */
 import { escapeUnseen } from './escape-unseen'
@@ -20,9 +20,10 @@ function shown(value: unknown): unknown {
 }
 
 /**
- * Build a boot error whose message holds no text the host wrote.
+ * Build a boot error whose message holds no value the host wrote.
  *
- * @param message - Library text only.
+ * @param message - Library text, plus a class or method name escaped with {@link escapeUnseen} where
+ *   the message has to say which to change.
  * @param fields - What the host declared (a contributor's class name, an operation key, a scheme
  *   name), kept as own properties so a stack dump shows them and code can match on them. A string,
  *   or each string of a list, is escaped and cut as {@link escapeUnseen} does.

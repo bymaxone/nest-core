@@ -104,7 +104,9 @@ const SUBPATHS = {
   ],
   './admin': ['BymaxCoreAdminModule', 'RuntimeDescriptionService'],
   './idempotency': ['BYMAX_IDEMPOTENCY_STORE', 'InMemoryIdempotencyStore'],
-  './metrics': ['BymaxMetricsContributor', 'BYMAX_METRICS_CONTRIBUTOR_METADATA']
+  './metrics': ['BymaxMetricsContributor', 'BYMAX_METRICS_CONTRIBUTOR_METADATA'],
+  './rate-limit': ['BymaxRateLimitModule', 'BYMAX_RATE_LIMIT_STORE', 'InMemoryRateLimitStore'],
+  './testing': ['describeRateLimitStoreContract']
 }
 
 /**

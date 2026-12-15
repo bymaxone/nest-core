@@ -118,3 +118,8 @@ export const BYMAX_OPENAPI_SERVED_STATE: unique symbol = Symbol.for(
 export const BYMAX_ROUTE_CATALOGUE_STATE: unique symbol = Symbol.for(
   '@bymax-one/nest-core:route-catalogue-state'
 )
+
+/** Where the rate limiter records that it is counting, for the capability report. */
+export const BYMAX_RATE_LIMIT_STATE: unique symbol = Symbol.for(
+  '@bymax-one/nest-core:rate-limit-state'
+)

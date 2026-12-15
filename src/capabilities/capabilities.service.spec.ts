@@ -13,6 +13,7 @@ import { CapabilitiesService } from './capabilities.service'
 import type { CapabilityEntry } from './capability.contract'
 import { BYMAX_CORE_CAPABILITIES } from './capability.contract'
 import { coreCapabilities } from './core-capabilities'
+import { RateLimitState } from './rate-limit.state'
 
 /** A service over one contribution holding `entries`. */
 function service(
@@ -22,7 +23,8 @@ function service(
   return new CapabilitiesService(
     normalizeCoreOptions(options),
     { contributions: () => [{ capabilities: entries }] },
-    new OpenApiServedState()
+    new OpenApiServedState(),
+    new RateLimitState()
   )
 }
 
@@ -63,7 +65,8 @@ describe('CapabilitiesService', () => {
           throw new Error('a disabled feature read the contributions')
         }
       },
-      new OpenApiServedState()
+      new OpenApiServedState(),
+      new RateLimitState()
     )
 
     expect(subject.getPublicDocument()).toStrictEqual({ contractVersion: 1, capabilities: {} })
@@ -74,7 +77,8 @@ describe('CapabilitiesService', () => {
     const subject = new CapabilitiesService(
       normalizeCoreOptions({ capabilities: { enabled: true } }),
       { contributions },
-      new OpenApiServedState()
+      new OpenApiServedState(),
+      new RateLimitState()
     )
 
     subject.onApplicationBootstrap()

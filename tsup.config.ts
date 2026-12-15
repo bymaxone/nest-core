@@ -12,6 +12,8 @@ export default defineConfig({
     'http/index': 'src/http/index.ts',
     'metrics-admin/index': 'src/metrics-admin/index.ts',
     'idempotency/index': 'src/idempotency/index.ts',
+    'rate-limit/index': 'src/rate-limit/index.ts',
+    'testing/index': 'src/testing/index.ts',
     'capabilities/index': 'src/capabilities/index.ts',
     'admin/index': 'src/admin/index.ts'
   },
