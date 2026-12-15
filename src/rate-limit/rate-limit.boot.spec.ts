@@ -65,9 +65,10 @@ async function failure(metadata: ModuleMetadata): Promise<Error> {
 
 /** A method decorator that wraps the handler, as a tracing or caching one does. */
 const Wrapped: MethodDecorator = (_target, _key, descriptor) => {
-  const inner = descriptor.value as unknown as () => string
-  const wrapped = function wrapped(this: unknown): string {
-    return inner.call(this)
+  const inner: unknown = descriptor.value
+  if (typeof inner !== 'function') throw new TypeError('@Wrapped decorates a method')
+  const wrapped = function wrapped(this: unknown): unknown {
+    return Reflect.apply(inner, this, [])
   }
   Reflect.getMetadataKeys(inner).forEach((key) => {
     Reflect.defineMetadata(key, Reflect.getMetadata(key, inner), wrapped)
