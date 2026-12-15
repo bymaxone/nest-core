@@ -9,21 +9,23 @@ import base from './jest.config.ts'
  * Specs a mutation run does not run: each tests a repository script or the documentation and
  * imports only Node built-ins and the TypeScript compiler, so it loads no module under `src` and
  * can neither cover nor kill a mutant. `pnpm test`, `test:cov` and the `check:*` gates still run
- * every one. A spec belongs here only while it imports nothing from `src`.
+ * every one. A spec belongs here only while it imports nothing from `src`. Each entry is the
+ * whole file name as a pattern: an escaped dot and an end anchor, so a sibling spec whose name
+ * begins the same way is not matched.
  */
 const SCRIPT_AND_DOC_SPECS = [
   // Gate for the 50-line limit: the baseline comparison.
-  'check-function-length.baseline.spec.ts',
+  '<rootDir>/check-function-length\\.baseline\\.spec\\.ts$',
   // Gate for the 50-line limit: what is measured and how test bodies are told apart.
-  'check-function-length.spec.ts',
+  '<rootDir>/check-function-length\\.spec\\.ts$',
   // Development tool that mutates `as const` tables one entry at a time.
-  'mutate-const-tables.spec.ts',
+  '<rootDir>/mutate-const-tables\\.spec\\.ts$',
   // Gate that requires a purpose and a layer in every spec header.
-  'check-spec-headers.spec.ts',
+  '<rootDir>/check-spec-headers\\.spec\\.ts$',
   // README completeness against the public interfaces, read through the compiler.
-  'readme.fields.spec.ts',
+  '<rootDir>/readme\\.fields\\.spec\\.ts$',
   // Gate for the 800-line file limit.
-  'check-file-length.spec.ts'
+  '<rootDir>/check-file-length\\.spec\\.ts$'
 ]
 
 /**
@@ -44,10 +46,7 @@ const SCRIPT_AND_DOC_SPECS = [
 const config: Config = {
   ...base,
   testEnvironment: '@stryker-mutator/jest-runner/jest-env/node',
-  testPathIgnorePatterns: [
-    '/node_modules/',
-    ...SCRIPT_AND_DOC_SPECS.map((spec) => `<rootDir>/${spec.replace(/\./g, '\\.')}$`)
-  ],
+  testPathIgnorePatterns: ['/node_modules/', ...SCRIPT_AND_DOC_SPECS],
   watchman: false
 }
 
