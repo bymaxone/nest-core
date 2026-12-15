@@ -17,12 +17,12 @@ import { boundIdentity, boundStore } from './rate-limit.bindings'
 import { clientBucket, UNKNOWN_CLIENT } from './rate-limit.client'
 import { checkRoutes } from './rate-limit.discovery'
 import { addressTracker, readSubject, subjectTracker } from './rate-limit.key'
+import { rateLimitEntryHandle } from './rate-limit.mask'
 import { RateLimitMetrics } from './rate-limit.metrics'
 import type { RateLimitKeyKind } from './rate-limit.metrics'
 import { clientAddress } from './rate-limit.request'
 import type { LimitedRequest } from './rate-limit.request'
 import { RefusalSketch } from './rate-limit.sketch'
-import type { Refusal } from './rate-limit.sketch'
 import { countHit } from './rate-limit.store-call'
 import { BYMAX_RATE_LIMIT_OPTIONS } from './rate-limit.tokens'
 import type {
@@ -135,12 +135,16 @@ export class RateLimitRuntime implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Count a refusal and record who was refused. */
-  refused(entryId: string, bucket: string, route: string, sender: Sender): void {
-    const { kind: keyKind, tracker, tenantId } = sender
-    const refusal: Refusal = { entryId, bucket, keyKind, tracker, tenantId, route }
-    this.metrics?.refused(bucket, route, keyKind)
-    this.sketch?.record(refusal)
+  /** Count a refusal and record who was refused. A failure here never changes the answer. */
+  refused(key: string, bucket: string, route: string, sender: Sender): void {
+    try {
+      const { kind: keyKind, tracker, tenantId } = sender
+      this.metrics?.refused(bucket, route, keyKind)
+      const entryId = rateLimitEntryHandle(key)
+      this.sketch?.record({ entryId, bucket, keyKind, tracker, tenantId, route })
+    } catch {
+      this.warn({ event: 'CORE_RATE_LIMIT_RECORD_FAILED', message: 'A refusal was not recorded' })
+    }
   }
 
   /** The verified subject, or `undefined` for an anonymous request. */

@@ -5,6 +5,7 @@
  * Goal: only HTTP is counted, and a metric write the peer refuses changes nothing.
  * Mocks: an execution context, a runtime and a metrics client.
  */
+import { Logger } from '@nestjs/common'
 import type { ExecutionContext } from '@nestjs/common'
 import type { DiscoveryService, ModuleRef } from '@nestjs/core'
 
@@ -36,6 +37,28 @@ describe('RateLimitRuntime', () => {
       tracker: 'ip:unknown',
       kind: 'unknown'
     })
+  })
+
+  it('warns once and answers when a refusal cannot be recorded', () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined)
+    const runtime = new RateLimitRuntime(
+      resolveRateLimitOptions({}),
+      {} as ModuleRef,
+      {} as DiscoveryService
+    )
+    const unreadable = {
+      kind: 'address' as const,
+      get tracker(): string {
+        throw new Error('ip:203.0.113.77')
+      }
+    }
+
+    expect(() => runtime.refused('key', 'main', '/x', unreadable)).not.toThrow()
+    expect(() => runtime.refused('key', 'main', '/x', unreadable)).not.toThrow()
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(warn.mock.calls)).toContain('CORE_RATE_LIMIT_RECORD_FAILED')
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('203.0.113.77')
+    warn.mockRestore()
   })
 })
 

@@ -58,6 +58,11 @@ function readLimit(given: unknown): number {
   return given as number
 }
 
+/** A parameter the caller set on the object itself, never one inherited from a prototype. */
+function own(given: object, name: keyof RateLimitTopRefusedQuery): unknown {
+  return Object.hasOwn(given, name) ? (given as Record<string, unknown>)[name] : undefined
+}
+
 /** A query with every parameter checked. */
 function readQuery(
   given: unknown,
@@ -66,14 +71,20 @@ function readQuery(
   if (typeof given !== 'object' || given === null) {
     throw invalidAdminQuery('params', 'must be an object')
   }
-  const { limit, bucket, tenantId } = given as RateLimitTopRefusedQuery
+  const limit = own(given, 'limit')
+  const bucket = own(given, 'bucket')
+  const tenantId = own(given, 'tenantId')
   if (bucket !== undefined && !buckets.some(({ name }) => name === bucket)) {
     throw invalidAdminQuery('bucket', 'must be the name of a configured bucket')
   }
   if (tenantId !== undefined && !isTenantId(tenantId)) {
     throw invalidAdminQuery('tenantId', `must be 1 to ${MAX_TENANT_LENGTH} characters`)
   }
-  return { limit: readLimit(limit), bucket, tenantId }
+  return {
+    limit: readLimit(limit),
+    bucket: bucket as string | undefined,
+    tenantId: tenantId as string | undefined
+  }
 }
 
 /** A string a subject's tenant can be asked by. */

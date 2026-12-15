@@ -309,6 +309,18 @@ describe.each(['express', 'fastify'] as const)('listTopRefused() on %s', (adapte
     expect(JSON.stringify(read)).not.toContain('127.0.0.1')
   })
 
+  it('reports a handle that is none of the keys the store received', async () => {
+    const seen = new Set<string>()
+    const counted = jest.spyOn(InMemoryRateLimitStore.prototype, 'hit')
+    const app = await boot({ adapter })
+    await hit(app, '/plain/a/1', 3)
+    counted.mock.calls.forEach(([key]) => seen.add(key))
+    const { items } = admin(app).listTopRefused()
+    expect(seen.size).toBeGreaterThan(0)
+    expect(items).toHaveLength(1)
+    expect(seen.has(items[0]?.entryId ?? '')).toBe(false)
+  })
+
   it('narrows by tenant, bucket and limit', async () => {
     const app = await boot({ adapter })
     await hit(app, '/plain/a/1', 2)
@@ -355,6 +367,12 @@ describe('a malformed query', () => {
     expect(
       refusalOf(() => service.listTopRefused(query as RateLimitTopRefusedQuery))
     ).toMatchObject({ status: 400, code: 'BYMAX_ADMIN_INVALID_QUERY', details: { parameter } })
+  })
+
+  it('reads only what the caller set on the object itself', async () => {
+    const service = admin(await boot())
+    const inherited = Object.create({ limit: 0, tenantId: '' }) as RateLimitTopRefusedQuery
+    expect(refusalOf(() => service.listTopRefused(inherited))).toBe('accepted')
   })
 
   it('accepts the bounds', async () => {

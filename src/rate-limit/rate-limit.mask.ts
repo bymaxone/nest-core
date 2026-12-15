@@ -32,3 +32,14 @@ export function maskRateLimitClient(tracker: string): string {
   const [first, second, third] = client.split(':')
   return `${first}:${second}:${third}:x::/64`
 }
+
+/**
+ * What a read shows of a store key: a keyed digest, so it correlates one client's reads but cannot
+ * be recomputed from a bucket name and a guessed address.
+ *
+ * @param key - The digest the store receives.
+ * @returns 64 lowercase hexadecimal characters, stable for one process.
+ */
+export function rateLimitEntryHandle(key: string): string {
+  return createHmac('sha256', SUBJECT_KEY).update(`entry\0${key}`).digest('hex')
+}

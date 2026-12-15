@@ -5,7 +5,10 @@
  * Goal: an address keeps its network and loses its host part, a subject becomes a short keyed
  * digest that shows no part of the id, and anything unreadable is `unknown`.
  */
-import { maskRateLimitClient } from './rate-limit.mask'
+import { createHash } from 'node:crypto'
+
+import { maskRateLimitClient, rateLimitEntryHandle } from './rate-limit.mask'
+import { rateLimitKey } from './rate-limit.key'
 
 it.each([
   ['ip:203.0.113.42', '203.0.113.x'],
@@ -44,4 +47,31 @@ it('keys the digest per process, so it cannot be computed from the id', async ()
     other = (await import('./rate-limit.mask')).maskRateLimitClient
   })
   expect(other('u:t1:alice')).not.toBe(maskRateLimitClient('u:t1:alice'))
+})
+
+describe('rateLimitEntryHandle', () => {
+  const key = rateLimitKey('main', '*', 'ip:203.0.113.77')
+
+  it('is not the store key, nor a plain digest of the fields a reader can guess', () => {
+    const handle = rateLimitEntryHandle(key)
+    expect(handle).toMatch(/^[0-9a-f]{64}$/)
+    expect(handle).not.toBe(key)
+    expect(handle).not.toBe(createHash('sha256').update(key).digest('hex'))
+    expect(handle).not.toBe(createHash('sha256').update('main\0*\0ip:203.0.113.77').digest('hex'))
+  })
+
+  it('is stable for one key and differs between keys', () => {
+    expect(rateLimitEntryHandle(key)).toBe(rateLimitEntryHandle(key))
+    expect(rateLimitEntryHandle(key)).not.toBe(
+      rateLimitEntryHandle(rateLimitKey('main', '*', 'ip:203.0.113.78'))
+    )
+  })
+
+  it('is keyed per process', async () => {
+    let other: typeof rateLimitEntryHandle = rateLimitEntryHandle
+    await jest.isolateModulesAsync(async () => {
+      other = (await import('./rate-limit.mask')).rateLimitEntryHandle
+    })
+    expect(other(key)).not.toBe(rateLimitEntryHandle(key))
+  })
 })
