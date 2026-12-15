@@ -20,6 +20,11 @@ describe('isExcludedPath', () => {
     expect(isExcludedPath({ url }, ['/docs'])).toBe(expected)
   })
 
+  it('excludes a path under any one prefix, and leaves a path with no slash under "/"', () => {
+    expect(isExcludedPath({ url: '/b/c' }, ['/a', '/b'])).toBe(true)
+    expect(isExcludedPath({ url: '*' }, ['/'])).toBe(false)
+  })
+
   it('reads originalUrl first, excludes everything under "/" and nothing without a path', () => {
     expect(isExcludedPath({ originalUrl: '/api/docs', url: '/docs' }, ['/api'])).toBe(true)
     expect(isExcludedPath({ url: '/anything' }, ['/'])).toBe(true)

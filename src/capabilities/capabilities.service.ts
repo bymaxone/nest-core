@@ -102,7 +102,7 @@ export class CapabilitiesService implements OnApplicationBootstrap {
     if (this.published?.isOpenApiServed === isOpenApiServed) return this.published
     const entries = this.options.capabilities.enabled
       ? [
-          ...coreCapabilities(this.options, isOpenApiServed, false, this.rateLimit.isEnabled()),
+          ...coreCapabilities(this.options, isOpenApiServed, undefined, this.rateLimit.isEnabled()),
           ...this.registry.contributions().flatMap(({ capabilities }) => capabilities)
         ]
       : []

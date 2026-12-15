@@ -26,6 +26,7 @@ describe('readSubject', () => {
   it.each([
     ['a string', 'ann'],
     ['null', null],
+    ['a function', Object.assign(() => undefined, { tenantId: 't', subjectId: 'a' })],
     ['no tenant', { subjectId: 'a' }],
     ['a numeric subject', { tenantId: 't', subjectId: 1 }],
     ['an empty subject', { tenantId: 't', subjectId: '' }],

@@ -51,6 +51,34 @@ describe('resolveRateLimitOptions', () => {
     expect(resolveRateLimitOptions({})).toMatchObject({ enabled: false, buckets: [] })
   })
 
+  it('takes a block of 0, twenty buckets and fifty excluded paths', () => {
+    const many = Array.from({ length: 20 }, (_, at) => ({
+      ...BUCKET,
+      name: `b${at}`,
+      blockSeconds: 0,
+      isDefault: at === 0
+    }))
+
+    const resolved = resolveRateLimitOptions({
+      enabled: true,
+      buckets: many,
+      excludePaths: Array(50).fill('/a')
+    })
+
+    expect(resolved.buckets).toHaveLength(20)
+    expect(resolved.excludePaths).toHaveLength(50)
+  })
+
+  // A member added to `Object.prototype` would read as an option the host never gave.
+  it('refuses to read options through a changed Object.prototype', () => {
+    Object.defineProperty(Object.prototype, 'failMode', { value: 'closed', configurable: true })
+    try {
+      expect(() => resolveRateLimitOptions({})).toThrow(/^\[BymaxRateLimitModule\] /)
+    } finally {
+      delete (Object.prototype as { failMode?: unknown }).failMode
+    }
+  })
+
   it.each<[string, unknown, string]>([
     ['no options', undefined, 'options must be an object'],
     ['a string', 'on', 'options must be an object'],
@@ -62,12 +90,12 @@ describe('resolveRateLimitOptions', () => {
     [
       'twenty-one buckets',
       { buckets: Array.from({ length: 21 }, (_, at) => ({ ...BUCKET, name: `b${at}` })) },
-      'received 21'
+      'buckets must be a list of 1 to 20 buckets, received 21'
     ],
     ['a bucket that is null', { buckets: [null] }, 'buckets[0] must be an object'],
     ['an unknown bucket option', withBucket({ burst: 1 }), 'buckets[0] has an unknown option'],
     ['no name', withBucket({ name: undefined }), 'buckets[0].name must be'],
-    ['a name with a capital', withBucket({ name: 'Main' }), 'buckets[0].name must be'],
+    ['a name with a capital', withBucket({ name: 'Main' }), 'name must be a name matching ^'],
     ['a name of 33 letters', withBucket({ name: 'a'.repeat(33) }), 'buckets[0].name must be'],
     ['a limit of 0', withBucket({ limit: 0 }), 'buckets[0].limit must be'],
     ['a limit past a million', withBucket({ limit: 1_000_001 }), 'buckets[0].limit must be'],
@@ -88,7 +116,11 @@ describe('resolveRateLimitOptions', () => {
     ['a timeout past ten seconds', { storeTimeoutMs: 10_001 }, 'storeTimeoutMs must be'],
     ['an unknown ip source', { clientIpSource: 'header' }, 'clientIpSource must be'],
     ['excludePaths as a string', { excludePaths: '/a' }, 'excludePaths must be a list'],
-    ['fifty-one paths', { excludePaths: Array(51).fill('/a') }, 'received 51'],
+    [
+      'fifty-one paths',
+      { excludePaths: Array(51).fill('/a') },
+      'excludePaths must be a list of at most 50 paths, received 51'
+    ],
     ['a path with no slash', { excludePaths: ['a'] }, 'excludePaths[0] must be a path'],
     ['a path with a query', { excludePaths: ['/a?b'] }, 'excludePaths[0] must be a path'],
     ['a path that is a number', { excludePaths: [1] }, 'excludePaths[0] must be a path']

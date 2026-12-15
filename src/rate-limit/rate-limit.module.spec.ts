@@ -27,6 +27,7 @@ import type { BymaxCoreModuleOptions } from '../core.options'
 import { BYMAX_METRICS_REGISTRY, BYMAX_RATE_LIMIT_STATE } from '../core.tokens'
 import type { MetricsRegistry } from '../metrics/metrics.registry'
 import { RateLimit, SkipRateLimit } from './rate-limit.decorators'
+import { addressTracker, rateLimitKey } from './rate-limit.key'
 import { InMemoryRateLimitStore } from './rate-limit.memory-store'
 import { BymaxRateLimitModule } from './rate-limit.module'
 import {
@@ -242,6 +243,28 @@ describe.each(['express', 'fastify'] as const)('the limit on %s', (adapter) => {
 })
 
 describe('what is counted', () => {
+  it('counts a client bucket under one key for every route, and a client-route one per handler', async () => {
+    const keys: string[] = []
+    class Recording extends InMemoryRateLimitStore {
+      override hit(...args: Parameters<InMemoryRateLimitStore['hit']>) {
+        keys.push(args[0])
+        return super.hit(...args)
+      }
+    }
+    const app = await boot({
+      providers: [{ provide: BYMAX_RATE_LIMIT_STORE, useClass: Recording }]
+    })
+
+    await status(app, '/plain/a')
+    await status(app, '/each/b')
+
+    const sender = addressTracker('127.0.0.1')
+    expect(keys).toStrictEqual([
+      rateLimitKey('main', '*', sender),
+      rateLimitKey('each', 'EachController.b', sender)
+    ])
+  })
+
   it('uses the handler bucket and waits out its block', async () => {
     const app = await boot()
 
@@ -363,6 +386,22 @@ describe('who is counted', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 
+  it('says that an identity answered something it cannot count by', async () => {
+    const app = await boot({ providers: [STORE, IDENTITY] })
+
+    await status(app, '/plain/tight', { 'x-user': 'junk' })
+
+    expect(warn.mock.calls).toStrictEqual([
+      [
+        {
+          event: 'CORE_RATE_LIMIT_IDENTITY_FAILED',
+          message: 'The rate limit identity failed; the request is counted by address'
+        }
+      ]
+    ])
+    expect(warn.mock.contexts[0]).toMatchObject({ context: 'BymaxRateLimit' })
+  })
+
   it('counts by address when the identity fails, warning once and saying nothing of the failure', async () => {
     const app = await boot({ providers: [STORE, IDENTITY] })
 
@@ -433,7 +472,10 @@ describe('a store that fails', () => {
 
     const refused = await request(app.getHttpServer()).get('/plain/a')
     expect(refused.status).toBe(503)
-    expect(refused.body).toMatchObject({ code: 'BYMAX_RATE_LIMIT_STORE_UNAVAILABLE' })
+    expect(refused.body).toMatchObject({
+      code: 'BYMAX_RATE_LIMIT_STORE_UNAVAILABLE',
+      message: 'Rate limit store is unavailable'
+    })
     clock.mockReturnValue(30_999)
     await status(app, '/plain/a')
     expect(warn).toHaveBeenCalledTimes(1)

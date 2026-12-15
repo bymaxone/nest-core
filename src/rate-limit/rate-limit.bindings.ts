@@ -56,7 +56,9 @@ export function boundStore(moduleRef: ModuleRef): IRateLimitStore {
       { token: String(BYMAX_RATE_LIMIT_STORE) }
     )
   }
-  const kind = hasMethods(store, ['hit', 'clear']) ? Reflect.get(store as object, 'kind') : ''
+  const kind = hasMethods(store, ['hit', 'clear'])
+    ? Reflect.get(store as object, 'kind')
+    : undefined
   if (kind !== 'memory' && kind !== 'external') {
     throw bootError(
       '[BymaxRateLimitModule] what BYMAX_RATE_LIMIT_STORE binds is not an IRateLimitStore: it ' +

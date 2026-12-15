@@ -33,13 +33,27 @@ describe('countHit', () => {
   })
 
   it.each([
-    ['nothing', undefined],
     ['hits as a string', { ...HIT, hits: '1' }],
     ['a negative reset', { ...HIT, resetMs: -1 }],
     ['an endless block', { ...HIT, blockResetMs: Infinity }],
     ['isBlocked as a string', { ...HIT, isBlocked: 'no' }]
   ])('refuses a reply of %s', async (_what, reply) => {
-    await expect(countHit(storeOf(reply), 'k', BUCKET, 100)).rejects.toThrow()
+    await expect(countHit(storeOf(reply), 'k', BUCKET, 100)).rejects.toThrow(
+      'rate limit store reply is malformed'
+    )
+  })
+
+  it('fails on a store that answers nothing', async () => {
+    await expect(countHit(storeOf(undefined), 'k', BUCKET, 100)).rejects.toThrow()
+  })
+
+  it('leaves no timer behind once the store answers', async () => {
+    jest.useFakeTimers()
+
+    await countHit(storeOf(HIT), 'k', BUCKET, 100)
+
+    expect(jest.getTimerCount()).toBe(0)
+    jest.useRealTimers()
   })
 
   it('gives up on a store that does not answer in time', async () => {

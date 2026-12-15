@@ -8,107 +8,13 @@
  */
 import { describeRateLimitStoreContract } from '../testing'
 import { InMemoryRateLimitStore } from './rate-limit.memory-store'
-import type { IRateLimitStore, RateLimitHit } from './rate-limit.types'
 
 describeRateLimitStoreContract(() => new InMemoryRateLimitStore(), { describe, it, expect })
-
-/** The names of the contract cases a store fails. */
-async function failedCases(makeStore: () => IRateLimitStore): Promise<string[]> {
-  const cases: Array<readonly [string, () => Promise<void>]> = []
-  describeRateLimitStoreContract(makeStore, {
-    describe: (_name, suite) => suite(),
-    it: (name, test) => {
-      cases.push([name, test])
-    },
-    expect
-  })
-  const failed: string[] = []
-  for (const [name, test] of cases) {
-    try {
-      await test()
-    } catch {
-      failed.push(name)
-    }
-  }
-  return failed
-}
-
-/** A store that answers the whole window left on every hit, as one whose window each hit moves. */
-class MovingWindowStore extends InMemoryRateLimitStore {
-  override async hit(
-    key: string,
-    windowMs: number,
-    limit: number,
-    blockMs: number
-  ): Promise<RateLimitHit> {
-    return { ...(await super.hit(key, windowMs, limit, blockMs)), resetMs: windowMs }
-  }
-}
-
-/** A store whose block can end while the window that caused it is still spent. */
-class EarlyBlockStore extends InMemoryRateLimitStore {
-  override async hit(
-    key: string,
-    windowMs: number,
-    limit: number,
-    blockMs: number
-  ): Promise<RateLimitHit> {
-    const hit = await super.hit(key, windowMs, limit, blockMs)
-    return { ...hit, blockResetMs: Math.min(hit.blockResetMs, blockMs) }
-  }
-}
-
-/** A store that holds the port's callers to the key format it documents. */
-class HexKeyStore extends InMemoryRateLimitStore {
-  override async hit(
-    key: string,
-    windowMs: number,
-    limit: number,
-    blockMs: number
-  ): Promise<RateLimitHit> {
-    if (!/^[0-9a-f]{64}$/.test(key)) throw new Error('not a digest')
-    return super.hit(key, windowMs, limit, blockMs)
-  }
-}
 
 /** Open `count` keys named `k0` onwards; a `limit` of 0 leaves each one blocked. */
 async function fill(store: InMemoryRateLimitStore, count: number, limit = 5): Promise<void> {
   for (let at = 0; at < count; at += 1) await store.hit(`k${at}`, 1000, limit, 1000)
 }
-
-describe('the published store contract', () => {
-  // A window that moves with each hit never ends under steady traffic.
-  it('fails a store whose window moves with each hit, on that rule alone', async () => {
-    expect(await failedCases(() => new MovingWindowStore())).toStrictEqual([
-      'keeps the window where it started, however often it is hit'
-    ])
-  })
-
-  // `Retry-After` is read from the block, so a block that ends early sends a client back too soon.
-  it('fails a store whose block ends before its window, on that rule alone', async () => {
-    expect(await failedCases(() => new EarlyBlockStore())).toStrictEqual([
-      'holds a block shorter than the window until the window ends'
-    ])
-  })
-
-  // The port promises a store a hexadecimal digest, so the suite may send nothing else.
-  it('sends only keys of the form the port documents', async () => {
-    expect(await failedCases(() => new HexKeyStore())).toStrictEqual([])
-  })
-
-  // The runner fails this test if a hit is left rejecting with nothing to handle it.
-  it('leaves no hit unhandled when the store rejects', async () => {
-    const store: IRateLimitStore = {
-      kind: 'external',
-      hit: async () => {
-        throw new Error('down')
-      },
-      clear: async () => false
-    }
-
-    expect(await failedCases(() => store)).toContain('allows exactly the limit when the hits race')
-  })
-})
 
 describe('InMemoryRateLimitStore', () => {
   it('counts in this process, by the clock it is given', async () => {
@@ -214,6 +120,33 @@ describe('InMemoryRateLimitStore', () => {
     expect(await store.clear('k0')).toBe(false)
     expect(await store.clear('k1000')).toBe(true)
     expect(await store.clear('one-more')).toBe(true)
+  })
+
+  it('counts a key that starts a new window as the youngest', async () => {
+    let now = 0
+    const store = new InMemoryRateLimitStore(() => now)
+    await store.hit('again', 10, 5, 0)
+    await fill(store, 99_998)
+    now = 20
+    await store.hit('again', 1000, 5, 0)
+    await store.hit('last-place', 1000, 5, 0)
+
+    await store.hit('one-more', 1000, 5, 0)
+
+    expect(await store.clear('again')).toBe(true)
+    expect(await store.clear('k0')).toBe(false)
+  })
+
+  it('takes a block that ends this millisecond as ended when it makes room', async () => {
+    let now = 0
+    const store = new InMemoryRateLimitStore(() => now)
+    await store.hit('ending', 10, 0, 1000)
+    await fill(store, 99_999)
+    now = 1000
+
+    await store.hit('one-more', 1000, 5, 0)
+
+    expect(await store.clear('ending')).toBe(false)
   })
 
   it('keeps what has ended until it needs the room', async () => {

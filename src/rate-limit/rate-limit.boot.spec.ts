@@ -6,14 +6,18 @@
  * bucket and two routes that would share one count all stop the boot, naming what to change.
  * Mocks: none; real Nest containers.
  */
-import { Controller, Get, Injectable, Module, Scope } from '@nestjs/common'
+import { Controller, Get, Inject, Injectable, Module, Scope } from '@nestjs/common'
 import type { ModuleMetadata, Provider, Type } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 
 import { RateLimit, SkipRateLimit } from './rate-limit.decorators'
 import { InMemoryRateLimitStore } from './rate-limit.memory-store'
 import { BymaxRateLimitModule } from './rate-limit.module'
-import { BYMAX_RATE_LIMIT_IDENTITY, BYMAX_RATE_LIMIT_STORE } from './rate-limit.tokens'
+import {
+  BYMAX_RATE_LIMIT_IDENTITY,
+  BYMAX_RATE_LIMIT_OPTIONS,
+  BYMAX_RATE_LIMIT_STORE
+} from './rate-limit.tokens'
 
 const STORE: Provider = { provide: BYMAX_RATE_LIMIT_STORE, useClass: InMemoryRateLimitStore }
 
@@ -49,6 +53,26 @@ function twin(path: string, bucket: string, extra: MethodDecorator[] = []): Type
     decorate(Twin.prototype, 'get', descriptor)
   }
   return Twin
+}
+
+/** What stopped the boot. */
+async function failure(metadata: ModuleMetadata): Promise<Error> {
+  return boot(metadata).then(
+    () => new Error('the application booted'),
+    (error: Error) => error
+  )
+}
+
+/** A method decorator that wraps the handler, as a tracing or caching one does. */
+const Wrapped: MethodDecorator = (_target, _key, descriptor) => {
+  const inner = descriptor.value as unknown as () => string
+  const wrapped = function wrapped(this: unknown): string {
+    return inner.call(this)
+  }
+  Reflect.getMetadataKeys(inner).forEach((key) => {
+    Reflect.defineMetadata(key, Reflect.getMetadata(key, inner), wrapped)
+  })
+  Object.assign(descriptor, { value: wrapped })
 }
 
 /** A module holding one controller, so its name can be told apart in a refusal. */
@@ -100,6 +124,74 @@ describe('the ports', () => {
     )
   })
 
+  const STORE_TOKEN = 'Symbol(@bymax-one/nest-core:rate-limit-store)'
+  const IDENTITY_TOKEN = 'Symbol(@bymax-one/nest-core:rate-limit-identity)'
+
+  it.each<[string, Provider[], string, string]>([
+    [
+      'no store',
+      [],
+      '[BymaxRateLimitModule] enabled is true and nothing binds BYMAX_RATE_LIMIT_STORE. Bind a ' +
+        'shared store with useExisting, or InMemoryRateLimitStore with useClass for one instance.',
+      STORE_TOKEN
+    ],
+    [
+      'a store it cannot use',
+      [{ provide: BYMAX_RATE_LIMIT_STORE, useValue: {} }],
+      '[BymaxRateLimitModule] what BYMAX_RATE_LIMIT_STORE binds is not an IRateLimitStore: it ' +
+        "needs hit, clear and a kind of 'memory' or 'external'",
+      STORE_TOKEN
+    ],
+    [
+      'an identity it cannot use',
+      [STORE, { provide: BYMAX_RATE_LIMIT_IDENTITY, useValue: {} }],
+      '[BymaxRateLimitModule] what BYMAX_RATE_LIMIT_IDENTITY binds is not an IRateLimitIdentity: ' +
+        'it needs identify',
+      IDENTITY_TOKEN
+    ]
+  ])(
+    'says what is wrong with %s and under which token',
+    async (_what, providers, message, token) => {
+      await expect(failure({ providers })).resolves.toMatchObject({ message, token })
+    }
+  )
+
+  it('says why a port that is not a singleton cannot be read, keeping the cause', async () => {
+    @Injectable({ scope: Scope.REQUEST })
+    class Scoped extends InMemoryRateLimitStore {}
+
+    const error = await failure({
+      providers: [{ provide: BYMAX_RATE_LIMIT_STORE, useClass: Scoped }]
+    })
+
+    expect(error).toMatchObject({
+      message:
+        '[BymaxRateLimitModule] a port is bound to a provider that is not a singleton. Make it ' +
+        'one, with no request-scoped dependency.',
+      token: STORE_TOKEN
+    })
+    expect(error.cause).toBeInstanceOf(Error)
+  })
+
+  it('names the token of a port two providers bind', async () => {
+    @Module({ providers: [{ provide: BYMAX_RATE_LIMIT_STORE, useClass: InMemoryRateLimitStore }] })
+    class Other {}
+
+    await expect(failure({ imports: [Other], providers: [STORE] })).resolves.toMatchObject({
+      message: '[BymaxRateLimitModule] a port is bound to more than one provider',
+      token: STORE_TOKEN
+    })
+  })
+
+  it('exports the resolved options to the module that imports it', async () => {
+    @Injectable()
+    class Reader {
+      constructor(@Inject(BYMAX_RATE_LIMIT_OPTIONS) readonly options: unknown) {}
+    }
+
+    await expect(boot({ providers: [STORE, Reader] })).resolves.toBeUndefined()
+  })
+
   it('takes one instance bound under the token in two modules', async () => {
     const store = new InMemoryRateLimitStore()
     const provider = { provide: BYMAX_RATE_LIMIT_STORE, useValue: store }
@@ -136,6 +228,97 @@ describe('the routes', () => {
       'Twin.get in BillingModule and Twin.get in AuthModule would share one count in a ' +
         'client-route bucket. Rename one or use another key.'
     )
+  })
+
+  it('keeps the handler and the configured buckets on the error', async () => {
+    await expect(
+      failure({ controllers: [twin('a', 'none')], providers: [STORE] })
+    ).resolves.toMatchObject({ handlerKey: 'Twin.get', configured: ['main', 'each'] })
+  })
+
+  it('keeps the bucket, the handlers and the modules of a shared count on the error', async () => {
+    await expect(
+      failure({
+        imports: [
+          moduleOf('BillingModule', twin('a', 'each')),
+          moduleOf('AuthModule', twin('b', 'each'))
+        ],
+        providers: [STORE]
+      })
+    ).resolves.toMatchObject({
+      bucket: 'each',
+      handlerKeys: ['Twin.get', 'Twin.get'],
+      modules: ['BillingModule', 'AuthModule']
+    })
+  })
+
+  it('refuses one handler two controller classes of one name inherit', async () => {
+    class Base {
+      get(): string {
+        return 'base'
+      }
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(Base.prototype, 'get')!
+    Get()(Base.prototype, 'get', descriptor)
+    const child = (path: string): Type => {
+      @Controller(path)
+      @RateLimit('each')
+      class Twin extends Base {}
+      return Twin
+    }
+
+    await expect(
+      boot({
+        imports: [moduleOf('One', child('a')), moduleOf('Two', child('b'))],
+        providers: [STORE]
+      })
+    ).rejects.toThrow('would share one count')
+  })
+
+  it('refuses two handlers of one controller that a decorator gave one name', async () => {
+    @Controller('w')
+    @RateLimit('each')
+    class Twice {
+      @Get('a')
+      @Wrapped
+      a(): string {
+        return 'a'
+      }
+
+      @Get('b')
+      @Wrapped
+      b(): string {
+        return 'b'
+      }
+    }
+
+    await expect(boot({ controllers: [Twice], providers: [STORE] })).rejects.toThrow(
+      'would share one count'
+    )
+  })
+
+  it('reads only route handlers, so helpers of one name do not collide', async () => {
+    const withHelper = (path: string, route: string): Type => {
+      @Controller(path)
+      @RateLimit('each')
+      class Twin {
+        helper(): string {
+          return path
+        }
+      }
+      const descriptor = { value: (): string => route, writable: true, configurable: true }
+      Object.defineProperty(descriptor.value, 'name', { value: route })
+      Object.defineProperty(Twin.prototype, route, descriptor)
+      Get()(Twin.prototype, route, descriptor)
+      return Twin
+    }
+
+    await expect(
+      boot({
+        imports: [moduleOf('One', withHelper('a', 'one')), moduleOf('Two', withHelper('b', 'two'))],
+        providers: [STORE]
+      })
+    ).resolves.toBeUndefined()
   })
 
   it('accepts same names in a shared bucket, when one is skipped, and one class listed twice', async () => {

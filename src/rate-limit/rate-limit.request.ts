@@ -23,7 +23,6 @@ export type LimitedRequest = RequestShape & {
  * @param prefixes - The excluded prefixes, without a trailing slash.
  */
 export function isExcludedPath(request: LimitedRequest, prefixes: readonly string[]): boolean {
-  if (prefixes.length === 0) return false
   // `originalUrl` keeps the mount prefix Express takes off `url`.
   const url: unknown = request.originalUrl ?? request.url
   if (typeof url !== 'string') return false

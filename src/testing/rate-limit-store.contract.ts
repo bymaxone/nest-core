@@ -91,8 +91,11 @@ const WINDOW_CASES: readonly Case[] = [
   [
     'counts each key apart',
     async (store, expect, key): Promise<void> => {
+      const other = digest(`${key}:other`)
       await store.hit(key, LONG_MS, 1, 0)
-      expect((await store.hit(digest(`${key}:other`), LONG_MS, 1, 0)).hits).toBe(1)
+      expect((await store.hit(other, LONG_MS, 1, 0)).hits).toBe(1)
+      await store.clear(key)
+      expect((await store.hit(other, LONG_MS, 1, 0)).hits).toBe(2)
     }
   ],
   [

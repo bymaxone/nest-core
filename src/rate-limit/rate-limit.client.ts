@@ -8,14 +8,19 @@ import { isIPv4, isIPv6 } from 'node:net'
 /** The bucket of an address that cannot be read. Every such client shares it. */
 export const UNKNOWN_CLIENT = 'unknown'
 
+/** The groups written on one side of a `::`, none for an empty or absent side. */
+function wordsOf(side = ''): readonly string[] {
+  return side.split(':').filter(Boolean)
+}
+
 /** The eight groups of an IPv6 address, lowercase and without leading zeros. */
 function groupsOf(address: string): readonly string[] {
   // The URL parser writes the canonical form, with an embedded IPv4 address as two groups.
   const canonical = new URL(`http://[${address}]`).hostname.slice(1, -1)
   const [head, tail] = canonical.split('::')
-  const before = head === '' ? [] : (head as string).split(':')
-  if (tail === undefined) return before
-  const after = tail === '' ? [] : tail.split(':')
+  // Without `::` the head holds all eight groups and nothing is filled in.
+  const before = wordsOf(head)
+  const after = wordsOf(tail)
   return [...before, ...Array<string>(8 - before.length - after.length).fill('0'), ...after]
 }
 
