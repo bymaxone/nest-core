@@ -3,7 +3,7 @@
  * the port.
  *
  * Layer: unit.
- * Goal: every assertion of the suite is what rejects some broken store, and a sound store passes.
+ * Goal: each expectation of the suite is what rejects one of these stores, and a sound store passes.
  * Mocks: stores built over `InMemoryRateLimitStore`.
  */
 import { createHash } from 'node:crypto'
@@ -109,6 +109,168 @@ function neverRestarting(): Change {
   }
 }
 
+/** A memory store whose `clear` answers what `answer` makes of the sound answer. */
+class MisansweringStore extends InMemoryRateLimitStore {
+  constructor(private readonly answer: (had: boolean) => boolean) {
+    super()
+  }
+
+  override async clear(key: string): Promise<boolean> {
+    return this.answer(await super.clear(key))
+  }
+}
+
+/** A store whose `clear` says what a sound one says and forgets nothing. */
+class KeepingStore extends InMemoryRateLimitStore {
+  private readonly held = new Set<string>()
+
+  override async hit(
+    key: string,
+    windowMs: number,
+    limit: number,
+    blockMs: number
+  ): Promise<RateLimitHit> {
+    this.held.add(key)
+    return super.hit(key, windowMs, limit, blockMs)
+  }
+
+  override async clear(key: string): Promise<boolean> {
+    return this.held.has(key)
+  }
+}
+
+/** Counts the calls a predicate holds for, apart for each key. */
+function countByKey(): (key: string) => number {
+  const calls = new Map<string, number>()
+  return (key) => {
+    const nth = (calls.get(key) ?? 0) + 1
+    calls.set(key, nth)
+    return nth
+  }
+}
+
+/** The first hit of every key after the first one is told as a second hit. */
+function secondKeyStartsAtTwo(): Change {
+  const nth = countByKey()
+  let keys = 0
+  return (hit, _windowMs, _blockMs, key) => {
+    if (nth(key) !== 1) return hit
+    keys += 1
+    return keys > 1 ? { ...hit, hits: hit.hits + 1 } : hit
+  }
+}
+
+/** A key refused once with no block stays refused. */
+function neverForgiving(): Change {
+  const refused = new Set<string>()
+  return (hit, _windowMs, blockMs, key) => {
+    if (blockMs === 0 && hit.isBlocked) refused.add(key)
+    return refused.has(key) ? { ...hit, isBlocked: true } : hit
+  }
+}
+
+/** The first answer under a block lets its request through. */
+function lateToRefuse(): Change {
+  const nth = countByKey()
+  return (hit, _windowMs, _blockMs, key) =>
+    hit.blockResetMs > 0 && nth(key) === 1 ? { ...hit, isBlocked: false } : hit
+}
+
+/** The third hit of a key blocked for longer than its window counts, though it is refused. */
+function countingARefusal(): Change {
+  const nth = countByKey()
+  return (hit, windowMs, blockMs, key) =>
+    blockMs > windowMs && nth(key) === 3 ? { ...hit, hits: hit.hits + 1 } : hit
+}
+
+/** A memory store whose answers pass through `change`, built anew for every case. */
+function changed(change: () => Change): () => IRateLimitStore {
+  return () => new ChangedStore(change())
+}
+
+/** One store for each expectation of the suite: what it does wrong, the case, the store. */
+const BROKEN: ReadonlyArray<[string, string, () => IRateLimitStore]> = [
+  ['counts one hit too many', FIRST, changed(() => (hit) => ({ ...hit, hits: hit.hits + 1 }))],
+  [
+    'refuses the first hit',
+    FIRST,
+    changed(() => (hit) => (hit.hits === 1 ? { ...hit, isBlocked: true } : hit))
+  ],
+  [
+    'reports a block on a request it lets through',
+    FIRST,
+    changed(() => (hit) => (hit.isBlocked ? hit : { ...hit, blockResetMs: 1 }))
+  ],
+  [
+    'answers no time left in a window just opened',
+    FIRST,
+    changed(() => (hit) => (hit.hits === 1 ? { ...hit, resetMs: 0 } : hit))
+  ],
+  [
+    'answers more time than the window',
+    FIRST,
+    changed(() => (hit, windowMs) => (hit.hits === 1 ? { ...hit, resetMs: windowMs + 1 } : hit))
+  ],
+  [
+    'lets a racing hit past the limit',
+    RACE,
+    changed(() => (hit) => ({ ...hit, isBlocked: hit.hits > 101 }))
+  ],
+  ['counts keys together', APART, () => new OneCountStore()],
+  ['starts a second key at two', APART, changed(secondKeyStartsAtTwo)],
+  [
+    'refuses nothing when no block is asked for',
+    AGAIN,
+    changed(() => (hit, _windowMs, blockMs) => ({
+      ...hit,
+      isBlocked: blockMs > 0 && hit.isBlocked
+    }))
+  ],
+  ['counts on into the next window', AGAIN, changed(neverRestarting)],
+  ['goes on refusing after the window', AGAIN, changed(neverForgiving)],
+  ['lets the first request under a block through', LONGER, changed(lateToRefuse)],
+  [
+    'blocks for less than it was asked to',
+    LONGER,
+    changed(
+      () => (hit, windowMs, blockMs) =>
+        blockMs > windowMs && hit.blockResetMs > 0
+          ? { ...hit, blockResetMs: Math.max(1, hit.blockResetMs - 6_000) }
+          : hit
+    )
+  ],
+  ['counts a request it refuses', LONGER, changed(countingARefusal)],
+  [
+    'ends a block with its window',
+    LONGER,
+    changed(() => (hit) => (hit.resetMs === 0 ? { ...hit, isBlocked: false } : hit))
+  ],
+  [
+    'counts under a block that outlived its window',
+    LONGER,
+    changed(() => (hit) => (hit.resetMs === 0 ? { ...hit, hits: 2 } : hit))
+  ],
+  [
+    'starts a block again with each hit',
+    LONGER,
+    changed(
+      () => (hit, _windowMs, blockMs) =>
+        hit.blockResetMs > 0 ? { ...hit, blockResetMs: blockMs } : hit
+    )
+  ],
+  [
+    'lets a request through under a block shorter than the window',
+    SHORTER,
+    changed(
+      () => (hit, windowMs, blockMs) =>
+        blockMs > 0 && blockMs < windowMs ? { ...hit, isBlocked: false } : hit
+    )
+  ],
+  ['says it cleared a key it never held', CLEARS, () => new MisansweringStore(() => true)],
+  ['says it never clears anything', CLEARS, () => new MisansweringStore(() => false)],
+  ['forgets nothing on clear', CLEARS, () => new KeepingStore()]
+]
+
 describe('describeRateLimitStoreContract', () => {
   it('declares these cases', () => {
     expect([...casesOf(() => new InMemoryRateLimitStore()).keys()]).toStrictEqual([
@@ -131,8 +293,20 @@ describe('describeRateLimitStoreContract', () => {
     expect(await failedCases(() => shared)).toStrictEqual([])
   })
 
-  // The port promises a store a hexadecimal digest, so the suite may send nothing else.
-  it('sends only keys of the form the port documents, the second key derived from the first', async () => {
+  // The port promises a store a hexadecimal digest, so no case may send anything else.
+  it('sends only keys of the form the port documents, in every case', async () => {
+    const keys: string[] = []
+    const store = new ChangedStore((hit, _windowMs, _blockMs, key) => {
+      keys.push(key)
+      return hit
+    })
+
+    expect(await failedCases(() => store)).toStrictEqual([])
+
+    expect(keys.filter((key) => !/^[0-9a-f]{64}$/.test(key))).toStrictEqual([])
+  })
+
+  it('derives the second key of a case from its first', async () => {
     const keys: string[] = []
     const store = new ChangedStore((hit, _windowMs, _blockMs, key) => {
       keys.push(key)
@@ -141,22 +315,11 @@ describe('describeRateLimitStoreContract', () => {
 
     await casesOf(() => store).get(APART)!()
 
-    expect(keys.every((key) => /^[0-9a-f]{64}$/.test(key))).toBe(true)
     expect(keys[1]).toBe(createHash('sha256').update(`${keys[0]}:other`).digest('hex'))
   })
 
-  it.each<[string, Change]>([
-    ['counts one hit too many', (hit) => ({ ...hit, hits: hit.hits + 1 })],
-    [
-      'reports a block on a request it lets through',
-      (hit) => (hit.isBlocked ? hit : { ...hit, blockResetMs: 1 })
-    ],
-    [
-      'answers more time than the window',
-      (hit, windowMs) => (hit.hits === 1 ? { ...hit, resetMs: windowMs + 1 } : hit)
-    ]
-  ])('fails a store that %s, on the first hit', async (_how, change) => {
-    expect(await failedCases(() => new ChangedStore(change))).toContain(FIRST)
+  it.each(BROKEN)('fails a store that %s: %s', async (_how, name, makeStore) => {
+    expect(await failedCases(makeStore)).toContain(name)
   })
 
   it.each<[string, () => IRateLimitStore, string[]]>([
@@ -185,23 +348,6 @@ describe('describeRateLimitStoreContract', () => {
     ['clear forgets other keys', () => new ForgetfulStore(), [APART]]
   ])('fails a store whose %s, on that rule alone', async (_rule, makeStore, cases) => {
     expect(await failedCases(makeStore)).toStrictEqual(cases)
-  })
-
-  it('fails a store that counts keys together', async () => {
-    expect(await failedCases(() => new OneCountStore())).toContain(APART)
-  })
-
-  it('fails a store whose count goes on into the next window', async () => {
-    const change = neverRestarting()
-
-    expect(await failedCases(() => new ChangedStore(change))).toContain(AGAIN)
-  })
-
-  it('fails a store that lets a racing hit past the limit', async () => {
-    const store = (): IRateLimitStore =>
-      new ChangedStore((hit) => ({ ...hit, isBlocked: hit.hits > 101 }))
-
-    expect(await failedCases(store)).toContain(RACE)
   })
 
   // The wait has to be long enough to tell a moving window and short enough for a store's own tests.
