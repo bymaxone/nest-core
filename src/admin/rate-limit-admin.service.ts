@@ -109,7 +109,9 @@ function readEntryId(given: unknown): string {
   if (typeof given !== 'object' || given === null) {
     throw invalidAdminQuery('params', 'must be an object')
   }
-  const entryId = Object.hasOwn(given, 'entryId') ? (given as { entryId?: unknown }).entryId : ''
+  const entryId = Object.hasOwn(given, 'entryId')
+    ? (given as { entryId?: unknown }).entryId
+    : undefined
   if (typeof entryId !== 'string' || !ENTRY_ID.test(entryId)) {
     throw invalidAdminQuery('entryId', 'must be 64 lowercase hexadecimal characters')
   }
@@ -186,7 +188,7 @@ export class RateLimitAdminService {
       {
         action: UNBLOCK_ACTION,
         actor: params.actor,
-        target: held === undefined ? { entryId } : { entryId, ...held },
+        target: { entryId, ...held },
         signal: params.signal,
         run: async () => {
           let isCleared: boolean | undefined

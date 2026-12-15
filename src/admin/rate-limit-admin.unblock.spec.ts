@@ -124,13 +124,16 @@ async function refused(
   return (first as { entryId: string }).entryId
 }
 
-/** The refusal an awaited call ends in, as status and code. */
+/** The refusal an awaited call ends in, as status, code and message. */
 async function refusalOf(call: Promise<unknown>): Promise<unknown> {
   try {
     await call
   } catch (error) {
-    const { code } = (error as HttpException).getResponse() as { code: string }
-    return { status: (error as HttpException).getStatus(), code }
+    const { code, message } = (error as HttpException).getResponse() as {
+      code: string
+      message: string
+    }
+    return { status: (error as HttpException).getStatus(), code, message }
   }
   return 'accepted'
 }
@@ -231,19 +234,50 @@ describe('a held client', () => {
   })
 })
 
+describe('a client refused again while its unblock waits for `requested`', () => {
+  it('answers isCleared true for the entry it finds when the store clears it', async () => {
+    let armed = false
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const sink: IAdminAuditSink = {
+      record: async (): Promise<void> => {
+        if (armed) await held
+      }
+    }
+    const rig = await boot({ sink })
+    const entryId = await refused(rig)
+    await rig.service.unblockClient({ entryId, actor: ACTOR })
+    armed = true
+
+    const call = rig.service.unblockClient({ entryId, actor: ACTOR })
+    expect(await refused(rig)).toBe(entryId)
+    release()
+
+    await expect(call).resolves.toStrictEqual({ isCleared: true })
+  })
+})
+
 describe('a request that is refused before the store is asked', () => {
   it('is 409 when the limiter is not wired, with no event', async () => {
     const rig = await boot({ limiter: false })
 
     await expect(
       refusalOf(rig.service.unblockClient({ entryId: UNKNOWN, actor: ACTOR }))
-    ).resolves.toStrictEqual({ status: 409, code: 'BYMAX_RATE_LIMIT_NOT_CONFIGURED' })
+    ).resolves.toStrictEqual({
+      status: 409,
+      code: 'BYMAX_RATE_LIMIT_NOT_CONFIGURED',
+      message: 'The rate limiter is not configured'
+    })
     expect(rig.events).toStrictEqual([])
   })
 
   it.each<[string, unknown]>([
     ['upper case', 'AB'.repeat(32)],
     ['too short', 'ab'.repeat(31)],
+    ['preceded by another character', `x${'ab'.repeat(32)}`],
+    ['followed by another character', `${'ab'.repeat(32)}x`],
     ['not text', 7],
     ['absent', undefined]
   ])('is 400 for an entry id that is %s, with no event', async (_what, entryId) => {
@@ -251,7 +285,11 @@ describe('a request that is refused before the store is asked', () => {
 
     await expect(
       refusalOf(rig.service.unblockClient({ entryId, actor: ACTOR } as never))
-    ).resolves.toStrictEqual({ status: 400, code: 'BYMAX_ADMIN_INVALID_QUERY' })
+    ).resolves.toStrictEqual({
+      status: 400,
+      code: 'BYMAX_ADMIN_INVALID_QUERY',
+      message: 'entryId must be 64 lowercase hexadecimal characters'
+    })
     expect(rig.events).toStrictEqual([])
   })
 
@@ -262,7 +300,8 @@ describe('a request that is refused before the store is asked', () => {
 
     await expect(refusalOf(rig.service.unblockClient(inherited as never))).resolves.toStrictEqual({
       status: 400,
-      code: 'BYMAX_ADMIN_INVALID_QUERY'
+      code: 'BYMAX_ADMIN_INVALID_QUERY',
+      message: 'entryId must be 64 lowercase hexadecimal characters'
     })
     expect(rig.events).toStrictEqual([])
   })
@@ -272,7 +311,8 @@ describe('a request that is refused before the store is asked', () => {
 
     await expect(refusalOf(rig.service.unblockClient(null as never))).resolves.toStrictEqual({
       status: 400,
-      code: 'BYMAX_ADMIN_INVALID_QUERY'
+      code: 'BYMAX_ADMIN_INVALID_QUERY',
+      message: 'params must be an object'
     })
     expect(rig.events).toStrictEqual([])
   })
@@ -284,7 +324,11 @@ describe('a request that is refused before the store is asked', () => {
 
     await expect(
       refusalOf(rig.service.unblockClient({ entryId, actor: ACTOR }))
-    ).resolves.toStrictEqual({ status: 503, code: 'BYMAX_ADMIN_AUDIT_UNAVAILABLE' })
+    ).resolves.toStrictEqual({
+      status: 503,
+      code: 'BYMAX_ADMIN_AUDIT_UNAVAILABLE',
+      message: 'No audit sink is bound: the action was not run'
+    })
     expect(clear).not.toHaveBeenCalled()
     expect(rig.service.listTopRefused({}).items).toHaveLength(1)
   })
@@ -302,7 +346,11 @@ describe('a request that is refused before the store is asked', () => {
 
     await expect(
       refusalOf(rig.service.unblockClient({ entryId, actor: ACTOR }))
-    ).resolves.toStrictEqual({ status: 503, code: 'BYMAX_ADMIN_AUDIT_FAILED' })
+    ).resolves.toStrictEqual({
+      status: 503,
+      code: 'BYMAX_ADMIN_AUDIT_FAILED',
+      message: 'The action could not be audited: it was not run'
+    })
     expect(clear).not.toHaveBeenCalled()
   })
 })
@@ -313,7 +361,11 @@ describe('an entry this process does not hold', () => {
 
     await expect(
       refusalOf(rig.service.unblockClient({ entryId: UNKNOWN, actor: ACTOR }))
-    ).resolves.toStrictEqual({ status: 404, code: 'BYMAX_RATE_LIMIT_ENTRY_NOT_FOUND' })
+    ).resolves.toStrictEqual({
+      status: 404,
+      code: 'BYMAX_RATE_LIMIT_ENTRY_NOT_FOUND',
+      message: 'No refused client has that entry id'
+    })
     expect(outcomes(rig)).toStrictEqual(['requested', 'failed'])
     expect(rig.events[0]?.target).toStrictEqual({ entryId: UNKNOWN })
   })
@@ -324,7 +376,11 @@ describe('an entry this process does not hold', () => {
 
     await expect(
       refusalOf(rig.service.unblockClient({ entryId: UNKNOWN, actor: ACTOR }))
-    ).resolves.toStrictEqual({ status: 404, code: 'BYMAX_RATE_LIMIT_ENTRY_NOT_FOUND' })
+    ).resolves.toStrictEqual({
+      status: 404,
+      code: 'BYMAX_RATE_LIMIT_ENTRY_NOT_FOUND',
+      message: 'No refused client has that entry id'
+    })
     expect(outcomes(rig)).toStrictEqual(['requested', 'failed'])
     expect(clear).not.toHaveBeenCalled()
   })
@@ -342,7 +398,11 @@ describe('a store that fails', () => {
 
     await expect(
       refusalOf(rig.service.unblockClient({ entryId, actor: ACTOR }))
-    ).resolves.toStrictEqual({ status: 503, code: 'BYMAX_RATE_LIMIT_STORE_UNAVAILABLE' })
+    ).resolves.toStrictEqual({
+      status: 503,
+      code: 'BYMAX_RATE_LIMIT_STORE_UNAVAILABLE',
+      message: 'Rate limit store is unavailable'
+    })
 
     expect(outcomes(rig)).toStrictEqual(['requested', 'failed'])
     expect(rig.service.listTopRefused({}).items).toHaveLength(1)
@@ -359,7 +419,11 @@ describe('a store that fails', () => {
 
     await expect(
       refusalOf(rig.service.unblockClient({ entryId, actor: ACTOR }))
-    ).resolves.toStrictEqual({ status: 503, code: 'BYMAX_RATE_LIMIT_STORE_UNAVAILABLE' })
+    ).resolves.toStrictEqual({
+      status: 503,
+      code: 'BYMAX_RATE_LIMIT_STORE_UNAVAILABLE',
+      message: 'Rate limit store is unavailable'
+    })
   })
 })
 
