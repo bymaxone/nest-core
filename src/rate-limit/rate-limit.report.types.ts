@@ -59,7 +59,7 @@ export interface RateLimitDescription {
   readonly topRefused: {
     /** The most clients remembered. */
     readonly capacity: number
-    /** How long a client is remembered after its last refusal. */
+    /** How long a client is remembered after its last refusal; not a span `refusals` is counted over. */
     readonly windowSeconds: number
     /** The largest `limit` a read accepts. */
     readonly maxTopRefused: number
@@ -83,8 +83,9 @@ export interface RateLimitRefusedClient {
   /** The subject's tenant; present only when `keyKind` is `'subject'`. */
   readonly tenantId?: string
   /**
-   * Refusals since the client was last absent from the read; an upper estimate when entries were
-   * evicted.
+   * Refusals since first seen, that is since this entry was made: not a rate and not a count over
+   * the last `windowSeconds`. The entry is dropped after `windowSeconds` without a refusal, and the
+   * client's next one starts again. An upper estimate when entries were evicted.
    */
   readonly refusals: number
   /** ISO 8601. */
@@ -97,7 +98,7 @@ export interface RateLimitRefusedClient {
 export interface RateLimitTopRefused {
   /** The selected clients. */
   readonly items: readonly RateLimitRefusedClient[]
-  /** How long a client is remembered after its last refusal. */
+  /** How long a client is remembered after its last refusal; not a span `refusals` is counted over. */
   readonly windowSeconds: number
   /** `false` when entries were evicted within the window, or this instance is one of several. */
   readonly isComplete: boolean

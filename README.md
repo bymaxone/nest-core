@@ -2901,10 +2901,11 @@ unbound identity port counts every client by address.
 `listTopRefused({ limit, bucket, tenantId })` answers up to `limit` entries (default 10, at most 50),
 the most refused first: `entryId`, `bucket`, `keyKind`, `client`, `tenantId`, `refusals`,
 `lastRefusedAt` and `lastRoute`, the route's template. A malformed parameter is refused with
-`400 BYMAX_ADMIN_INVALID_QUERY`. An entry is dropped once `windowSeconds` pass without a refusal, and
-`refusals` counts since the entry was made. `isComplete` is `false` when a client was dropped to make
-room within the last window, when `refusals` may also overstate, and when `instanceCount` is above 1:
-the record lives in one process, so read each instance.
+`400 BYMAX_ADMIN_INVALID_QUERY`. An entry is dropped once `windowSeconds` pass without a refusal,
+and `refusals` counts since first seen, that is since the entry was made: it is not a rate, nor a
+count over the last `windowSeconds`. `isComplete` is `false` when a client was dropped to make room
+within the last window, when `refusals` may also overstate, and when `instanceCount` is above 1: the
+record lives in one process, so read each instance.
 
 `client` is masked, never the address or the user id: `203.0.113.x` for IPv4, `2001:db8:0:x::/64`
 for IPv6, and for a signed-in user twelve characters of a digest keyed anew at each boot, which
