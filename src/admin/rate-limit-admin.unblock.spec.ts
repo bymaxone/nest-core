@@ -288,6 +288,36 @@ describe('a client refused again while the store clear is pending', () => {
   })
 })
 
+describe('a client the record evicts while its unblock waits for `requested`', () => {
+  it('is cleared in the store, and the call answers isCleared true', async () => {
+    let armed = false
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const sink: IAdminAuditSink = {
+      record: async (): Promise<void> => {
+        if (armed) await held
+      }
+    }
+    const rig = await boot({ sink, limiter: { ...OPTIONS, topRefused: { capacity: 10 } } })
+    const entryId = await refused(rig)
+    armed = true
+
+    const call = rig.service.unblockClient({ entryId, actor: ACTOR })
+    for (let other = 0; other < 10; other += 1) await refused(rig, `other-${other}`)
+    expect(
+      rig.service.listTopRefused({ limit: 50 }).items.map((item) => item.entryId)
+    ).not.toContain(entryId)
+    release()
+
+    await expect(call).resolves.toStrictEqual({ isCleared: true })
+    const status = (await request(rig.app.getHttpServer()).get('/plain/a').set({ 'x-user': 'u1' }))
+      .status
+    expect(status).toBe(200)
+  })
+})
+
 describe('a request that is refused before the store is asked', () => {
   it('is 409 when the limiter is not wired, with no event', async () => {
     const rig = await boot({ limiter: false })

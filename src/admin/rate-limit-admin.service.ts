@@ -182,23 +182,22 @@ export class RateLimitAdminService {
     const report = this.report()
     if (report === undefined) throw rateLimitNotConfigured()
     const entryId = readEntryId(params)
-    const held = report.peek(entryId)
+    const held = report.hold(entryId)
     return audited(
       { sink: this.sink, timeoutMs: this.admin.auditTimeoutMs, logger: this.logger },
       {
         action: UNBLOCK_ACTION,
         actor: params.actor,
-        target: { entryId, ...held },
+        target: { entryId, ...held?.target },
         signal: params.signal,
         run: async () => {
-          let isCleared: boolean | undefined
+          const client = held ?? report.hold(entryId)
+          if (client === undefined) throw rateLimitEntryNotFound()
           try {
-            isCleared = await report.unblock(entryId)
+            return Object.freeze({ isCleared: await client.unblock() })
           } catch {
             throw storeUnavailable()
           }
-          if (isCleared === undefined && held === undefined) throw rateLimitEntryNotFound()
-          return Object.freeze({ isCleared: isCleared ?? false })
         }
       }
     )

@@ -123,15 +123,21 @@ export interface IRateLimitReport {
   describe(): RateLimitDescription
   /** The read of a query already validated, its `limit` decided. */
   listTopRefused(query: RateLimitTopRefusedQuery & { readonly limit: number }): RateLimitTopRefused
-  /** What is held of a refused client, masked; `undefined` when this process does not hold it. */
-  peek(entryId: string): RateLimitEntryTarget | undefined
+  /** A refused client this process holds; `undefined` when it does not. */
+  hold(entryId: string): RateLimitHeldClient | undefined
+}
+
+/** A refused client held at one moment, whatever the record does with it afterwards. */
+export interface RateLimitHeldClient {
+  /** The client, masked. */
+  readonly target: RateLimitEntryTarget
   /**
-   * Forget the counter and the block of a client this process holds.
+   * Forget the counter and the block of the client.
    *
-   * @returns Whether the store held something; `undefined` when this process does not hold it.
+   * @returns Whether the store held something.
    * @throws Error When the store fails, times out or answers what is not a boolean.
    */
-  unblock(entryId: string): Promise<boolean | undefined>
+  unblock(): Promise<boolean>
 }
 
 /** What an unblock acts on: a refused client, masked. */

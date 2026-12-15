@@ -20,10 +20,10 @@ import { addressTracker, readSubject, subjectTracker } from './rate-limit.key'
 import { rateLimitEntryHandle } from './rate-limit.mask'
 import { RateLimitMetrics } from './rate-limit.metrics'
 import type { RateLimitKeyKind } from './rate-limit.metrics'
+import type { RateLimitHeldClient } from './rate-limit.report.types'
 import { clientAddress } from './rate-limit.request'
 import type { LimitedRequest } from './rate-limit.request'
 import { RefusalSketch } from './rate-limit.sketch'
-import type { HeldEntry } from './rate-limit.sketch'
 import { clearKey, countHit } from './rate-limit.store-call'
 import { BYMAX_RATE_LIMIT_OPTIONS } from './rate-limit.tokens'
 import type {
@@ -136,28 +136,24 @@ export class RateLimitRuntime implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** What the record holds of a refused client, without its key. */
-  peek(entryId: string): HeldEntry | undefined {
-    return this.sketch?.peek(entryId)
+  /** A refused client the record holds; its `unblock` survives the record evicting the entry. */
+  hold(entryId: string): RateLimitHeldClient | undefined {
+    const { sketch } = this
+    const key = sketch?.keyOf(entryId)
+    const target = sketch?.peek(entryId)
+    if (sketch === undefined || key === undefined || target === undefined) return undefined
+    return { target, unblock: () => this.lift(sketch, entryId, key) }
   }
 
-  /**
-   * Forget the counter and the block of a client the record holds, then the client itself unless it
-   * was refused again meanwhile.
-   *
-   * @returns Whether the store held something; `undefined` when the record does not hold the client.
-   * @throws Error When the store fails. The client stays in the record, so the call can be repeated.
-   */
-  async unblock(entryId: string): Promise<boolean | undefined> {
-    const key = this.sketch?.keyOf(entryId)
-    if (key === undefined) return undefined
-    const refusals = this.sketch?.refusalsOf(entryId)
+  /** Clear the store, then forget the entry unless it was refused again meanwhile. */
+  private async lift(sketch: RefusalSketch, entryId: string, key: string): Promise<boolean> {
+    const refusals = sketch.refusalsOf(entryId)
     const isCleared = await clearKey(
       this.store as IRateLimitStore,
       key,
       this.options.storeTimeoutMs
     )
-    this.sketch?.forget(entryId, refusals)
+    if (refusals !== undefined) sketch.forget(entryId, refusals)
     return isCleared
   }
 

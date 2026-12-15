@@ -12,7 +12,7 @@ import type {
   IRateLimitReport,
   RateLimitBucketDescription,
   RateLimitDescription,
-  RateLimitEntryTarget,
+  RateLimitHeldClient,
   RateLimitTopRefused,
   RateLimitTopRefusedQuery
 } from './rate-limit.report.types'
@@ -60,12 +60,8 @@ export class RateLimitReport implements IRateLimitReport {
     })
   }
 
-  peek(entryId: string): RateLimitEntryTarget | undefined {
-    return this.runtime.peek(entryId)
-  }
-
-  unblock(entryId: string): Promise<boolean | undefined> {
-    return this.runtime.unblock(entryId)
+  hold(entryId: string): RateLimitHeldClient | undefined {
+    return this.runtime.hold(entryId)
   }
 
   /** The buckets, each with the handlers that name it. Controllers do not change after boot. */
