@@ -149,6 +149,15 @@ class IdempotentController {
     throw new BadRequestException({ code: 'APP_BAD', message: 'no' })
   }
 
+  @Post('bodyscope')
+  @Idempotent({
+    scope: (req) => String((req['body'] as { who?: unknown } | undefined)?.who ?? '')
+  })
+  bodyScope(): { created: number } {
+    runs.count += 1
+    return { created: runs.count }
+  }
+
   @Post('scopethrows')
   @Idempotent({
     scope: () => {
@@ -290,6 +299,23 @@ describe('@Idempotent', () => {
     expect(res.status).toBe(503)
     expect(res.body.code).toBe('BYMAX_IDEMPOTENCY_STORE_UNAVAILABLE')
     expect(runs.count).toBe(0)
+  })
+
+  it('refuses a scope holding a lone surrogate instead of sharing the key of its U+FFFD twin', async () => {
+    const send = (who: string): request.Test =>
+      request(server())
+        .post('/i/bodyscope')
+        .set('Idempotency-Key', 'k-ill')
+        .type('json')
+        .send(`{"who":"${who}"}`)
+    const twin = await send('a\\uFFFD')
+    const lone = await send('a\\ud800')
+    const loneLow = await send('a\\udc00')
+    const paired = await send('a\\ud83d\\ude00')
+
+    expect([twin.status, lone.status, loneLow.status, paired.status]).toEqual([201, 503, 503, 201])
+    expect(lone.body.code).toBe('BYMAX_IDEMPOTENCY_STORE_UNAVAILABLE')
+    expect(runs.count).toBe(2)
   })
 
   it('runs unprotected without a header, and refuses on a required route', async () => {

@@ -118,7 +118,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
         cause
       )
     }
-    if (typeof scope !== 'string' || scope === '') {
+    if (typeof scope !== 'string' || scope === '' || !scope.isWellFormed()) {
       throw refusal(
         503,
         BYMAX_IDEMPOTENCY_STORE_UNAVAILABLE,

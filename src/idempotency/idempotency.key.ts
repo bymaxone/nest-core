@@ -14,6 +14,9 @@ const KEY_PATTERN = /^[\x21-\x7e]{1,255}$/
 /** A body the fingerprint cannot represent whole, so it is refused and never hashed truncated. */
 export class UnfingerprintableBody extends Error {}
 
+/** A field holding ill-formed UTF-16, which UTF-8 would rewrite and so merge with another field. */
+export class IllFormedField extends Error {}
+
 /**
  * The header's value when it is a valid key.
  *
@@ -29,10 +32,12 @@ export function validKey(header: unknown): string | undefined {
  *
  * @param fields - The variable fields, in order.
  * @returns 64 lower-case hexadecimal characters.
+ * @throws IllFormedField When a field holds a lone surrogate, which UTF-8 encodes as U+FFFD.
  */
 export function digest(fields: readonly string[]): string {
   const hash = createHash('sha256')
   for (const field of fields) {
+    if (!field.isWellFormed()) throw new IllFormedField()
     const bytes = Buffer.from(field, 'utf8')
     hash.update(`${bytes.length}:`)
     hash.update(bytes)

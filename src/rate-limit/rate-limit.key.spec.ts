@@ -30,10 +30,23 @@ describe('readSubject', () => {
     ['no tenant', { subjectId: 'a' }],
     ['a numeric subject', { tenantId: 't', subjectId: 1 }],
     ['an empty subject', { tenantId: 't', subjectId: '' }],
-    ['a lone surrogate in the tenant', { tenantId: '\uD800', subjectId: 'a' }],
-    ['a lone surrogate in the subject', { tenantId: 't', subjectId: '\uDC00' }]
+    ['a lone high surrogate in the tenant', { tenantId: '\uD800', subjectId: 'a' }],
+    ['a lone low surrogate in the tenant', { tenantId: 'a\uDC00', subjectId: 'a' }],
+    ['a lone high surrogate in the subject', { tenantId: 't', subjectId: 'a\uD83D' }],
+    ['a lone low surrogate in the subject', { tenantId: 't', subjectId: '\uDC00' }]
   ])('reads nothing from %s', (_what, given) => {
     expect(readSubject(given)).toBeUndefined()
+  })
+})
+
+describe('readSubject and well-formedness', () => {
+  it('reads a paired surrogate and U+FFFD in either field', () => {
+    for (const text of ['\u{1F600}', 'a\u{1F600}b', '\uFFFD']) {
+      expect(readSubject({ tenantId: text, subjectId: text })).toStrictEqual({
+        tenantId: text,
+        subjectId: text
+      })
+    }
   })
 })
 
