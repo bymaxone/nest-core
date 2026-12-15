@@ -448,6 +448,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // gains `RateLimitAdminService`, the report's token and the read's bound. No external module is added but `crypto`.
 // The handle of an entry, the contained write of a refusal and the own-property read of a query account for the
 // last 72 B and 31 B. The record finds its least refused entry through a count index, never a scan.
+// Ill-formed scopes: `./idempotency` 7377 B (measured 7347 B, plus 30 B of headroom), from 7338 B. The growth is code, 33 B over
+// a build of `main` (7314 B) with the same modules in the bundle: one error class, the check in `digest` and the one on the scope.
 const BUDGETS = [
   { name: '. (root)', path: 'dist/index.mjs', brotli: 34495 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
@@ -455,7 +457,7 @@ const BUDGETS = [
   { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11996 },
   { name: './metrics', path: 'dist/metrics/index.mjs', brotli: 0.5 * 1024 },
   { name: './http', path: 'dist/http/index.mjs', brotli: 9402 },
-  { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7338 },
+  { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7377 },
   { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 7040 },
   { name: './capabilities', path: 'dist/capabilities/index.mjs', brotli: 1518 },
   { name: './rate-limit', path: 'dist/rate-limit/index.mjs', brotli: 14220 },
