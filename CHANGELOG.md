@@ -12,6 +12,8 @@ heading here.
 
 ## [Unreleased]
 
+## [1.8.5] - 2026-12-15
+
 ### Added
 
 - `RateLimitAdminService.unblockClient({ entryId, actor, signal? })` in `./admin` clears the counter
@@ -2254,7 +2256,8 @@ have regressed from. They are kept because the reasoning is worth having.
 [1.6.18]: https://github.com/bymaxone/nest-core/compare/v1.6.17...v1.6.18
 [1.6.17]: https://github.com/bymaxone/nest-core/compare/v1.6.16...v1.6.17
 [1.6.16]: https://github.com/bymaxone/nest-core/compare/v1.6.15...v1.6.16
-[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.8.4...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.8.5...HEAD
+[1.8.5]: https://github.com/bymaxone/nest-core/compare/v1.8.4...v1.8.5
 [1.8.4]: https://github.com/bymaxone/nest-core/compare/v1.8.3...v1.8.4
 [1.8.3]: https://github.com/bymaxone/nest-core/compare/v1.8.2...v1.8.3
 [1.8.2]: https://github.com/bymaxone/nest-core/compare/v1.8.1...v1.8.2
