@@ -1,11 +1,11 @@
 /**
- * Unit tests for `countHit`.
+ * Unit tests for `countHit` and `clearKey`.
  *
  * Layer: unit.
  * Goal: a store is asked in milliseconds, and a late or unreadable reply is a failure.
  * Mocks: a store.
  */
-import { countHit } from './rate-limit.store-call'
+import { clearKey, countHit } from './rate-limit.store-call'
 import type { IRateLimitStore, RateLimitHit } from './rate-limit.types'
 
 const BUCKET = {
@@ -60,5 +60,42 @@ describe('countHit', () => {
     const store = storeOf(new Promise(() => undefined))
 
     await expect(countHit(store, 'k', BUCKET, 5)).rejects.toThrow('timed out')
+  })
+})
+
+describe('clearKey', () => {
+  /** A store whose `clear` answers `reply`. */
+  function clearing(reply: unknown): IRateLimitStore {
+    return { kind: 'external', hit: jest.fn(), clear: jest.fn(async () => reply as boolean) }
+  }
+
+  it.each([true, false])('returns what the store answers: %s', async (reply) => {
+    const store = clearing(reply)
+
+    await expect(clearKey(store, 'k', 100)).resolves.toBe(reply)
+    expect(store.clear).toHaveBeenCalledWith('k')
+  })
+
+  it.each([
+    ['a string', 'yes'],
+    ['nothing', undefined],
+    ['a number', 1]
+  ])('refuses a reply of %s', async (_what, reply) => {
+    await expect(clearKey(clearing(reply), 'k', 100)).rejects.toThrow(
+      'rate limit store reply is malformed'
+    )
+  })
+
+  it('fails when the store throws', async () => {
+    const store = clearing(true)
+    jest.mocked(store.clear).mockRejectedValueOnce(new Error('down'))
+
+    await expect(clearKey(store, 'k', 100)).rejects.toThrow('down')
+  })
+
+  it('gives up on a store that does not answer in time', async () => {
+    await expect(clearKey(clearing(new Promise(() => undefined)), 'k', 5)).rejects.toThrow(
+      'timed out'
+    )
   })
 })

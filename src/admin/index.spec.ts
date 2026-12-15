@@ -14,6 +14,8 @@ describe('the admin barrel', () => {
         'BYMAX_ADMIN_INVALID_ACTOR',
         'BYMAX_ADMIN_INVALID_QUERY',
         'BYMAX_CORE_ADMIN_OPTIONS',
+        'BYMAX_RATE_LIMIT_ENTRY_NOT_FOUND',
+        'BYMAX_RATE_LIMIT_NOT_CONFIGURED',
         'BYMAX_READINESS_UNAVAILABLE',
         'BymaxCoreAdminModule',
         'HealthAdminService',

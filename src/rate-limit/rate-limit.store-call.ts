@@ -37,16 +37,40 @@ export async function countHit(
   bucket: ResolvedRateLimitBucket,
   timeoutMs: number
 ): Promise<RateLimitHit> {
-  const reply = await settleFirst(
+  const reply = await within(
     () => store.hit(key, bucket.windowSeconds * 1000, bucket.limit, bucket.blockSeconds * 1000),
-    (_win, lose): (() => void) => {
-      const timer = setTimeout(() => {
-        lose(new Error('rate limit store timed out'))
-      }, timeoutMs)
-      return () => {
-        clearTimeout(timer)
-      }
-    }
+    timeoutMs
   )
   return checked(reply)
+}
+
+/**
+ * Forget one key.
+ *
+ * @param store - The bound store.
+ * @param key - The key to forget.
+ * @param timeoutMs - How long the store may take.
+ * @returns Whether the store held a counter or a block for the key.
+ * @throws Error When the store throws, rejects, answers too late or answers something else.
+ */
+export async function clearKey(
+  store: IRateLimitStore,
+  key: string,
+  timeoutMs: number
+): Promise<boolean> {
+  const reply: unknown = await within(() => store.clear(key), timeoutMs)
+  if (typeof reply !== 'boolean') throw new Error('rate limit store reply is malformed')
+  return reply
+}
+
+/** A store call, failing once `timeoutMs` passes. */
+function within<T>(call: () => Promise<T>, timeoutMs: number): Promise<T> {
+  return settleFirst(call, (_win, lose): (() => void) => {
+    const timer = setTimeout(() => {
+      lose(new Error('rate limit store timed out'))
+    }, timeoutMs)
+    return () => {
+      clearTimeout(timer)
+    }
+  })
 }

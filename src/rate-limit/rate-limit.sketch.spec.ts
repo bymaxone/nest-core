@@ -3,9 +3,11 @@
  *
  * Layer: unit.
  * Goal: it never holds more than its capacity, evicts the least refused first and says so, forgets
- * an entry a window after its last refusal, and keeps no unmasked tracker.
+ * an entry a window after its last refusal, keeps no unmasked tracker and holds its store key apart.
  * Mocks: jest fake timers for the window.
  */
+import { inspect } from 'node:util'
+
 import { RefusalSketch } from './rate-limit.sketch'
 import type { Refusal } from './rate-limit.sketch'
 
@@ -22,6 +24,7 @@ function sketchOf(capacity: number): RefusalSketch {
 /** A refusal of an anonymous client whose entry is `id`. */
 function refusal(id: string, extra: Partial<Refusal> = {}): Refusal {
   return {
+    key: `key-${id}`,
     entryId: id,
     bucket: 'main',
     keyKind: 'address',
@@ -198,4 +201,83 @@ it('keeps no unmasked tracker', () => {
   expect(held).toContain('198.51.100.x')
   expect(held).not.toContain('198.51.100.77')
   expect(held).not.toContain('sentinel-id')
+})
+
+describe('the store key', () => {
+  const KEY = 'tenant-9:subject:SECRET-KEY-VALUE'
+
+  it('is returned by keyOf and appears in no read, serialisation or inspection', () => {
+    const sketch = sketchOf(10)
+    sketch.record(refusal('one', { key: KEY }))
+
+    expect(sketch.keyOf('one')).toBe(KEY)
+    const seen = [
+      JSON.stringify(sketch.top({ limit: 10 })),
+      JSON.stringify(sketch.peek('one')),
+      JSON.stringify(sketch),
+      inspect(sketch, { depth: null, showHidden: true }),
+      inspect(sketch.top({ limit: 10 }), { depth: null, showHidden: true })
+    ].join('\n')
+    expect(seen).not.toContain('SECRET-KEY-VALUE')
+  })
+
+  it('is the one of the first refusal of an entry, whatever a later one carries', () => {
+    const sketch = sketchOf(10)
+    sketch.record(refusal('one', { key: KEY }))
+    sketch.record(refusal('one', { key: 'other' }))
+
+    expect(sketch.keyOf('one')).toBe(KEY)
+  })
+})
+
+describe('peek, keyOf and forget', () => {
+  it('describe a held entry without its key', () => {
+    const sketch = sketchOf(10)
+    sketch.record(refusal('one'))
+
+    expect(sketch.peek('one')).toStrictEqual({
+      bucket: 'main',
+      keyKind: 'address',
+      client: '203.0.113.x'
+    })
+  })
+
+  it('answer nothing for an entry that was never held', () => {
+    const sketch = sketchOf(10)
+
+    expect(sketch.peek('absent')).toBeUndefined()
+    expect(sketch.keyOf('absent')).toBeUndefined()
+  })
+
+  it('answer nothing for an entry the sweep dropped', () => {
+    const sketch = sketchOf(10)
+    sketch.record(refusal('one'))
+    jest.advanceTimersByTime(WINDOW_MS + 1)
+
+    expect(sketch.peek('one')).toBeUndefined()
+    expect(sketch.keyOf('one')).toBeUndefined()
+    expect(ids(sketch)).toStrictEqual([])
+  })
+
+  it('forget removes an entry from every read, and forgetting twice does nothing', () => {
+    const sketch = sketchOf(10)
+    sketch.record(refusal('one'))
+    sketch.record(refusal('two'))
+
+    sketch.forget('one')
+    sketch.forget('one')
+    sketch.forget('absent')
+
+    expect(ids(sketch)).toStrictEqual(['two'])
+    expect(sketch.keyOf('one')).toBeUndefined()
+  })
+
+  it('leave room for a new entry once one is forgotten', () => {
+    const sketch = sketchOf(1)
+    sketch.record(refusal('one'))
+    sketch.forget('one')
+    sketch.record(refusal('two'))
+
+    expect(ids(sketch)).toStrictEqual(['two'])
+  })
 })

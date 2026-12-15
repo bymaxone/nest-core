@@ -12,6 +12,7 @@ import type {
   IRateLimitReport,
   RateLimitBucketDescription,
   RateLimitDescription,
+  RateLimitEntryTarget,
   RateLimitTopRefused,
   RateLimitTopRefusedQuery
 } from './rate-limit.report.types'
@@ -57,6 +58,14 @@ export class RateLimitReport implements IRateLimitReport {
       windowSeconds: options.topRefused.windowSeconds,
       isComplete: options.instanceCount === 1 && (refusals?.isComplete() ?? true)
     })
+  }
+
+  peek(entryId: string): RateLimitEntryTarget | undefined {
+    return this.runtime.peek(entryId)
+  }
+
+  unblock(entryId: string): Promise<boolean | undefined> {
+    return this.runtime.unblock(entryId)
   }
 
   /** The buckets, each with the handlers that name it. Controllers do not change after boot. */

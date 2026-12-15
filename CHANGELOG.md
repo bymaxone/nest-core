@@ -12,6 +12,16 @@ heading here.
 
 ## [Unreleased]
 
+### Added
+
+- `RateLimitAdminService.unblockClient({ entryId, actor, signal? })` in `./admin` clears the counter
+  and the block of a client `listTopRefused` shows, and forgets it. It is audited as
+  `core.rate_limit.unblock`, the store is not called unless `requested` was recorded, and the store
+  key stays private to the record. It answers `{ isCleared }`, or `409
+BYMAX_RATE_LIMIT_NOT_CONFIGURED`, `404 BYMAX_RATE_LIMIT_ENTRY_NOT_FOUND`, `400
+BYMAX_ADMIN_INVALID_QUERY` and `503 BYMAX_RATE_LIMIT_STORE_UNAVAILABLE`. The package ships no
+  controller: restrict the call to the platform administrator.
+
 ## [1.8.4] - 2026-12-15
 
 ### Added

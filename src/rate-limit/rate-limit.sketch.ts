@@ -12,6 +12,8 @@ const SWEEP_INTERVAL_MS = 1000
 
 /** One refused request, as the guard saw it. */
 export interface Refusal {
+  /** The store key. Kept for `keyOf` and never shown by a read. */
+  readonly key: string
   /** A keyed handle of the store key, never the key. */
   readonly entryId: string
   readonly bucket: string
@@ -42,6 +44,17 @@ interface Entry {
   seenAt: number
   refusedAt: number
   route: string
+}
+
+/** The store key of each entry, held apart so no read, inspection or serialization reaches it. */
+const KEYS = new WeakMap<Entry, string>()
+
+/** What is said of an entry about to be acted on. */
+export interface HeldEntry {
+  readonly bucket: string
+  readonly keyKind: RateLimitKeyKind
+  /** Masked. */
+  readonly client: string
 }
 
 /** One entry as a read returns it. */
@@ -114,6 +127,26 @@ export class RefusalSketch {
     return Object.freeze(selected.slice(0, limit).map(refused))
   }
 
+  /** What is held of an entry, without its key; `undefined` when the sketch does not hold it. */
+  peek(entryId: string): HeldEntry | undefined {
+    const entry = this.entries.get(entryId)
+    if (entry === undefined) return undefined
+    const { bucket, keyKind, client } = entry
+    return { bucket, keyKind, client }
+  }
+
+  /** The store key of an entry still held. */
+  keyOf(entryId: string): string | undefined {
+    const entry = this.entries.get(entryId)
+    return entry === undefined ? undefined : KEYS.get(entry)
+  }
+
+  /** Forget an entry. Forgetting one that is gone does nothing. */
+  forget(entryId: string): void {
+    const entry = this.entries.get(entryId)
+    if (entry !== undefined) this.drop(entry)
+  }
+
   /** `false` while an eviction is younger than the window. */
   isComplete(): boolean {
     return performance.now() - this.evictedAt >= this.windowMs
@@ -136,6 +169,7 @@ export class RefusalSketch {
     const client = maskRateLimitClient(refusal.tracker)
     const kept = { entryId, bucket, keyKind, client, tenantId, route }
     const entry: Entry = { ...kept, refusals, seenAt: now, refusedAt: 0 }
+    KEYS.set(entry, refusal.key)
     this.entries.set(entryId, entry)
     this.rank(entry)
     if (refusals === 1) this.lowest = 1

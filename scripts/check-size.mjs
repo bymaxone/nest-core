@@ -450,6 +450,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // last 72 B and 31 B. The record finds its least refused entry through a count index, never a scan.
 // Ill-formed scopes: `./idempotency` 7377 B (measured 7347 B, plus 30 B of headroom), from 7338 B. The growth is code, 33 B over
 // a build of `main` (7314 B) with the same modules in the bundle: one error class, the check in `digest` and the one on the scope.
+// Unblocking a refused client: `./rate-limit` 14600 B (measured 14570 B, from 14190 B) and `./admin` 21203 B (measured
+// 21173 B, from 20546 B), 30 B of headroom each. No module enters either bundle that was not already in it. The record
+// keeps the store key of an entry apart, `clearKey` bounds the store call as `countHit` does, and `./admin` gains
+// `unblockClient`, two refusals and the platform-administrator sentence its JSDoc must carry, which is most of the 597 B.
 const BUDGETS = [
   { name: '. (root)', path: 'dist/index.mjs', brotli: 34495 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
@@ -460,9 +464,9 @@ const BUDGETS = [
   { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7377 },
   { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 7040 },
   { name: './capabilities', path: 'dist/capabilities/index.mjs', brotli: 1518 },
-  { name: './rate-limit', path: 'dist/rate-limit/index.mjs', brotli: 14220 },
+  { name: './rate-limit', path: 'dist/rate-limit/index.mjs', brotli: 14600 },
   { name: './testing', path: 'dist/testing/index.mjs', brotli: 1061 },
-  { name: './admin', path: 'dist/admin/index.mjs', brotli: 20576 }
+  { name: './admin', path: 'dist/admin/index.mjs', brotli: 21203 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

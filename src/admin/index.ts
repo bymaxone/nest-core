@@ -24,6 +24,8 @@ export {
   BYMAX_ADMIN_AUDIT_UNAVAILABLE,
   BYMAX_ADMIN_INVALID_ACTOR,
   BYMAX_ADMIN_INVALID_QUERY,
+  BYMAX_RATE_LIMIT_ENTRY_NOT_FOUND,
+  BYMAX_RATE_LIMIT_NOT_CONFIGURED,
   BYMAX_READINESS_UNAVAILABLE
 } from './admin.errors'
 export { RateLimitAdminService } from './rate-limit-admin.service'
@@ -32,7 +34,8 @@ export type {
   RateLimitDescription,
   RateLimitRefusedClient,
   RateLimitTopRefused,
-  RateLimitTopRefusedQuery
+  RateLimitTopRefusedQuery,
+  RateLimitUnblockResult
 } from '../rate-limit/rate-limit.report.types'
 export { HealthAdminService } from './health-admin.service'
 export type {
