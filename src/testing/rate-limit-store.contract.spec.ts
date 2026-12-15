@@ -12,6 +12,15 @@ import { InMemoryRateLimitStore } from '../rate-limit/rate-limit.memory-store'
 import type { IRateLimitStore, RateLimitHit } from '../rate-limit/rate-limit.types'
 import { describeRateLimitStoreContract } from './rate-limit-store.contract'
 
+// The suite waits through `node:timers/promises`, which Jest's fake timers do not reach. Its wait
+// advances the fake clock instead, so the stores under test (`performance.now`, `Date.now`) see the
+// whole wait and the cases that outlast a window cost no real time.
+jest.mock('node:timers/promises', () => ({
+  setTimeout: async (ms: number): Promise<void> => {
+    jest.advanceTimersByTime(ms)
+  }
+}))
+
 const FIRST = 'counts the first hit of a window as one, with the whole window left'
 const RACE = 'allows exactly the limit when the hits race'
 const APART = 'counts each key apart'
@@ -353,6 +362,14 @@ const BROKEN: ReadonlyArray<[string, string, () => IRateLimitStore]> = [
 ]
 
 describe('describeRateLimitStoreContract', () => {
+  beforeEach(() => {
+    jest.useFakeTimers()
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
   it('declares these cases', () => {
     expect([...casesOf(() => new InMemoryRateLimitStore()).keys()]).toStrictEqual([
       FIRST,
