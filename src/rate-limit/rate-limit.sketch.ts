@@ -141,10 +141,17 @@ export class RefusalSketch {
     return entry === undefined ? undefined : KEYS.get(entry)
   }
 
-  /** Forget an entry. Forgetting one that is gone does nothing. */
-  forget(entryId: string): void {
+  /** The refusals an entry holds. */
+  refusalsOf(entryId: string): number | undefined {
+    return this.entries.get(entryId)?.refusals
+  }
+
+  /** Forget an entry; with `refusals`, only while it holds that many. */
+  forget(entryId: string, refusals?: number): void {
     const entry = this.entries.get(entryId)
-    if (entry !== undefined) this.drop(entry)
+    if (entry !== undefined && (refusals === undefined || entry.refusals === refusals)) {
+      this.drop(entry)
+    }
   }
 
   /** `false` while an eviction is younger than the window. */

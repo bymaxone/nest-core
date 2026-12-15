@@ -259,6 +259,35 @@ describe('a client refused again while its unblock waits for `requested`', () =>
   })
 })
 
+describe('a client refused again while the store clear is pending', () => {
+  it('stays in the record with the refusal that arrived after the clear', async () => {
+    const rig = await boot()
+    const entryId = await refused(rig)
+    const clearStore = rig.store.clear.bind(rig.store)
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    jest.spyOn(rig.store, 'clear').mockImplementationOnce(async (key) => {
+      const isCleared = await clearStore(key)
+      await gate
+      return isCleared
+    })
+
+    const call = rig.service.unblockClient({ entryId, actor: ACTOR })
+    await refused(rig)
+    release()
+
+    await expect(call).resolves.toStrictEqual({ isCleared: true })
+    expect(rig.service.listTopRefused({}).items).toStrictEqual([
+      expect.objectContaining({ entryId, refusals: 2 })
+    ])
+    await expect(rig.service.unblockClient({ entryId, actor: ACTOR })).resolves.toStrictEqual({
+      isCleared: true
+    })
+  })
+})
+
 describe('a request that is refused before the store is asked', () => {
   it('is 409 when the limiter is not wired, with no event', async () => {
     const rig = await boot({ limiter: false })

@@ -272,6 +272,22 @@ describe('peek, keyOf and forget', () => {
     expect(sketch.keyOf('one')).toBeUndefined()
   })
 
+  it('forget with a count removes the entry only while it holds that many refusals', () => {
+    const sketch = sketchOf(10)
+    sketch.record(refusal('one'))
+    sketch.record(refusal('two'))
+    const seen = sketch.refusalsOf('one')
+    sketch.record(refusal('one'))
+
+    sketch.forget('one', seen)
+    sketch.forget('two', sketch.refusalsOf('two'))
+
+    expect(seen).toBe(1)
+    expect(sketch.refusalsOf('one')).toBe(2)
+    expect(ids(sketch)).toStrictEqual(['one'])
+    expect(sketch.refusalsOf('two')).toBeUndefined()
+  })
+
   it('leave room for a new entry once one is forgotten', () => {
     const sketch = sketchOf(1)
     sketch.record(refusal('one'))

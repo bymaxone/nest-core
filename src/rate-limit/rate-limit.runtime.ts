@@ -142,7 +142,8 @@ export class RateLimitRuntime implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Forget the counter and the block of a client the record holds, then the client itself.
+   * Forget the counter and the block of a client the record holds, then the client itself unless it
+   * was refused again meanwhile.
    *
    * @returns Whether the store held something; `undefined` when the record does not hold the client.
    * @throws Error When the store fails. The client stays in the record, so the call can be repeated.
@@ -150,12 +151,13 @@ export class RateLimitRuntime implements OnModuleInit, OnModuleDestroy {
   async unblock(entryId: string): Promise<boolean | undefined> {
     const key = this.sketch?.keyOf(entryId)
     if (key === undefined) return undefined
+    const refusals = this.sketch?.refusalsOf(entryId)
     const isCleared = await clearKey(
       this.store as IRateLimitStore,
       key,
       this.options.storeTimeoutMs
     )
-    this.sketch?.forget(entryId)
+    this.sketch?.forget(entryId, refusals)
     return isCleared
   }
 
