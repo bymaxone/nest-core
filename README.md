@@ -2296,32 +2296,34 @@ in the sections above.
 
 ### `./admin`
 
-| Export                                                                      | Kind     | Description                                                         |
-| --------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------- |
-| `BymaxCoreAdminModule`                                                      | class    | `forRoot` and `forRootAsync`.                                       |
-| `BymaxCoreAdminModuleOptions`, `CoreAdminRuntimeOptions`                    | types    | The options.                                                        |
-| `CoreAdminRouteCatalogueOptions`                                            | type     | The route catalogue options.                                        |
-| `BymaxCoreAdminModuleAsyncOptions`                                          | type     | The async wiring.                                                   |
-| `BYMAX_CORE_ADMIN_OPTIONS`                                                  | token    | Where the validated options are registered.                         |
-| `RuntimeDescriptionService`                                                 | class    | Describes the running deployment.                                   |
-| `RuntimeDescription`, `RuntimeFeatures`, `RuntimeLibrary`                   | types    | What it returns.                                                    |
-| `prepareBymaxRouteCatalogue`                                                | function | Builds the route catalogue at bootstrap.                            |
-| `RouteCatalogueService`                                                     | class    | Lists the routes.                                                   |
-| `RouteCatalogue`, `RouteEntry`, `RouteAuth`, `RouteAuthScheme`              | types    | What it returns.                                                    |
-| `RouteCatalogueQuery`, `RouteCatalogueConfig`, `RouteCataloguePreparation`  | types    | Its filters, its configuration and the outcome of the preparation.  |
-| `BYMAX_ADMIN_INVALID_QUERY`                                                 | code     | A malformed query, `400`.                                           |
-| `CoreAdminHealthOptions`                                                    | type     | The readiness detail thresholds.                                    |
-| `HealthAdminService`                                                        | class    | Reads and refreshes readiness.                                      |
-| `RateLimitAdminService`                                                     | class    | Describes the rate limiter and lists the most-refused clients.      |
-| `RateLimitDescription`, `RateLimitBucketDescription`                        | types    | What `describe()` returns.                                          |
-| `RateLimitTopRefused`, `RateLimitRefusedClient`, `RateLimitTopRefusedQuery` | types    | What `listTopRefused()` returns and takes.                          |
-| `IAdminAuditSink`, `AdminActor`, `AdminAuditEvent`                          | types    | The audit port of the administration actions.                       |
-| `BYMAX_ADMIN_AUDIT_SINK`                                                    | token    | Where the application binds its audit sink.                         |
-| `BYMAX_ADMIN_INVALID_ACTOR`                                                 | code     | A missing or malformed actor, `400`.                                |
-| `BYMAX_ADMIN_AUDIT_UNAVAILABLE`, `BYMAX_ADMIN_AUDIT_FAILED`                 | codes    | No sink bound, or `requested` not written, `503`.                   |
-| `ReadinessDetail`, `ReadinessCheckDetail`, `HealthAdminConfig`              | types    | What it returns.                                                    |
-| `ReadinessUpCheck`, `ReadinessDownCheck`, `CheckDetail`, `DetailValue`      | types    | The parts of one check.                                             |
-| `BYMAX_READINESS_UNAVAILABLE`                                               | code     | Readiness cannot be vouched for, or a refresh came in drain, `503`. |
+| Export                                                                      | Kind     | Description                                                          |
+| --------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------- |
+| `BymaxCoreAdminModule`                                                      | class    | `forRoot` and `forRootAsync`.                                        |
+| `BymaxCoreAdminModuleOptions`, `CoreAdminRuntimeOptions`                    | types    | The options.                                                         |
+| `CoreAdminRouteCatalogueOptions`                                            | type     | The route catalogue options.                                         |
+| `BymaxCoreAdminModuleAsyncOptions`                                          | type     | The async wiring.                                                    |
+| `BYMAX_CORE_ADMIN_OPTIONS`                                                  | token    | Where the validated options are registered.                          |
+| `RuntimeDescriptionService`                                                 | class    | Describes the running deployment.                                    |
+| `RuntimeDescription`, `RuntimeFeatures`, `RuntimeLibrary`                   | types    | What it returns.                                                     |
+| `prepareBymaxRouteCatalogue`                                                | function | Builds the route catalogue at bootstrap.                             |
+| `RouteCatalogueService`                                                     | class    | Lists the routes.                                                    |
+| `RouteCatalogue`, `RouteEntry`, `RouteAuth`, `RouteAuthScheme`              | types    | What it returns.                                                     |
+| `RouteCatalogueQuery`, `RouteCatalogueConfig`, `RouteCataloguePreparation`  | types    | Its filters, its configuration and the outcome of the preparation.   |
+| `BYMAX_ADMIN_INVALID_QUERY`                                                 | code     | A malformed query, `400`.                                            |
+| `CoreAdminHealthOptions`                                                    | type     | The readiness detail thresholds.                                     |
+| `HealthAdminService`                                                        | class    | Reads and refreshes readiness.                                       |
+| `RateLimitAdminService`                                                     | class    | Describes the rate limiter and lists the most-refused clients.       |
+| `RateLimitDescription`, `RateLimitBucketDescription`                        | types    | What `describe()` returns.                                           |
+| `RateLimitTopRefused`, `RateLimitRefusedClient`, `RateLimitTopRefusedQuery` | types    | What `listTopRefused()` returns and takes.                           |
+| `RateLimitUnblockResult`                                                    | type     | What `unblockClient()` returns.                                      |
+| `BYMAX_RATE_LIMIT_NOT_CONFIGURED`, `BYMAX_RATE_LIMIT_ENTRY_NOT_FOUND`       | codes    | `unblockClient()` without the limiter `409`, an unknown entry `404`. |
+| `IAdminAuditSink`, `AdminActor`, `AdminAuditEvent`                          | types    | The audit port of the administration actions.                        |
+| `BYMAX_ADMIN_AUDIT_SINK`                                                    | token    | Where the application binds its audit sink.                          |
+| `BYMAX_ADMIN_INVALID_ACTOR`                                                 | code     | A missing or malformed actor, `400`.                                 |
+| `BYMAX_ADMIN_AUDIT_UNAVAILABLE`, `BYMAX_ADMIN_AUDIT_FAILED`                 | codes    | No sink bound, or `requested` not written, `503`.                    |
+| `ReadinessDetail`, `ReadinessCheckDetail`, `HealthAdminConfig`              | types    | What it returns.                                                     |
+| `ReadinessUpCheck`, `ReadinessDownCheck`, `CheckDetail`, `DetailValue`      | types    | The parts of one check.                                              |
+| `BYMAX_READINESS_UNAVAILABLE`                                               | code     | Readiness cannot be vouched for, or a refresh came in drain, `503`.  |
 
 ### `./pagination`
 
@@ -2852,13 +2854,19 @@ runs nothing.
 
 ### Reading the rate limiter to an administrator
 
-`RateLimitAdminService` answers "what is limited, and who is being refused?". It only reads.
+`RateLimitAdminService` answers "what is limited, and who is being refused?", and lifts the block
+of one client.
 
 ```ts
-import { Controller, Get, Inject, Query, UseGuards } from '@nestjs/common'
+import { Controller, Delete, Get, Inject, Param, Query, Req, UseGuards } from '@nestjs/common'
 import type { CanActivate } from '@nestjs/common'
 import { RateLimitAdminService } from '@bymax-one/nest-core/admin'
-import type { RateLimitDescription, RateLimitTopRefused } from '@bymax-one/nest-core/admin'
+import type {
+  AdminActor,
+  RateLimitDescription,
+  RateLimitTopRefused,
+  RateLimitUnblockResult
+} from '@bymax-one/nest-core/admin'
 
 /** Your own authorization: this one lets nobody in. */
 class PlatformAdminGuard implements CanActivate {
@@ -2880,6 +2888,14 @@ export class RateLimitAdminController {
   @Get('refused')
   refused(@Query('limit') limit?: string): RateLimitTopRefused {
     return this.limiter.listTopRefused(limit === undefined ? {} : { limit: Number(limit) })
+  }
+
+  @Delete('refused/:entryId')
+  unblock(
+    @Param('entryId') entryId: string,
+    @Req() req: { admin: AdminActor }
+  ): Promise<RateLimitUnblockResult> {
+    return this.limiter.unblockClient({ entryId, actor: req.admin })
   }
 }
 ```
@@ -2912,6 +2928,36 @@ record lives in one process, so read each instance.
 for IPv6, and for a signed-in user twelve characters of a digest keyed anew at each boot, which
 matches entries of one process and says nothing about the id. `maskRateLimitClient` from
 `./rate-limit` applies the same mask, for your own logs.
+
+### Lifting a block
+
+`unblockClient({ entryId, actor, signal? })` clears the counter and the block of a client that
+`listTopRefused` shows, by its `entryId`, and forgets it, so it answers `{ isCleared }`
+(`false` when the store held neither, which still removes the entry). **The package ships no
+controller or guard: restrict the call to the platform administrator.** The service takes no tenant
+decision and never compares `actor.tenantId` with the tenant of the entry, so a tenant
+administrator may be given `listTopRefused({ tenantId })` and nothing more. The action is audited as
+`core.rate_limit.unblock`, with `requested` written before the store is called: with no sink bound,
+or a sink that refuses `requested`, the store is not touched. An id that is not 64 lowercase
+hexadecimal characters is refused before any event is written.
+
+| Code                                 | Status | When                                                                          |
+| ------------------------------------ | ------ | ----------------------------------------------------------------------------- |
+| `BYMAX_RATE_LIMIT_NOT_CONFIGURED`    | 409    | `BymaxRateLimitModule` is not wired.                                          |
+| `BYMAX_ADMIN_INVALID_QUERY`          | 400    | `entryId` is not 64 lowercase hexadecimal characters.                         |
+| `BYMAX_RATE_LIMIT_ENTRY_NOT_FOUND`   | 404    | This process does not hold the entry, or the limiter is disabled.             |
+| `BYMAX_RATE_LIMIT_STORE_UNAVAILABLE` | 503    | The store failed, timed out or answered badly, whatever `failMode` is; retry. |
+
+The record is per process: an `entryId` held by another instance answers `404` here, so send the
+call to the instance that listed it, or to every instance. A failed store call leaves the entry in
+place, and `store.clear` is bounded by `storeTimeoutMs`. Two calls for one entry at once both
+succeed; one of them answers `isCleared: false`.
+
+The limits that remain are bounded. A `store.clear` that runs past `storeTimeoutMs` is abandoned, not
+cancelled: the call answers `503`, and if the store applies the clear late it can wipe a counter
+rebuilt after that `503`, which lifts a block early under a slow store and never blocks a client
+that should pass. A refusal whose store hit lands before the clear but is recorded after the entry
+was forgotten leaves a listing with no counter behind it, and it expires on its own.
 
 ### What must stay private
 

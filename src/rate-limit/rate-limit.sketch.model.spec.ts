@@ -112,6 +112,7 @@ function replay(seed: number, capacity: number): string | undefined {
       if (next(3) > 0) {
         const id = IDS[next(IDS.length)] as string
         sketch.record({
+          key: `key-${id}`,
           entryId: id,
           bucket: 'main',
           keyKind: 'address',

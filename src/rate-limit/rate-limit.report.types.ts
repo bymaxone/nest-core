@@ -123,4 +123,33 @@ export interface IRateLimitReport {
   describe(): RateLimitDescription
   /** The read of a query already validated, its `limit` decided. */
   listTopRefused(query: RateLimitTopRefusedQuery & { readonly limit: number }): RateLimitTopRefused
+  /** A refused client this process holds; `undefined` when it does not. */
+  hold(entryId: string): RateLimitHeldClient | undefined
+}
+
+/** A refused client held at one moment, whatever the record does with it afterwards. */
+export interface RateLimitHeldClient {
+  /** The client, masked. */
+  readonly target: RateLimitEntryTarget
+  /**
+   * Forget the counter and the block of the client.
+   *
+   * @returns Whether the store held something.
+   * @throws Error When the store fails, times out or answers what is not a boolean.
+   */
+  unblock(): Promise<boolean>
+}
+
+/** What an unblock acts on: a refused client, masked. */
+export interface RateLimitEntryTarget {
+  readonly bucket: string
+  readonly keyKind: 'subject' | 'address' | 'unknown'
+  /** Masked. */
+  readonly client: string
+}
+
+/** What `unblockClient` answers. */
+export interface RateLimitUnblockResult {
+  /** `false` when the counter and the block were already gone. */
+  readonly isCleared: boolean
 }

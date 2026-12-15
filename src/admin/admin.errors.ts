@@ -92,3 +92,25 @@ export function invalidActor(field: string): HttpException {
     400
   )
 }
+
+/** `unblockClient` was asked while `BymaxRateLimitModule` is not wired. Status 409. */
+export const BYMAX_RATE_LIMIT_NOT_CONFIGURED = 'BYMAX_RATE_LIMIT_NOT_CONFIGURED'
+
+/** `unblockClient` named an entry this process does not hold. Status 404. */
+export const BYMAX_RATE_LIMIT_ENTRY_NOT_FOUND = 'BYMAX_RATE_LIMIT_ENTRY_NOT_FOUND'
+
+/** The refusal of an unblock asked of an application with no limiter. */
+export function rateLimitNotConfigured(): HttpException {
+  return new HttpException(
+    { code: BYMAX_RATE_LIMIT_NOT_CONFIGURED, message: 'The rate limiter is not configured' },
+    409
+  )
+}
+
+/** The refusal of an unblock naming an entry the record does not hold. */
+export function rateLimitEntryNotFound(): HttpException {
+  return new HttpException(
+    { code: BYMAX_RATE_LIMIT_ENTRY_NOT_FOUND, message: 'No refused client has that entry id' },
+    404
+  )
+}

@@ -20,10 +20,11 @@ import { addressTracker, readSubject, subjectTracker } from './rate-limit.key'
 import { rateLimitEntryHandle } from './rate-limit.mask'
 import { RateLimitMetrics } from './rate-limit.metrics'
 import type { RateLimitKeyKind } from './rate-limit.metrics'
+import type { RateLimitHeldClient } from './rate-limit.report.types'
 import { clientAddress } from './rate-limit.request'
 import type { LimitedRequest } from './rate-limit.request'
 import { RefusalSketch } from './rate-limit.sketch'
-import { countHit } from './rate-limit.store-call'
+import { clearKey, countHit } from './rate-limit.store-call'
 import { BYMAX_RATE_LIMIT_OPTIONS } from './rate-limit.tokens'
 import type {
   IRateLimitIdentity,
@@ -135,13 +136,34 @@ export class RateLimitRuntime implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /** A refused client the record holds; its `unblock` survives the record evicting the entry. */
+  hold(entryId: string): RateLimitHeldClient | undefined {
+    const { sketch } = this
+    const key = sketch?.keyOf(entryId)
+    const target = sketch?.peek(entryId)
+    if (sketch === undefined || key === undefined || target === undefined) return undefined
+    return { target, unblock: () => this.lift(sketch, entryId, key) }
+  }
+
+  /** Clear the store, then forget the entry unless it was refused again meanwhile. */
+  private async lift(sketch: RefusalSketch, entryId: string, key: string): Promise<boolean> {
+    const forget = sketch.watch(entryId)
+    const isCleared = await clearKey(
+      this.store as IRateLimitStore,
+      key,
+      this.options.storeTimeoutMs
+    )
+    forget?.()
+    return isCleared
+  }
+
   /** Count a refusal and record who was refused. A failure here never changes the answer. */
   refused(key: string, bucket: string, route: string, sender: Sender): void {
     try {
       const { kind: keyKind, tracker, tenantId } = sender
       this.metrics?.refused(bucket, route, keyKind)
       const entryId = rateLimitEntryHandle(key)
-      this.sketch?.record({ entryId, bucket, keyKind, tracker, tenantId, route })
+      this.sketch?.record({ key, entryId, bucket, keyKind, tracker, tenantId, route })
     } catch {
       this.warn({ event: 'CORE_RATE_LIMIT_RECORD_FAILED', message: 'A refusal was not recorded' })
     }

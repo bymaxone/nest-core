@@ -3,18 +3,24 @@
  * `BymaxRateLimitModule` is wired. Mount it behind an administrator check.
  * @layer Service
  */
-import { Inject, Injectable } from '@nestjs/common'
+import { HttpException, Inject, Injectable, Logger, Optional } from '@nestjs/common'
 import { ModuleRef } from '@nestjs/core'
 
+import { BYMAX_RATE_LIMIT_STORE_UNAVAILABLE } from '../rate-limit/rate-limit.codes'
 import { MAX_TOP_REFUSED } from '../rate-limit/rate-limit.limits'
 import type {
   IRateLimitReport,
   RateLimitDescription,
   RateLimitTopRefused,
-  RateLimitTopRefusedQuery
+  RateLimitTopRefusedQuery,
+  RateLimitUnblockResult
 } from '../rate-limit/rate-limit.report.types'
 import { BYMAX_RATE_LIMIT_REPORT } from '../rate-limit/rate-limit.tokens'
-import { invalidAdminQuery } from './admin.errors'
+import { audited } from './admin-audit'
+import type { AdminActor, IAdminAuditSink } from './admin-audit'
+import { invalidAdminQuery, rateLimitEntryNotFound, rateLimitNotConfigured } from './admin.errors'
+import type { ResolvedCoreAdminOptions } from './admin.options'
+import { BYMAX_ADMIN_AUDIT_SINK, BYMAX_CORE_ADMIN_OPTIONS } from './admin.tokens'
 
 /** How many clients a read answers without a `limit`. */
 const DEFAULT_TOP_REFUSED = 10
@@ -48,6 +54,12 @@ const NOTHING_REFUSED: RateLimitTopRefused = Object.freeze({
   windowSeconds: 0,
   isComplete: true
 })
+
+/** The audit name of an unblock. */
+const UNBLOCK_ACTION = 'core.rate_limit.unblock'
+
+/** An entry id: the 64 lowercase hexadecimal characters of a keyed digest. */
+const ENTRY_ID = /^[0-9a-f]{64}$/
 
 /** The `limit` of a query, decided. */
 function readLimit(given: unknown): number {
@@ -92,10 +104,38 @@ function isTenantId(value: unknown): boolean {
   return typeof value === 'string' && value !== '' && value.length <= MAX_TENANT_LENGTH
 }
 
+/** The entry id of an unblock, checked. */
+function readEntryId(given: unknown): string {
+  if (typeof given !== 'object' || given === null) {
+    throw invalidAdminQuery('params', 'must be an object')
+  }
+  const entryId = Object.hasOwn(given, 'entryId')
+    ? (given as { entryId?: unknown }).entryId
+    : undefined
+  if (typeof entryId !== 'string' || !ENTRY_ID.test(entryId)) {
+    throw invalidAdminQuery('entryId', 'must be 64 lowercase hexadecimal characters')
+  }
+  return entryId
+}
+
+/** The refusal of an unblock the store did not answer. */
+function storeUnavailable(): HttpException {
+  return new HttpException(
+    { code: BYMAX_RATE_LIMIT_STORE_UNAVAILABLE, message: 'Rate limit store is unavailable' },
+    503
+  )
+}
+
 /** Reports the rate limiter to an administrator. */
 @Injectable()
 export class RateLimitAdminService {
-  constructor(@Inject(ModuleRef) private readonly moduleRef: ModuleRef) {}
+  private readonly logger = new Logger(RateLimitAdminService.name)
+
+  constructor(
+    @Inject(ModuleRef) private readonly moduleRef: ModuleRef,
+    @Inject(BYMAX_CORE_ADMIN_OPTIONS) private readonly admin: ResolvedCoreAdminOptions,
+    @Optional() @Inject(BYMAX_ADMIN_AUDIT_SINK) private readonly sink?: IAdminAuditSink
+  ) {}
 
   /**
    * The limiter as configured. Without `BymaxRateLimitModule`, `isConfigured` is `false`. While
@@ -119,6 +159,48 @@ export class RateLimitAdminService {
     const report = this.report()
     const query = readQuery(params, this.describe().buckets)
     return report?.listTopRefused(query) ?? NOTHING_REFUSED
+  }
+
+  /**
+   * Lift the block and the count of a refused client listed by `listTopRefused`, by its `entryId`.
+   * The caller must restrict it to the platform administrator: the service takes no tenant
+   * decision. Only an entry this process holds is accepted, and a client held by another instance
+   * is lifted there. The action is audited as `core.rate_limit.unblock`, and the store is not
+   * called unless `requested` was recorded.
+   *
+   * @returns `isCleared`, `false` when the store held neither a count nor a block.
+   * @throws HttpException 409 `BYMAX_RATE_LIMIT_NOT_CONFIGURED` without the limiter; 400
+   *   `BYMAX_ADMIN_INVALID_QUERY` or `BYMAX_ADMIN_INVALID_ACTOR`; 503 `BYMAX_ADMIN_AUDIT_UNAVAILABLE`
+   *   or `BYMAX_ADMIN_AUDIT_FAILED`; 404 `BYMAX_RATE_LIMIT_ENTRY_NOT_FOUND`; 503
+   *   `BYMAX_RATE_LIMIT_STORE_UNAVAILABLE` when the store fails, whatever `failMode` is.
+   */
+  async unblockClient(params: {
+    readonly entryId: string
+    readonly actor: AdminActor
+    readonly signal?: AbortSignal
+  }): Promise<RateLimitUnblockResult> {
+    const report = this.report()
+    if (report === undefined) throw rateLimitNotConfigured()
+    const entryId = readEntryId(params)
+    const held = report.hold(entryId)
+    return audited(
+      { sink: this.sink, timeoutMs: this.admin.auditTimeoutMs, logger: this.logger },
+      {
+        action: UNBLOCK_ACTION,
+        actor: params.actor,
+        target: { entryId, ...held?.target },
+        signal: params.signal,
+        run: async () => {
+          const client = held ?? report.hold(entryId)
+          if (client === undefined) throw rateLimitEntryNotFound()
+          try {
+            return Object.freeze({ isCleared: await client.unblock() })
+          } catch {
+            throw storeUnavailable()
+          }
+        }
+      }
+    )
   }
 
   /** The limiter, or `undefined` when the application has none. */
