@@ -162,6 +162,26 @@ class KeepingStore extends InMemoryRateLimitStore {
   }
 }
 
+/** A store whose `clear` forgets the count and keeps a block it has seen running. */
+class BlockKeepingStore extends InMemoryRateLimitStore {
+  private readonly blockEnds = new Map<string, number>()
+
+  override async hit(
+    key: string,
+    windowMs: number,
+    limit: number,
+    blockMs: number
+  ): Promise<RateLimitHit> {
+    const answer = await super.hit(key, windowMs, limit, blockMs)
+    const now = Date.now()
+    if (answer.isBlocked) this.blockEnds.set(key, now + answer.blockResetMs)
+    const left = (this.blockEnds.get(key) ?? 0) - now
+    return !answer.isBlocked && left > 0
+      ? { ...answer, isBlocked: true, blockResetMs: left }
+      : answer
+  }
+}
+
 /** Counts the calls a predicate holds for, apart for each key. */
 function countByKey(): (key: string) => number {
   const calls = new Map<string, number>()
@@ -206,6 +226,14 @@ function countingARefusal(): Change {
     blockMs > windowMs && nth(key) === 3 ? { ...hit, hits: hit.hits + 1 } : hit
 }
 
+/** The third hit of a key that is let through, the first after a `clear` in that case, is altered. */
+function afterClear(alter: (hit: RateLimitHit) => RateLimitHit): () => Change {
+  return () => {
+    const nth = countByKey()
+    return (hit, _windowMs, _blockMs, key) => (nth(key) === 3 && !hit.isBlocked ? alter(hit) : hit)
+  }
+}
+
 /** A memory store whose answers pass through `change`, built anew for every case. */
 function changed(change: () => Change): () => IRateLimitStore {
   return () => new ChangedStore(change())
@@ -213,6 +241,22 @@ function changed(change: () => Change): () => IRateLimitStore {
 
 /** Broken stores, each with the case it must fail; some rules are guarded alone in a table below. */
 const BROKEN: ReadonlyArray<[string, string, () => IRateLimitStore]> = [
+  ['keeps the block of a key it has cleared', CLEARS, () => new BlockKeepingStore()],
+  [
+    'counts on after a clear',
+    CLEARS,
+    changed(afterClear((hit) => ({ ...hit, hits: hit.hits + 1 })))
+  ],
+  [
+    'refuses the first request after a clear',
+    CLEARS,
+    changed(afterClear((hit) => ({ ...hit, isBlocked: true })))
+  ],
+  [
+    'reports a block still running after a clear',
+    CLEARS,
+    changed(afterClear((hit) => ({ ...hit, blockResetMs: 1 })))
+  ],
   ['counts one hit too many', FIRST, changed(() => (hit) => ({ ...hit, hits: hit.hits + 1 }))],
   [
     'refuses the first hit',

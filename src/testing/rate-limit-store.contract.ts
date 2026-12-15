@@ -155,7 +155,10 @@ const BLOCK_CASES: readonly Case[] = [
       await store.hit(key, LONG_MS, 1, LONG_MS)
       await store.hit(key, LONG_MS, 1, LONG_MS)
       expect(await store.clear(key)).toBe(true)
-      expect((await store.hit(key, LONG_MS, 1, LONG_MS)).hits).toBe(1)
+      const next = await store.hit(key, LONG_MS, 1, LONG_MS)
+      expect(next.hits).toBe(1)
+      expect(next.isBlocked).toBe(false)
+      expect(next.blockResetMs).toBe(0)
     }
   ]
 ]
