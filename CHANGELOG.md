@@ -31,9 +31,7 @@ heading here.
 ### Fixed
 
 - Ill-formed UTF-16 scopes are refused. An `@Idempotent` route whose `scope` function returns a string
-  with a lone surrogate now fails closed with `503` like an empty scope, and `digest` refuses such a
-  field with `IllFormedField`. The rate limiter's subject check uses the same `isWellFormed()` rule;
-  its behaviour is unchanged.
+  with a lone surrogate now fails closed with `503` like an empty scope.
 
 ## [1.8.3] - 2026-12-14
 

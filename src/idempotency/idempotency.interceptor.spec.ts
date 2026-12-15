@@ -301,7 +301,7 @@ describe('@Idempotent', () => {
     expect(runs.count).toBe(0)
   })
 
-  it('refuses a scope holding a lone surrogate instead of sharing the key of its U+FFFD twin', async () => {
+  it('refuses a scope holding a lone surrogate', async () => {
     const send = (who: string): request.Test =>
       request(server())
         .post('/i/bodyscope')

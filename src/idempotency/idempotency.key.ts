@@ -14,7 +14,7 @@ const KEY_PATTERN = /^[\x21-\x7e]{1,255}$/
 /** A body the fingerprint cannot represent whole, so it is refused and never hashed truncated. */
 export class UnfingerprintableBody extends Error {}
 
-/** A field holding ill-formed UTF-16, which UTF-8 would rewrite and so merge with another field. */
+/** A field holding ill-formed UTF-16, which digest refuses. */
 export class IllFormedField extends Error {}
 
 /**
