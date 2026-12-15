@@ -265,7 +265,7 @@ describe('what is counted', () => {
     ])
   })
 
-  it('uses the handler bucket and waits out its block', async () => {
+  it('refuses the second request of a handler bucket with its block delay and leaves another bucket alone', async () => {
     const app = await boot()
 
     expect(await status(app, '/plain/tight')).toBe(200)
