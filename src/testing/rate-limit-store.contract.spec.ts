@@ -99,6 +99,29 @@ class ForgetfulStore extends InMemoryRateLimitStore {
   }
 }
 
+const DIGEST = /^[0-9a-f]{64}$/
+
+/** A sound store that keeps the keys it is given to `hit` and to `clear`. */
+class RecordingStore extends InMemoryRateLimitStore {
+  readonly hitKeys: string[] = []
+  readonly clearKeys: string[] = []
+
+  override async hit(
+    key: string,
+    windowMs: number,
+    limit: number,
+    blockMs: number
+  ): Promise<RateLimitHit> {
+    this.hitKeys.push(key)
+    return super.hit(key, windowMs, limit, blockMs)
+  }
+
+  override async clear(key: string): Promise<boolean> {
+    this.clearKeys.push(key)
+    return super.clear(key)
+  }
+}
+
 /** A count that goes on across windows, told while the key is not refused. */
 function neverRestarting(): Change {
   const totals = new Map<string, number>()
@@ -188,7 +211,7 @@ function changed(change: () => Change): () => IRateLimitStore {
   return () => new ChangedStore(change())
 }
 
-/** One store for each expectation of the suite: what it does wrong, the case, the store. */
+/** Broken stores, each with the case it must fail; some rules are guarded alone in a table below. */
 const BROKEN: ReadonlyArray<[string, string, () => IRateLimitStore]> = [
   ['counts one hit too many', FIRST, changed(() => (hit) => ({ ...hit, hits: hit.hits + 1 }))],
   [
@@ -293,29 +316,25 @@ describe('describeRateLimitStoreContract', () => {
     expect(await failedCases(() => shared)).toStrictEqual([])
   })
 
-  // The port promises a store a hexadecimal digest, so no case may send anything else.
-  it('sends only keys of the form the port documents, in every case', async () => {
-    const keys: string[] = []
-    const store = new ChangedStore((hit, _windowMs, _blockMs, key) => {
-      keys.push(key)
-      return hit
-    })
+  // A store may validate the keys it is given, so `hit` and `clear` alike must get a digest.
+  it('sends only keys of the form the port documents to hit and to clear, in every case', async () => {
+    const store = new RecordingStore()
 
     expect(await failedCases(() => store)).toStrictEqual([])
 
-    expect(keys.filter((key) => !/^[0-9a-f]{64}$/.test(key))).toStrictEqual([])
+    expect(store.hitKeys.length).toBeGreaterThan(0)
+    expect(store.clearKeys.length).toBeGreaterThan(0)
+    const malformed = [...store.hitKeys, ...store.clearKeys].filter((key) => !DIGEST.test(key))
+    expect(malformed).toStrictEqual([])
   })
 
   it('derives the second key of a case from its first', async () => {
-    const keys: string[] = []
-    const store = new ChangedStore((hit, _windowMs, _blockMs, key) => {
-      keys.push(key)
-      return hit
-    })
+    const store = new RecordingStore()
 
     await casesOf(() => store).get(APART)!()
 
-    expect(keys[1]).toBe(createHash('sha256').update(`${keys[0]}:other`).digest('hex'))
+    const [first, second] = store.hitKeys
+    expect(second).toBe(createHash('sha256').update(`${first}:other`).digest('hex'))
   })
 
   it.each(BROKEN)('fails a store that %s: %s', async (_how, name, makeStore) => {
