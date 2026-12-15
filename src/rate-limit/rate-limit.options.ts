@@ -11,6 +11,7 @@ import { readOptions } from '../read-options'
 import type {
   BymaxRateLimitModuleOptions,
   RateLimitBucketOptions,
+  RateLimitTopRefusedOptions,
   ResolvedRateLimitBucket,
   ResolvedRateLimitOptions
 } from './rate-limit.types'
@@ -34,6 +35,16 @@ const MAX_STORE_TIMEOUT_MS = 10_000
 /** The most excluded prefixes. */
 const MAX_EXCLUDED_PATHS = 50
 
+/** The bounds of the most-refused read, and the most instances an application declares. */
+const CAPACITY = { name: 'topRefused.capacity', min: 10, max: 5000, fallback: 500 } as const
+const WINDOW = {
+  name: 'topRefused.windowSeconds',
+  min: 60,
+  max: MAX_SECONDS,
+  fallback: 3600
+} as const
+const INSTANCES = { name: 'instanceCount', min: 1, max: 10_000, fallback: 1 } as const
+
 /** The tables the options are read by. */
 const BUCKET_KEYS = {
   name: 0,
@@ -43,13 +54,16 @@ const BUCKET_KEYS = {
   scope: 0,
   isDefault: 0
 } as const
+const TOP_KEYS = { capacity: 0, windowSeconds: 0 } as const
 const OPTION_KEYS = {
   enabled: 0,
   buckets: [BUCKET_KEYS],
   failMode: 0,
   storeTimeoutMs: 0,
   clientIpSource: 0,
-  excludePaths: 0
+  excludePaths: 0,
+  topRefused: TOP_KEYS,
+  instanceCount: 0
 } as const
 
 /** One of two words, the first of them the default. */
@@ -60,6 +74,29 @@ function choice<T extends string>(name: string, value: unknown, choices: readonl
     throw refusal(name, `'${choices[0]}' or '${choices[1]}'`, value)
   }
   return found
+}
+
+/** An integer within its bounds, or the default: out of range is refused, never clamped. */
+function within(
+  { name, min, max, fallback }: { name: string; min: number; max: number; fallback: number },
+  value: unknown
+): number {
+  if (value === undefined) return fallback
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
+    throw new Error(
+      `${name} must be an integer from ${min} to ${max}, received ${describeValue(value)}`
+    )
+  }
+  return value
+}
+
+/** The most-refused block, its defaults applied. */
+function topRefusedOptions(given: unknown): ResolvedRateLimitOptions['topRefused'] {
+  const block = checkedBlock<RateLimitTopRefusedOptions>('topRefused', given, TOP_KEYS)
+  return Object.freeze({
+    capacity: within(CAPACITY, block?.capacity),
+    windowSeconds: within(WINDOW, block?.windowSeconds)
+  })
 }
 
 /** A block's duration: 0 is no block. */
@@ -159,7 +196,9 @@ export function resolveRateLimitOptions(given: unknown): ResolvedRateLimitOption
         MAX_STORE_TIMEOUT_MS
       ),
       clientIpSource: choice('clientIpSource', raw.clientIpSource, ['peer', 'trusted-proxy']),
-      excludePaths: excludedPaths(raw.excludePaths)
+      excludePaths: excludedPaths(raw.excludePaths),
+      topRefused: topRefusedOptions(raw.topRefused),
+      instanceCount: within(INSTANCES, raw.instanceCount)
     })
   } catch (error) {
     const refused = error as Error

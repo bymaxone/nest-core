@@ -19,6 +19,9 @@ heading here.
   (`BYMAX_RATE_LIMIT_STORE`), an optional identity port and `InMemoryRateLimitStore`. A request past
   its limit answers `429` with `Retry-After`. It is off until `enabled: true`. `./testing` holds the
   conformance suite for a store. `core.rateLimit` reports whether the limiter is on.
+- `./admin` reads the rate limiter: `RateLimitAdminService.describe()` answers the configured
+  buckets and `listTopRefused()` the most-refused clients of the instance, masked. New options
+  `topRefused` and `instanceCount`; `./rate-limit` exports `maskRateLimitClient`.
 - `./admin` can run every readiness check on demand: `HealthAdminService.refreshReadiness({ actor })`
   answers the fresh detail and leaves it for the public probe for `readinessCacheMs`. It is audited:
   bind an `IAdminAuditSink` to `BYMAX_ADMIN_AUDIT_SINK`, or every call is refused. New option

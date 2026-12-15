@@ -16,6 +16,9 @@ import type { ResolvedRateLimitBucket } from './rate-limit.types'
 /** The metadata key Nest's `@Get`, `@Post` and the other method decorators write. */
 const ROUTE_METADATA = 'method'
 
+/** The most handlers listed for one bucket. */
+const MAX_LISTED_HANDLERS = 500
+
 /** One route handler and where it was found. */
 interface Route {
   readonly controller: Function
@@ -38,15 +41,21 @@ function routesOf(discovery: DiscoveryService): Route[] {
   })
 }
 
+/** The bucket the route names: the handler's, else the class's. */
+function namedBucket(controller: Function, handler: Function): unknown {
+  return (
+    Reflect.getMetadata(RATE_LIMIT_BUCKET_METADATA, handler) ??
+    Reflect.getMetadata(RATE_LIMIT_BUCKET_METADATA, controller)
+  )
+}
+
 /** The bucket a route counts in: the handler's, else the class's, else the default. */
 export function bucketFor(
   buckets: readonly ResolvedRateLimitBucket[],
   controller: Function,
   handler: Function
 ): ResolvedRateLimitBucket | undefined {
-  const named: unknown =
-    Reflect.getMetadata(RATE_LIMIT_BUCKET_METADATA, handler) ??
-    Reflect.getMetadata(RATE_LIMIT_BUCKET_METADATA, controller)
+  const named = namedBucket(controller, handler)
   return buckets.find((bucket) => (named === undefined ? bucket.isDefault : bucket.name === named))
 }
 
@@ -91,6 +100,30 @@ export function checkRoutes(
     if (first.controller === route.controller && first.handler === route.handler) continue
     throw sharedCount(bucket.name, first, route)
   }
+}
+
+/**
+ * The counted handlers that name each bucket with `@RateLimit`, on themselves or their class.
+ *
+ * @param discovery - Nest's discovery service.
+ * @returns For each named bucket, `<ControllerClass>.<handler>` sorted, at most 500.
+ */
+export function handlersByBucket(
+  discovery: DiscoveryService
+): ReadonlyMap<unknown, readonly string[]> {
+  const named = new Map<unknown, Set<string>>()
+  for (const { controller, handler } of routesOf(discovery)) {
+    const bucket = namedBucket(controller, handler)
+    if (bucket === undefined || isUncounted(controller, handler)) continue
+    const handlers = named.get(bucket) ?? new Set<string>()
+    named.set(bucket, handlers.add(routeScope(controller, handler)))
+  }
+  return new Map(
+    [...named].map(([bucket, handlers]) => [
+      bucket,
+      Object.freeze([...handlers].sort().slice(0, MAX_LISTED_HANDLERS))
+    ])
+  )
 }
 
 /** The refusal of two handlers that would count as one. */

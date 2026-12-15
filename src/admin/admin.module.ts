@@ -12,6 +12,7 @@ import { resolveCoreAdminOptions } from './admin.options'
 import type { BymaxCoreAdminModuleOptions } from './admin.options'
 import { BYMAX_CORE_ADMIN_OPTIONS } from './admin.tokens'
 import { HealthAdminService } from './health-admin.service'
+import { RateLimitAdminService } from './rate-limit-admin.service'
 import { RouteCatalogueService } from './route-catalogue.service'
 import { RouteCatalogueStore } from './route-catalogue.store'
 import { RuntimeDescriptionService } from './runtime-description.service'
@@ -35,7 +36,8 @@ const SERVICES = [
   RuntimeDescriptionService,
   RouteCatalogueStore,
   RouteCatalogueService,
-  HealthAdminService
+  HealthAdminService,
+  RateLimitAdminService
 ]
 
 /** What both registrations export. */
@@ -43,7 +45,8 @@ const EXPORTS = [
   BYMAX_CORE_ADMIN_OPTIONS,
   RuntimeDescriptionService,
   RouteCatalogueService,
-  HealthAdminService
+  HealthAdminService,
+  RateLimitAdminService
 ]
 
 /**
