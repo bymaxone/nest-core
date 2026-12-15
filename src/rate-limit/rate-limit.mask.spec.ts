@@ -23,6 +23,8 @@ it.each([
   ['unknown', 'unknown'],
   ['ip:not an address', 'unknown'],
   ['ip:2001:db8::zz/64', 'unknown'],
+  ['203.0.113.42ip:', 'unknown'],
+  ['/64203.0.113.42', 'unknown'],
   ['', 'unknown']
 ])('masks %j as %j', (tracker, masked) => {
   expect(maskRateLimitClient(tracker)).toBe(masked)

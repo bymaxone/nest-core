@@ -233,6 +233,13 @@ describe('describe()', () => {
     })
   })
 
+  it('sweeps the record once per configured window, counted in milliseconds', async () => {
+    const interval = jest.spyOn(global, 'setInterval')
+    await boot({ limiter: { ...OPTIONS, topRefused: { capacity: 10, windowSeconds: 90 } } })
+    expect(interval).toHaveBeenCalledWith(expect.any(Function), 90_000)
+    interval.mockRestore()
+  })
+
   it('lists the buckets of a disabled limiter, which counts and records nothing', async () => {
     const app = await boot({ limiter: { ...OPTIONS, enabled: false }, providers: [] })
     await hit(app, '/plain/z', 3)
@@ -351,22 +358,32 @@ describe('closing the application', () => {
 })
 
 describe('a malformed query', () => {
-  it.each<[unknown, string]>([
-    [{ limit: 0 }, 'limit'],
-    [{ limit: 51 }, 'limit'],
-    [{ limit: 1.5 }, 'limit'],
-    [{ limit: '5' }, 'limit'],
-    [{ bucket: 'absent' }, 'bucket'],
-    [{ tenantId: '' }, 'tenantId'],
-    [{ tenantId: 'x'.repeat(201) }, 'tenantId'],
-    [{ tenantId: ['t1'] }, 'tenantId'],
-    [null, 'params'],
-    ['limit=1', 'params']
-  ])('refuses %j naming %s', async (query, parameter) => {
+  const LIMIT = 'limit must be an integer from 1 to 50'
+  const TENANT = 'tenantId must be 1 to 200 characters'
+  const BUCKET = 'bucket must be the name of a configured bucket'
+  const PARAMS = 'params must be an object'
+
+  it.each<[unknown, string, string]>([
+    [{ limit: 0 }, 'limit', LIMIT],
+    [{ limit: 51 }, 'limit', LIMIT],
+    [{ limit: 1.5 }, 'limit', LIMIT],
+    [{ limit: '5' }, 'limit', LIMIT],
+    [{ bucket: 'absent' }, 'bucket', BUCKET],
+    [{ tenantId: '' }, 'tenantId', TENANT],
+    [{ tenantId: 'x'.repeat(201) }, 'tenantId', TENANT],
+    [{ tenantId: ['t1'] }, 'tenantId', TENANT],
+    [null, 'params', PARAMS],
+    ['limit=1', 'params', PARAMS]
+  ])('refuses %j naming %s and saying why', async (query, parameter, message) => {
     const service = admin(await boot())
     expect(
       refusalOf(() => service.listTopRefused(query as RateLimitTopRefusedQuery))
-    ).toMatchObject({ status: 400, code: 'BYMAX_ADMIN_INVALID_QUERY', details: { parameter } })
+    ).toMatchObject({
+      status: 400,
+      code: 'BYMAX_ADMIN_INVALID_QUERY',
+      message,
+      details: { parameter }
+    })
   })
 
   it('reads only what the caller set on the object itself', async () => {

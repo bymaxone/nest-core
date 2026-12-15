@@ -12,7 +12,7 @@ const SWEEP_INTERVAL_MS = 1000
 
 /** One refused request, as the guard saw it. */
 export interface Refusal {
-  /** The store key digest. */
+  /** A keyed handle of the store key, never the key. */
   readonly entryId: string
   readonly bucket: string
   readonly keyKind: RateLimitKeyKind
@@ -64,9 +64,14 @@ export class RefusalSketch {
   private readonly entries = new Map<string, Entry>()
   /** The entry ids at each count, so the least refused is found without a scan. */
   private readonly ranks = new Map<number, Set<string>>()
+  /**
+   * The least count held. A sweep can leave it behind the entries that remain, but it also leaves
+   * room, and an admission into room is counted 1 and sets it before any eviction reads it.
+   */
   private lowest = 1
   private evictedAt = -Infinity
-  private sweptAt = -Infinity
+  /** Nothing expires before the first interval sweep, so a first admission needs none. */
+  private sweptAt = 0
   private readonly timer: NodeJS.Timeout
 
   /**
@@ -92,7 +97,6 @@ export class RefusalSketch {
     let entry = this.entries.get(refusal.entryId)
     if (entry !== undefined && this.isExpired(entry, now)) {
       this.drop(entry)
-      this.rerank()
       entry = undefined
     }
     if (entry === undefined) entry = this.admit(refusal, now)
@@ -180,17 +184,11 @@ export class RefusalSketch {
     this.entries.delete(entry.entryId)
   }
 
-  /** Find the lowest count again after entries left from anywhere. */
-  private rerank(): void {
-    this.lowest = [...this.ranks.keys()].reduce((low, count) => Math.min(low, count), Infinity)
-  }
-
   private sweep(): void {
     const now = performance.now()
     this.sweptAt = now
     for (const entry of this.entries.values()) {
       if (this.isExpired(entry, now)) this.drop(entry)
     }
-    this.rerank()
   }
 }

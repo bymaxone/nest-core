@@ -57,6 +57,7 @@ describe('RateLimitRuntime', () => {
     expect(() => runtime.refused('key', 'main', '/x', unreadable)).not.toThrow()
     expect(warn).toHaveBeenCalledTimes(1)
     expect(JSON.stringify(warn.mock.calls)).toContain('CORE_RATE_LIMIT_RECORD_FAILED')
+    expect(JSON.stringify(warn.mock.calls)).toContain('A refusal was not recorded')
     expect(JSON.stringify(warn.mock.calls)).not.toContain('203.0.113.77')
     warn.mockRestore()
   })

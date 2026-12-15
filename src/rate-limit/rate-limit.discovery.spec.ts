@@ -9,6 +9,7 @@ import type { DiscoveryService } from '@nestjs/core'
 
 import { RateLimit } from './rate-limit.decorators'
 import { handlersByBucket } from './rate-limit.discovery'
+import { RATE_LIMIT_SKIP_METADATA } from './rate-limit.skip'
 
 /** A discovery service over these controller classes. */
 function discoveryOf(...controllers: Function[]): DiscoveryService {
@@ -28,6 +29,14 @@ function controllerWith(count: number): Function {
   return Wide
 }
 
+/** A route handler named `name`, set on the prototype of `owner`. */
+function routeOn(owner: Function, name: string): Function {
+  const handler = { [name]: (): void => undefined }[name]!
+  Reflect.defineMetadata('method', 0, handler)
+  Object.defineProperty(owner.prototype, name, { value: handler })
+  return handler
+}
+
 describe('handlersByBucket', () => {
   it('lists a controller registered twice once', () => {
     const controller = controllerWith(1)
@@ -44,5 +53,18 @@ describe('handlersByBucket', () => {
     expect(listed).not.toContain('Wide.h99')
     expect([...(listed ?? [])]).toStrictEqual([...(listed ?? [])].sort())
     expect(Object.isFrozen(listed)).toBe(true)
+  })
+
+  it('names only buckets some counted handler names', () => {
+    class Mixed {}
+    routeOn(Mixed, 'counted')
+    Reflect.defineMetadata(RATE_LIMIT_SKIP_METADATA, true, routeOn(Mixed, 'skipped'))
+    RateLimit('wide')(Mixed)
+    class Open {}
+    routeOn(Open, 'plain')
+
+    const listed = handlersByBucket(discoveryOf(Mixed, Open))
+    expect([...listed.keys()]).toStrictEqual(['wide'])
+    expect(listed.get('wide')).toStrictEqual(['Mixed.counted'])
   })
 })
