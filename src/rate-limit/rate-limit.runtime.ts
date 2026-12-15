@@ -147,13 +147,13 @@ export class RateLimitRuntime implements OnModuleInit, OnModuleDestroy {
 
   /** Clear the store, then forget the entry unless it was refused again meanwhile. */
   private async lift(sketch: RefusalSketch, entryId: string, key: string): Promise<boolean> {
-    const refusals = sketch.refusalsOf(entryId)
+    const forget = sketch.watch(entryId)
     const isCleared = await clearKey(
       this.store as IRateLimitStore,
       key,
       this.options.storeTimeoutMs
     )
-    if (refusals !== undefined) sketch.forget(entryId, refusals)
+    forget?.()
     return isCleared
   }
 

@@ -141,16 +141,13 @@ export class RefusalSketch {
     return entry === undefined ? undefined : KEYS.get(entry)
   }
 
-  /** The refusals an entry holds. */
-  refusalsOf(entryId: string): number | undefined {
-    return this.entries.get(entryId)?.refusals
-  }
-
-  /** Forget an entry; with `refusals`, only while it holds that many. */
-  forget(entryId: string, refusals?: number): void {
+  /** Forgets the entry as it is now; does nothing once it was refused again or replaced. */
+  watch(entryId: string): (() => void) | undefined {
     const entry = this.entries.get(entryId)
-    if (entry !== undefined && (refusals === undefined || entry.refusals === refusals)) {
-      this.drop(entry)
+    if (entry === undefined) return undefined
+    const { refusals } = entry
+    return () => {
+      if (this.entries.get(entryId) === entry && entry.refusals === refusals) this.drop(entry)
     }
   }
 

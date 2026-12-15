@@ -230,7 +230,7 @@ describe('the store key', () => {
   })
 })
 
-describe('peek, keyOf and forget', () => {
+describe('peek, keyOf and watch', () => {
   it('describe a held entry without its key', () => {
     const sketch = sketchOf(10)
     sketch.record(refusal('one'))
@@ -259,39 +259,48 @@ describe('peek, keyOf and forget', () => {
     expect(ids(sketch)).toStrictEqual([])
   })
 
-  it('forget removes an entry from every read, and forgetting twice does nothing', () => {
+  it('watch forgets an entry from every read, and forgetting twice does nothing', () => {
     const sketch = sketchOf(10)
     sketch.record(refusal('one'))
     sketch.record(refusal('two'))
+    const forget = sketch.watch('one')
 
-    sketch.forget('one')
-    sketch.forget('one')
-    sketch.forget('absent')
+    forget?.()
+    forget?.()
 
+    expect(sketch.watch('absent')).toBeUndefined()
     expect(ids(sketch)).toStrictEqual(['two'])
     expect(sketch.keyOf('one')).toBeUndefined()
   })
 
-  it('forget with a count removes the entry only while it holds that many refusals', () => {
+  it('watch keeps an entry refused again after it was taken', () => {
     const sketch = sketchOf(10)
     sketch.record(refusal('one'))
-    sketch.record(refusal('two'))
-    const seen = sketch.refusalsOf('one')
+    const forget = sketch.watch('one')
     sketch.record(refusal('one'))
 
-    sketch.forget('one', seen)
-    sketch.forget('two', sketch.refusalsOf('two'))
+    forget?.()
 
-    expect(seen).toBe(1)
-    expect(sketch.refusalsOf('one')).toBe(2)
     expect(ids(sketch)).toStrictEqual(['one'])
-    expect(sketch.refusalsOf('two')).toBeUndefined()
+  })
+
+  it('watch keeps a replacement of the entry that was evicted and recorded again', () => {
+    const sketch = sketchOf(10)
+    sketch.record(refusal('one'))
+    const forget = sketch.watch('one')
+    jest.advanceTimersByTime(WINDOW_MS + 1)
+    expect(ids(sketch)).toStrictEqual([])
+    sketch.record(refusal('one'))
+
+    forget?.()
+
+    expect(ids(sketch)).toStrictEqual(['one'])
   })
 
   it('leave room for a new entry once one is forgotten', () => {
     const sketch = sketchOf(1)
     sketch.record(refusal('one'))
-    sketch.forget('one')
+    sketch.watch('one')?.()
     sketch.record(refusal('two'))
 
     expect(ids(sketch)).toStrictEqual(['two'])

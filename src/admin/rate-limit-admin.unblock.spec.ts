@@ -318,6 +318,131 @@ describe('a client the record evicts while its unblock waits for `requested`', (
   })
 })
 
+/** A sink that holds `requested` once armed, and the means to arm and release it. */
+function gatedSink(): { sink: IAdminAuditSink; arm: () => void; release: () => void } {
+  let armed = false
+  let release: () => void = () => undefined
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const sink: IAdminAuditSink = {
+    record: async (): Promise<void> => {
+      if (armed) await gate
+    }
+  }
+  return {
+    sink,
+    arm: () => {
+      armed = true
+    },
+    release
+  }
+}
+
+/** The entry ids the record lists, with their refusals. */
+function listed(rig: Rig): Record<string, number> {
+  const { items } = rig.service.listTopRefused({ limit: 50 })
+  return Object.fromEntries(items.map((item) => [item.entryId, item.refusals]))
+}
+
+/** Refuse other clients until the record has evicted `entryId`. */
+async function evict(rig: Rig, entryId: string): Promise<void> {
+  for (let other = 0; other < 10; other += 1) await refused(rig, `other-${other}`)
+  expect(listed(rig)).not.toHaveProperty(entryId)
+}
+
+/** Refuse `user` once more, whatever the record holds of it. */
+async function refuseAgain(rig: Rig, user = 'u1'): Promise<void> {
+  for (let index = 0; index < 2; index += 1) {
+    await request(rig.app.getHttpServer()).get('/plain/a').set({ 'x-user': user })
+  }
+}
+
+describe('every interleaving of an unblock with record, evict, clear and `requested`', () => {
+  const CAPPED = { ...OPTIONS, topRefused: { capacity: 10 } }
+
+  it('evicted then recorded again while `requested` waits: cleared, and the new entry forgotten', async () => {
+    const { sink, arm, release } = gatedSink()
+    const rig = await boot({ sink, limiter: CAPPED })
+    const entryId = await refused(rig)
+    arm()
+
+    const call = rig.service.unblockClient({ entryId, actor: ACTOR })
+    await evict(rig, entryId)
+    await refuseAgain(rig)
+    release()
+
+    await expect(call).resolves.toStrictEqual({ isCleared: true })
+    expect(listed(rig)).not.toHaveProperty(entryId)
+    const status = (await request(rig.app.getHttpServer()).get('/plain/a').set({ 'x-user': 'u1' }))
+      .status
+    expect(status).toBe(200)
+  })
+
+  it('refused again while `requested` waits: the refusal is cleared with the entry', async () => {
+    const { sink, arm, release } = gatedSink()
+    const rig = await boot({ sink })
+    const entryId = await refused(rig)
+    arm()
+
+    const call = rig.service.unblockClient({ entryId, actor: ACTOR })
+    await refuseAgain(rig)
+    release()
+
+    await expect(call).resolves.toStrictEqual({ isCleared: true })
+    expect(listed(rig)).toStrictEqual({})
+    const status = (await request(rig.app.getHttpServer()).get('/plain/a').set({ 'x-user': 'u1' }))
+      .status
+    expect(status).toBe(200)
+  })
+
+  it('evicted and recorded again while the store clear is pending: the new entry stays listed', async () => {
+    const rig = await boot({ limiter: CAPPED })
+    const entryId = await refused(rig)
+    const clearStore = rig.store.clear.bind(rig.store)
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    jest.spyOn(rig.store, 'clear').mockImplementationOnce(async (key) => {
+      const isCleared = await clearStore(key)
+      await gate
+      return isCleared
+    })
+
+    const call = rig.service.unblockClient({ entryId, actor: ACTOR })
+    await evict(rig, entryId)
+    await refuseAgain(rig)
+    release()
+
+    await expect(call).resolves.toStrictEqual({ isCleared: true })
+    expect(listed(rig)).toHaveProperty(entryId)
+  })
+
+  it('cleared twice in sequence: the second finds nothing held and is 404', async () => {
+    const rig = await boot()
+    const entryId = await refused(rig)
+
+    await rig.service.unblockClient({ entryId, actor: ACTOR })
+
+    await expect(
+      refusalOf(rig.service.unblockClient({ entryId, actor: ACTOR }))
+    ).resolves.toMatchObject({ status: 404, code: 'BYMAX_RATE_LIMIT_ENTRY_NOT_FOUND' })
+  })
+
+  it('evicted before the call: 404, and the store is not asked', async () => {
+    const rig = await boot({ limiter: CAPPED })
+    const entryId = await refused(rig)
+    await evict(rig, entryId)
+    const clear = jest.spyOn(rig.store, 'clear')
+
+    await expect(
+      refusalOf(rig.service.unblockClient({ entryId, actor: ACTOR }))
+    ).resolves.toMatchObject({ status: 404 })
+    expect(clear).not.toHaveBeenCalled()
+  })
+})
+
 describe('a request that is refused before the store is asked', () => {
   it('is 409 when the limiter is not wired, with no event', async () => {
     const rig = await boot({ limiter: false })
