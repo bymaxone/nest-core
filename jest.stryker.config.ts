@@ -6,6 +6,27 @@ import type { Config } from 'jest'
 import base from './jest.config.ts'
 
 /**
+ * Specs a mutation run does not run: each tests a repository script or the documentation and
+ * imports only Node built-ins and the TypeScript compiler, so it loads no module under `src` and
+ * can neither cover nor kill a mutant. `pnpm test`, `test:cov` and the `check:*` gates still run
+ * every one. A spec belongs here only while it imports nothing from `src`.
+ */
+const SCRIPT_AND_DOC_SPECS = [
+  // Gate for the 50-line limit: the baseline comparison.
+  'check-function-length.baseline.spec.ts',
+  // Gate for the 50-line limit: what is measured and how test bodies are told apart.
+  'check-function-length.spec.ts',
+  // Development tool that mutates `as const` tables one entry at a time.
+  'mutate-const-tables.spec.ts',
+  // Gate that requires a purpose and a layer in every spec header.
+  'check-spec-headers.spec.ts',
+  // README completeness against the public interfaces, read through the compiler.
+  'readme.fields.spec.ts',
+  // Gate for the 800-line file limit.
+  'check-file-length.spec.ts'
+]
+
+/**
  * Stryker-only Jest configuration.
  *
  * Wraps the base unit-test config (`jest.config.ts`) with Stryker's
@@ -23,6 +44,10 @@ import base from './jest.config.ts'
 const config: Config = {
   ...base,
   testEnvironment: '@stryker-mutator/jest-runner/jest-env/node',
+  testPathIgnorePatterns: [
+    '/node_modules/',
+    ...SCRIPT_AND_DOC_SPECS.map((spec) => `<rootDir>/${spec.replace(/\./g, '\\.')}$`)
+  ],
   watchman: false
 }
 
