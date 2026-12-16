@@ -38,7 +38,7 @@ describe('augmentDocument — security references the served document cannot res
 
     expect(error.message).toMatch(/references 1 security scheme\(s\) it does not define/)
     expect(error.message).toMatch(
-      /Declare them in openapi\.securitySchemes, or remove the decorator/
+      /Declare them in openapi\.securitySchemes, or remove the decorator or the fragment naming them; operations lists where they are named\./
     )
     expect(error['schemes']).toStrictEqual(['cookieAuth'])
     expect(error['operations']).toStrictEqual(['GET /x'])
