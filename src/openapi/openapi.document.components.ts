@@ -70,7 +70,7 @@ function assertSchemesDeclared(
   )
 }
 
-/** The scheme names in a `security` member, in order, empty when it is not a list of requirements. */
+/** The scheme names in a `security` member, empty when it is not a list of requirements. */
 function namesIn(security: unknown): readonly string[] {
   return Array.isArray(security)
     ? security.flatMap((requirement: unknown) => Object.keys(asRecord(requirement)))
@@ -78,17 +78,11 @@ function namesIn(security: unknown): readonly string[] {
 }
 
 /**
- * Reject a served document whose requirements name a scheme it does not define, wherever the
- * requirement came from.
+ * Reject a served document whose requirements name a scheme it does not define. A route decorator or
+ * a contributed fragment writes its requirement into an operation without passing through the
+ * options, so the finished document is read, and an override that replaced a requirement is not.
  *
- * {@link assertSchemesDeclared} reads the options, which is one of four sources of a requirement.
- * A route decorator such as `@ApiCookieAuth()` writes one into the generated operation, and a
- * contributed fragment writes one into the operation it describes. Neither passes through the
- * options, so a decorator whose scheme was never declared served a reference to nothing — a client
- * generator then emits an unauthenticated client. Reading the finished document covers every source
- * at once, and checks the requirement a client reads: one an override replaced is not checked.
- *
- * @param paths - The paths the document will serve, after augmentation.
+ * @param paths - The paths the document will serve.
  * @param security - The document-level `security` the document will serve.
  * @param schemes - The security schemes the served document defines.
  * @throws Error When a requirement names a scheme that is not defined.
@@ -118,9 +112,8 @@ export function assertServedSchemesDeclared(
 
   throw bootError(
     `[BymaxCoreModule] the served document references ${users.size} security scheme(s) it does ` +
-      'not define, named by a route decorator or a contributed fragment. Declare them in ' +
-      'openapi.securitySchemes, or remove the decorator; schemes lists the ones named, ' +
-      'operations the operations naming them and declaredSchemes the ones the document defines.',
+      'not define. Declare them in openapi.securitySchemes, or remove the decorator or the ' +
+      'fragment naming them; operations lists where they are named.',
     {
       schemes: [...users.keys()],
       operations: [...new Set([...users.values()].flat())],
