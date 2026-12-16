@@ -26,7 +26,7 @@ export function inheritsOnlyMethods(value: object): boolean {
   if (prototype === null) return true
   const methodsOnly = Reflect.ownKeys(prototype).every((key) => {
     const member = Object.getOwnPropertyDescriptor(prototype, key)
-    if (typeof key === 'symbol' || key === '__proto__') return true
+    if (typeof key === 'symbol') return true
     if (member?.enumerable !== false) return false
     return (
       typeof member.value === 'function' ||

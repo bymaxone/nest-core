@@ -46,9 +46,16 @@ describe('inheritsOnlyMethods', () => {
         return '/x'
       }
     }
+    class WithBuiltinName {
+      get valueOf(): () => number {
+        return () => 1
+      }
+    }
     class WithValue {}
     Object.defineProperty(WithValue.prototype, 'route', { value: '/x', enumerable: false })
-    expect([new WithAccessor(), new WithValue()].map(inheritsOnlyMethods)).toEqual([false, false])
+    expect(
+      [new WithAccessor(), new WithBuiltinName(), new WithValue()].map(inheritsOnlyMethods)
+    ).toEqual([false, false, false])
   })
 
   it('refuses a name planted on Object.prototype, as an accessor or as a value', () => {
