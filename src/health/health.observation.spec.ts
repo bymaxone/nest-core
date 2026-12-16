@@ -16,6 +16,7 @@ describe('redactCredentials', () => {
     `redis://user:secret${AT}host:6379`,
     'failed to connect to postgres://admin@db/app',
     'amqp://@broker',
+    `http://h/x${AT}y`,
     `postgres://app:aGVsbG8/d29ybGQ${AT}db/x`,
     `postgres://app:12/a?b#c d${AT}db/x`
   ])('replaces the whole of %s', (text) => {

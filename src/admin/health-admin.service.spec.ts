@@ -129,6 +129,28 @@ describe('HealthAdminService', () => {
     ).toStrictEqual([100, 500])
   })
 
+  it.each([
+    [100, 'up'],
+    [101, 'degraded']
+  ])(
+    'reads a check that took %s ms against its own threshold of 100 as %s',
+    async (takes, status) => {
+      db.takes = takes
+      const { admin } = adminOf(
+        [db],
+        { degradedAboveMs: 500, degradedAboveMsByCheck: { db: 100 } },
+        {},
+        clock
+      )
+
+      const { checks } = await admin.readReadiness()
+
+      expect(checks).toStrictEqual([
+        { name: 'db', status, latencyMs: takes, checkedAt: NOW, degradedAboveMs: 100 }
+      ])
+    }
+  )
+
   it('reads error when one check is down, whatever another one took', async () => {
     const slow = new TimedIndicator('slow', clock)
     slow.takes = 900

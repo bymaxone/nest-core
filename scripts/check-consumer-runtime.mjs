@@ -188,6 +188,40 @@ const esmProbe = loadProbe('import', (i, from) => `const m${i} = await import('$
 const cjsProbe = loadProbe('require', (i, from) => `const m${i} = require('${from}')`)
 
 /**
+ * The package root alone, in a process that loads nothing else of the package. `.` must not reach
+ * the `./admin` bundle: a consumer who never wires the administration module must not pay for it,
+ * and its services must not become resolvable from the root. The probe above loads every subpath
+ * into one process, so it cannot see this; it needs a process that imports the root and nothing
+ * else.
+ */
+const rootOnlyProbe = `
+import { readFileSync } from 'node:fs'
+const FORMAT = 'import'
+const namespace = await import(${JSON.stringify(packageName)})
+const root = globalThis.resolved.find((url) => url.endsWith('/dist/index.mjs') && url.includes('/node_modules/' + ${JSON.stringify(packageName)} + '/'))
+if (root === undefined) {
+  console.error('  ✗ ' + FORMAT + ': the recorder did not see the package root load, so it proves nothing')
+  process.exit(1)
+}
+// Each subpath is its own bundle with shared modules inlined, so an import of ./admin from the root
+// would be inlined into the root file and resolve no module of its own. The file text is what shows it.
+const reached = globalThis.resolved.filter((url) => url.includes('/dist/admin/'))
+// The names come from the built ./admin entry itself, so an export added there is covered without a list to update.
+const adminNames = Object.keys(await import(${JSON.stringify(packageName + '/admin')}))
+if (adminNames.length === 0) {
+  console.error('  ✗ ' + FORMAT + ': ./admin exported no names, so the probe proves nothing')
+  process.exit(1)
+}
+const text = readFileSync(new URL(root), 'utf8')
+const inlined = adminNames.filter((name) => text.includes(name) || name in namespace)
+if (inlined.length || reached.length) {
+  console.error('  ✗ the package root carries ./admin: ' + [...inlined, ...reached].join(', '))
+  process.exit(1)
+}
+console.log('  ✓ ' + FORMAT + ': the package root carries none of ./admin')
+`
+
+/**
  * Cross-entry boot probe: the package root registers the module, the `./openapi`
  * subpath consumes what it registered.
  *
@@ -460,6 +494,7 @@ try {
   writeFileSync(join(consumerDir, 'record.mjs'), recorder)
   writeFileSync(join(consumerDir, 'probe.mjs'), esmProbe)
   writeFileSync(join(consumerDir, 'probe.cjs'), cjsProbe)
+  writeFileSync(join(consumerDir, 'root-only.mjs'), rootOnlyProbe)
   writeFileSync(join(consumerDir, 'boot.mjs'), esmBoot)
   writeFileSync(join(consumerDir, 'boot.cjs'), cjsBoot)
   writeFileSync(join(consumerDir, 'scrape.cjs'), scrapeProbe)
@@ -471,13 +506,17 @@ try {
   for (const probe of [
     'probe.mjs',
     'probe.cjs',
+    'root-only.mjs',
     'boot.mjs',
     'boot.cjs',
     'scrape.cjs',
     'planted.cjs'
   ]) {
     try {
-      const args = probe.startsWith('probe.') ? ['--import', './record.mjs', probe] : [probe]
+      const args =
+        probe.startsWith('probe.') || probe.startsWith('root-only.')
+          ? ['--import', './record.mjs', probe]
+          : [probe]
       process.stdout.write(run('node', args, { cwd: consumerDir, stdio: 'pipe' }))
     } catch (error) {
       process.stdout.write(error.stdout ?? '')
