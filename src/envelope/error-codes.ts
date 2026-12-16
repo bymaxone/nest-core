@@ -54,6 +54,18 @@ export const BYMAX_SERVICE_UNAVAILABLE = 'BYMAX_SERVICE_UNAVAILABLE'
 /** Upstream-timeout code for HTTP 504. */
 export const BYMAX_GATEWAY_TIMEOUT = 'BYMAX_GATEWAY_TIMEOUT'
 
+/** A malformed query of an administration read, HTTP 400. */
+export const BYMAX_ADMIN_INVALID_QUERY = 'BYMAX_ADMIN_INVALID_QUERY'
+
+/** A metrics administration request past a published bound, HTTP 400. */
+export const BYMAX_METRICS_ADMIN_LIMIT_EXCEEDED = 'BYMAX_METRICS_ADMIN_LIMIT_EXCEEDED'
+
+/** The metrics store could not be read, HTTP 503. */
+export const BYMAX_METRICS_ADMIN_STORE_UNAVAILABLE = 'BYMAX_METRICS_ADMIN_STORE_UNAVAILABLE'
+
+/** The metrics administration feature is not configured, HTTP 503. */
+export const BYMAX_METRICS_ADMIN_NOT_CONFIGURED = 'BYMAX_METRICS_ADMIN_NOT_CONFIGURED'
+
 /**
  * Exact status-to-code rows. A `Map` keeps the lookup free of prototype-pollution
  * and object-injection concerns that a plain record indexed by a runtime number

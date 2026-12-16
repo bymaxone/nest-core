@@ -8,7 +8,10 @@ describe('the metrics-admin barrel', () => {
   it('exports exactly the documented runtime names', () => {
     expect(Object.keys(barrel).sort()).toEqual(
       [
+        'BYMAX_METRICS_ADMIN_LIMIT_EXCEEDED',
+        'BYMAX_METRICS_ADMIN_NOT_CONFIGURED',
         'BYMAX_METRICS_ADMIN_OPTIONS',
+        'BYMAX_METRICS_ADMIN_STORE_UNAVAILABLE',
         'CORE_INVALID_QUERY',
         'CORE_LIMIT_EXCEEDED',
         'CORE_NOT_CONFIGURED',

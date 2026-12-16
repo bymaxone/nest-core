@@ -12,6 +12,24 @@ heading here.
 
 ## [Unreleased]
 
+### Added
+
+- `./metrics-admin` errors carry the `BYMAX_*` catalogue name of their condition beside the dotted
+  code: `MetricsAdminError.catalogue`, and `details.catalogue` in the body on a `400` (a `5xx` body
+  keeps the envelope's rule and carries it only with `envelope.exposeInternals`). The invalid query
+  maps to the existing `BYMAX_ADMIN_INVALID_QUERY`; `BYMAX_METRICS_ADMIN_LIMIT_EXCEEDED`,
+  `BYMAX_METRICS_ADMIN_STORE_UNAVAILABLE` and `BYMAX_METRICS_ADMIN_NOT_CONFIGURED` are new and
+  exported from `./metrics-admin`. The wire `code`, the `MetricsAdminErrorCode` union and the `CORE_*`
+  values do not change. The names join the `BymaxErrorCode` enum of the OpenAPI schemas, so the
+  served document lists them.
+
+### Changed
+
+- The body of a `MetricsAdminError` now always carries `details`. A `400` whose `details` was
+  exactly `{ parameter }` now holds `{ catalogue, parameter }`, and a `5xx` that had no `details`
+  holds `{ catalogue }` when `envelope.exposeInternals` is on (it is still withheld otherwise). A
+  caller that deep-compares `details` sees the added key.
+
 ## [1.8.6] - 2026-12-15
 
 ### Fixed
