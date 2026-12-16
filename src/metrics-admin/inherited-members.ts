@@ -29,7 +29,7 @@ export function inheritsOnlyMethods(value: object): boolean {
     if (typeof key === 'symbol') return true
     if (member?.enumerable !== false) return false
     if (typeof member.value === 'function') return true
-    const isAccessor = member.get !== undefined || member.set !== undefined
+    const isAccessor = 'get' in member
     return isAccessor && prototype === Object.prototype && OBJECT_PROTOTYPE_KEYS.has(key)
   })
   return methodsOnly && inheritsOnlyMethods(prototype)

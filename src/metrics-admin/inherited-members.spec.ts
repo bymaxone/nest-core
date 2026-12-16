@@ -9,16 +9,39 @@ import { join } from 'node:path'
 import ts from 'typescript'
 import { OBJECT_PROTOTYPE_KEYS, inheritsOnlyMethods } from './inherited-members'
 
-/** Runs `body` with `key` defined on `Object.prototype` as given, then puts back what was there. */
-function withPrototypeMember<T>(key: string, descriptor: PropertyDescriptor, body: () => T): T {
+/** Runs `body` after `define` has changed `Object.prototype[key]`, then puts back what was there. */
+function withDefined<T>(key: string, define: () => void, body: () => T): T {
   const before = Object.getOwnPropertyDescriptor(Object.prototype, key)
-  Object.defineProperty(Object.prototype, key, { configurable: true, ...descriptor })
+  define()
   try {
     return body()
   } finally {
     if (before) Object.defineProperty(Object.prototype, key, before)
     else Reflect.deleteProperty(Object.prototype, key)
   }
+}
+
+/** Runs `body` with `key` defined on `Object.prototype` as given, then puts back what was there. */
+function withPrototypeMember<T>(key: string, descriptor: PropertyDescriptor, body: () => T): T {
+  return withDefined(
+    key,
+    () => {
+      Object.defineProperty(Object.prototype, key, { configurable: true, ...descriptor })
+    },
+    body
+  )
+}
+
+/** The accessor whose `get` and `set` are both undefined, which `PropertyDescriptor` cannot spell here. */
+function withBareAccessor<T>(key: string, body: () => T): T {
+  const descriptor = { get: undefined, set: undefined, enumerable: false, configurable: true }
+  return withDefined(
+    key,
+    () => {
+      Reflect.apply(Object.defineProperty, Object, [Object.prototype, key, descriptor])
+    },
+    body
+  )
 }
 
 describe('inheritsOnlyMethods', () => {
@@ -77,7 +100,7 @@ describe('inheritsOnlyMethods', () => {
     expect(verdict).toBe(false)
   })
 
-  it('accepts a builtin name on Object.prototype held as a getter only or a setter only', () => {
+  it('accepts a builtin name on Object.prototype held as a getter only, a setter only or neither', () => {
     const getterOnly = withPrototypeMember('valueOf', { get: () => 1, enumerable: false }, () =>
       inheritsOnlyMethods({})
     )
@@ -86,7 +109,8 @@ describe('inheritsOnlyMethods', () => {
       { set: () => undefined, enumerable: false },
       () => inheritsOnlyMethods({})
     )
-    expect([getterOnly, setterOnly]).toEqual([true, true])
+    const neither = withBareAccessor('valueOf', () => inheritsOnlyMethods({}))
+    expect([getterOnly, setterOnly, neither]).toEqual([true, true, true])
   })
 
   it('refuses a builtin name made enumerable', () => {
