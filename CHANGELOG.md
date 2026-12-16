@@ -20,7 +20,8 @@ heading here.
   maps to `BYMAX_ADMIN_INVALID_QUERY`; the other three are the
   new `BYMAX_METRICS_ADMIN_LIMIT_EXCEEDED`, `BYMAX_METRICS_ADMIN_STORE_UNAVAILABLE` and
   `BYMAX_METRICS_ADMIN_NOT_CONFIGURED`, exported from `./metrics-admin`. The wire `code`, the
-  `MetricsAdminErrorCode` union and the `CORE_*` values do not change.
+  `MetricsAdminErrorCode` union and the `CORE_*` values do not change. The four names join the `BymaxErrorCode` enum of the OpenAPI schemas, so the served
+  document lists them.
 
 ### Fixed
 

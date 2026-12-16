@@ -422,6 +422,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // `./metrics-admin`, 7302 B (measured 7272 B): the three catalogue names and the switch that pairs each dotted code with
 // its own, which the error reads into `catalogue` and `details`. Strings and one function, no module added, and the root
 // bundle does not move: nothing there reads the new constants. 30 B of headroom.
+// `./openapi`, 12059 B (measured 12029 B) and `./admin`, 21262 B (measured 21232 B): the four catalogue names join the
+// `BymaxErrorCode` enum of the schemas, and `./admin` carries that contribution. Four strings, no module added. 30 B of headroom.
 // The capability contract: root 32398 B (measured 32368 B, 30 B of headroom). The root bundle gains the registry that reads
 // and validates contributions, its two option blocks and the split-out body-depth options; the growth is code. `./openapi`
 // 11807 B (measured 11797 B): the shared marker scan takes the marker to look for. `./capabilities`, 1344 B (measured
@@ -463,7 +465,7 @@ const BUDGETS = [
   { name: '. (root)', path: 'dist/index.mjs', brotli: 34495 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
   { name: './health', path: 'dist/health/index.mjs', brotli: 0.5 * 1024 },
-  { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 11996 },
+  { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 12059 },
   { name: './metrics', path: 'dist/metrics/index.mjs', brotli: 0.5 * 1024 },
   { name: './http', path: 'dist/http/index.mjs', brotli: 9402 },
   { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7377 },
@@ -471,7 +473,7 @@ const BUDGETS = [
   { name: './capabilities', path: 'dist/capabilities/index.mjs', brotli: 1518 },
   { name: './rate-limit', path: 'dist/rate-limit/index.mjs', brotli: 14600 },
   { name: './testing', path: 'dist/testing/index.mjs', brotli: 1061 },
-  { name: './admin', path: 'dist/admin/index.mjs', brotli: 21203 }
+  { name: './admin', path: 'dist/admin/index.mjs', brotli: 21262 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

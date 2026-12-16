@@ -2056,7 +2056,7 @@ failure, `cause` keeps the name and code only.
 | `core.limit_exceeded`    | `BYMAX_METRICS_ADMIN_LIMIT_EXCEEDED`    | 400    | A request went past `maxWindowMs`, `maxPoints` or `maxTopN`, before any request.                                                    |
 | `core.not_configured`    | `BYMAX_METRICS_ADMIN_NOT_CONFIGURED`    | 503    | No `storeUrl`, or no metrics registry bound.                                                                                        |
 
-The `code` on the wire stays the dotted one. The catalogue name of the same condition is on `error.catalogue` for
+The `code` on the wire stays the dotted one. The catalogue name of the same condition is on `error.catalogue` (a `MetricsAdminCatalogueCode`) for
 every error, and in the body as `details.catalogue` (next to `details.parameter` when a parameter failed) on a
 `400`. The envelope withholds `details` from a `5xx` unless `envelope.exposeInternals` is on, so a `503` body
 carries the dotted `code` only by default.
