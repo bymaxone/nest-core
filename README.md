@@ -2057,15 +2057,12 @@ failure, `cause` keeps the name and code only.
 | `core.not_configured`    | `BYMAX_METRICS_ADMIN_NOT_CONFIGURED`    | 503    | No `storeUrl`, or no metrics registry bound.                                                                                        |
 
 The `code` on the wire stays the dotted one. The catalogue name of the same condition is on `error.catalogue` for
-every error, and in the body as `details.catalogue` (next to `details.parameter` when a parameter failed) on the two
-`400`s. The envelope withholds `details` from a `5xx` unless `envelope.exposeInternals` is on, so a `503` body
+every error, and in the body as `details.catalogue` (next to `details.parameter` when a parameter failed) on a
+`400`. The envelope withholds `details` from a `5xx` unless `envelope.exposeInternals` is on, so a `503` body
 carries the dotted `code` only by default.
 
 The codes are exported as the constants CORE_STORE_UNAVAILABLE, CORE_INVALID_QUERY, CORE_LIMIT_EXCEEDED and
-CORE_NOT_CONFIGURED; `MetricsAdminErrorCode` is their union. The catalogue names are exported as
-BYMAX_METRICS_ADMIN_STORE_UNAVAILABLE, BYMAX_METRICS_ADMIN_LIMIT_EXCEEDED and
-BYMAX_METRICS_ADMIN_NOT_CONFIGURED (`BYMAX_ADMIN_INVALID_QUERY` is exported by `./admin`);
-`MetricsAdminCatalogueCode` is their union.
+CORE_NOT_CONFIGURED; `MetricsAdminErrorCode` is their union.
 
 **Limits.** The unit is read from the metric name, so a metric whose name carries no recognised suffix is listed
 as `count`. Redirects are refused, and only `GET` is ever sent.

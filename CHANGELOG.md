@@ -17,7 +17,7 @@ heading here.
 - `./metrics-admin` errors carry the `BYMAX_*` catalogue name of their condition beside the dotted
   code: `MetricsAdminError.catalogue`, and `details.catalogue` in the body on a `400` (a `5xx` body
   keeps the envelope's rule and carries it only with `envelope.exposeInternals`). The invalid query
-  maps to `BYMAX_ADMIN_INVALID_QUERY`, the one `./admin` already answers with; the other three are the
+  maps to `BYMAX_ADMIN_INVALID_QUERY`; the other three are the
   new `BYMAX_METRICS_ADMIN_LIMIT_EXCEEDED`, `BYMAX_METRICS_ADMIN_STORE_UNAVAILABLE` and
   `BYMAX_METRICS_ADMIN_NOT_CONFIGURED`, exported from `./metrics-admin`. The wire `code`, the
   `MetricsAdminErrorCode` union and the `CORE_*` values do not change.
