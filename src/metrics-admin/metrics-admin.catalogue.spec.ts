@@ -104,6 +104,7 @@ describe('the catalogue name of a metrics administration error', () => {
     const error = notConfigured('the store URL')
     const { body } = answer(error, normalizeCoreOptions({ envelope: { exposeInternals: true } }))
     expect(body.details).toEqual({ catalogue: BYMAX_METRICS_ADMIN_NOT_CONFIGURED })
+    expect(Object.keys(body.details as object)).toEqual(['catalogue'])
   })
 
   it('is the catalogue value that ./admin exports for the invalid query', () => {
