@@ -12,6 +12,15 @@ heading here.
 
 ## [Unreleased]
 
+### Fixed
+
+- `MetricsSeriesService.querySeries` in `./metrics-admin` no longer refuses every query with
+  `core.invalid_query` naming `filters` under `node --frozen-intrinsics`, where the members of
+  `Object.prototype` are accessors. The check accepts those keys by name on `Object.prototype` only,
+  as a method or an accessor, and still refuses any other accessor or value found on a prototype,
+  including a name planted on `Object.prototype`. It decides by name and shape and never runs a
+  getter. No code or default changes for a process without the flag.
+
 ## [1.8.5] - 2026-12-15
 
 ### Added

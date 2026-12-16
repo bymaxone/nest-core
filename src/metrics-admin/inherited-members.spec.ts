@@ -1,0 +1,108 @@
+/**
+ * Tests for the inherited-member check: what a prototype may hold, the keys of `Object.prototype`
+ * as accessors, and a process started with `--frozen-intrinsics`.
+ * @layer configuration
+ */
+import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import ts from 'typescript'
+import { OBJECT_PROTOTYPE_KEYS, inheritsOnlyMethods } from './inherited-members'
+
+/** Runs `body` with `key` defined on `Object.prototype` as given, then puts back what was there. */
+function withPrototypeMember<T>(key: string, descriptor: PropertyDescriptor, body: () => T): T {
+  const before = Object.getOwnPropertyDescriptor(Object.prototype, key)
+  Object.defineProperty(Object.prototype, key, { configurable: true, ...descriptor })
+  try {
+    return body()
+  } finally {
+    if (before) Object.defineProperty(Object.prototype, key, before)
+    else Reflect.deleteProperty(Object.prototype, key)
+  }
+}
+
+describe('inheritsOnlyMethods', () => {
+  it('names every string key Object.prototype has on the running Node', () => {
+    expect([...OBJECT_PROTOTYPE_KEYS].sort()).toEqual(
+      Object.getOwnPropertyNames(Object.prototype).sort()
+    )
+  })
+
+  it('accepts a plain object and a class instance that inherits only methods', () => {
+    class Holder {
+      route = '/x'
+      read(): string {
+        return this.route
+      }
+    }
+    expect(
+      [{}, { route: '/x' }, Object.create(null), new Holder()].map(inheritsOnlyMethods)
+    ).toEqual([true, true, true, true])
+  })
+
+  it('refuses an accessor or a value on a class prototype', () => {
+    class WithAccessor {
+      get route(): string {
+        return '/x'
+      }
+    }
+    class WithValue {}
+    Object.defineProperty(WithValue.prototype, 'route', { value: '/x', enumerable: false })
+    expect([new WithAccessor(), new WithValue()].map(inheritsOnlyMethods)).toEqual([false, false])
+  })
+
+  it('refuses a name planted on Object.prototype, as an accessor or as a value', () => {
+    const accessor = withPrototypeMember('planted', { get: () => 'x', enumerable: false }, () =>
+      inheritsOnlyMethods({})
+    )
+    const value = withPrototypeMember('planted', { value: 'x', enumerable: true }, () =>
+      inheritsOnlyMethods({})
+    )
+    expect([accessor, value]).toEqual([false, false])
+  })
+
+  it('refuses a builtin name made enumerable', () => {
+    const verdict = withPrototypeMember(
+      'valueOf',
+      { value: Object.prototype.valueOf, enumerable: true },
+      () => inheritsOnlyMethods({})
+    )
+    expect(verdict).toBe(false)
+  })
+
+  it('decides a builtin name held as an accessor without running its getter', () => {
+    let reads = 0
+    const get = (): never => {
+      reads += 1
+      throw new Error('a getter ran')
+    }
+    const verdict = withPrototypeMember('valueOf', { get, enumerable: false }, () =>
+      inheritsOnlyMethods({})
+    )
+    expect({ verdict, reads }).toEqual({ verdict: true, reads: 0 })
+  })
+
+  it('accepts a plain object in a process started with --frozen-intrinsics', () => {
+    const source = readFileSync(join(__dirname, 'inherited-members.ts'), 'utf8')
+    const { outputText } = ts.transpileModule(source, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+    })
+    const program = `
+      const module = { exports: {} }
+      ;(function (module, exports) {${outputText}})(module, module.exports)
+      const frozen = typeof Object.getOwnPropertyDescriptor(Object.prototype, 'toString').get === 'function'
+      const check = module.exports.inheritsOnlyMethods
+      class WithAccessor { get route() { return '/x' } }
+      console.log(JSON.stringify({ frozen, empty: check({}), filled: check({ route: '/x' }), accessor: check(new WithAccessor()) }))
+    `
+    const run = spawnSync(process.execPath, ['--frozen-intrinsics', '-e', program], {
+      encoding: 'utf8',
+      timeout: 20_000,
+      killSignal: 'SIGKILL'
+    })
+    expect({ status: run.status, out: JSON.parse(run.stdout) as unknown }).toEqual({
+      status: 0,
+      out: { frozen: true, empty: true, filled: true, accessor: false }
+    })
+  })
+})
