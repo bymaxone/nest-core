@@ -2062,6 +2062,10 @@ CORE_NOT_CONFIGURED; `MetricsAdminErrorCode` is their union.
 **Limits.** The unit is read from the metric name, so a metric whose name carries no recognised suffix is listed
 as `count`. Redirects are refused, and only `GET` is ever sent.
 
+Under `node --frozen-intrinsics`, the check on a query's `filters` reads the members `Object.prototype`
+has by default by name and shape, and never runs a getter. `reflect-metadata`
+0.2.2 cannot load in that mode without a host `Reflect` shim, so Nest does not boot as is.
+
 ## 🏗️ Architecture
 
 ```

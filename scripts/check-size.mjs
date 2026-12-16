@@ -417,6 +417,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // read whole, and of a selector value with a control character. No module entered the bundle. 26 B of headroom.
 // `./metrics-admin`, 7040 B (measured 7016 B): filters are read from a class instance, so its prototypes are walked
 // for anything but methods, and a filter whose value is `undefined` is dropped. Code only, no module added.
+// `./metrics-admin`, 7158 B (measured 7128 B): the twelve keys of `Object.prototype` are named so the check accepts them
+// as accessors under `--frozen-intrinsics`. The names are the code, comments are not in the count, no module added. 30 B of headroom.
 // The capability contract: root 32398 B (measured 32368 B, 30 B of headroom). The root bundle gains the registry that reads
 // and validates contributions, its two option blocks and the split-out body-depth options; the growth is code. `./openapi`
 // 11807 B (measured 11797 B): the shared marker scan takes the marker to look for. `./capabilities`, 1344 B (measured
@@ -462,7 +464,7 @@ const BUDGETS = [
   { name: './metrics', path: 'dist/metrics/index.mjs', brotli: 0.5 * 1024 },
   { name: './http', path: 'dist/http/index.mjs', brotli: 9402 },
   { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7377 },
-  { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 7040 },
+  { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 7158 },
   { name: './capabilities', path: 'dist/capabilities/index.mjs', brotli: 1518 },
   { name: './rate-limit', path: 'dist/rate-limit/index.mjs', brotli: 14600 },
   { name: './testing', path: 'dist/testing/index.mjs', brotli: 1061 },

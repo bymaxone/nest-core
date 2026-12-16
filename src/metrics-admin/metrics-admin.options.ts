@@ -5,6 +5,7 @@
  * @layer Configuration
  */
 import { describeValue, isPlainRecord } from '../option-validation'
+import { inheritsOnlyMethods } from './inherited-members'
 import { MetricsAdminConfigError } from './metrics-admin.error'
 
 /** The longest a fixed selector value, or a filter value, may be. */
@@ -42,21 +43,6 @@ function isWholeRecord(value: object): boolean {
   const prototype: unknown = Object.getPrototypeOf(value)
   if (prototype !== Object.prototype && prototype !== null) return false
   return hasDeclaredMembers(value)
-}
-
-/**
- * Whether every string key on the prototypes of `value` names a non-enumerable method, `__proto__`
- * aside. An accessor or a value found there is a member `Object.entries` would leave out.
- */
-function inheritsOnlyMethods(value: object): boolean {
-  const prototype = Object.getPrototypeOf(value) as object | null
-  if (prototype === null) return true
-  const methodsOnly = Reflect.ownKeys(prototype).every((key) => {
-    const member = Object.getOwnPropertyDescriptor(prototype, key)
-    if (typeof key === 'symbol' || key === '__proto__') return true
-    return member?.enumerable === false && typeof member.value === 'function'
-  })
-  return methodsOnly && inheritsOnlyMethods(prototype)
 }
 
 /**
