@@ -12,6 +12,20 @@ heading here.
 
 ## [Unreleased]
 
+### Changed
+
+- The OpenAPI document build now refuses a security requirement that names a scheme the served
+  document does not define, wherever the requirement came from. Until now only the names in
+  `openapi.security` and `openapi.operationSecurity` were checked; a scheme named only by a route
+  decorator (for example `@ApiCookieAuth()` without a matching `securitySchemes` entry) or by a
+  contributed fragment was served as a reference to nothing, which a generated client reads as
+  unauthenticated. The check reads the finished document, so the requirement a client sees is the
+  one checked, and it fails once with `schemes`, `operations` and
+  `declaredSchemes`. It runs wherever the document is built, as the existing check does.
+  **Apply to a derived backend:** an application that boots today with such a decorator or fragment
+  now fails when it builds the document. Declare the scheme in `openapi.securitySchemes`, or remove
+  the decorator. Nothing changes for a document whose requirements all name defined schemes.
+
 ## [1.8.7] - 2026-12-16
 
 ### Added

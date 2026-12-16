@@ -461,11 +461,15 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // 21173 B, from 20546 B), 30 B of headroom each. No module enters either bundle that was not already in it. The record
 // keeps the store key of an entry apart, `clearKey` bounds the store call as `countHit` does, and `./admin` gains
 // `unblockClient`, two refusals and the platform-administrator sentence its JSDoc must carry, which is most of the 597 B.
+// Served-document scheme check: `./openapi` 12306 B (measured 12276 B) and `./admin` 21498 B (measured 21468 B), 30 B of
+// headroom each. No module enters either bundle that was not already in it: the growth is `assertServedSchemesDeclared`,
+// its one helper and its error text, which `./admin` inlines through the shared document module. The docblock is the
+// short one that must ship; the rationale lives in the CHANGELOG.
 const BUDGETS = [
   { name: '. (root)', path: 'dist/index.mjs', brotli: 34495 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
   { name: './health', path: 'dist/health/index.mjs', brotli: 0.5 * 1024 },
-  { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 12059 },
+  { name: './openapi', path: 'dist/openapi/index.mjs', brotli: 12306 },
   { name: './metrics', path: 'dist/metrics/index.mjs', brotli: 0.5 * 1024 },
   { name: './http', path: 'dist/http/index.mjs', brotli: 9402 },
   { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7377 },
@@ -473,7 +477,7 @@ const BUDGETS = [
   { name: './capabilities', path: 'dist/capabilities/index.mjs', brotli: 1518 },
   { name: './rate-limit', path: 'dist/rate-limit/index.mjs', brotli: 14600 },
   { name: './testing', path: 'dist/testing/index.mjs', brotli: 1061 },
-  { name: './admin', path: 'dist/admin/index.mjs', brotli: 21262 }
+  { name: './admin', path: 'dist/admin/index.mjs', brotli: 21498 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`
