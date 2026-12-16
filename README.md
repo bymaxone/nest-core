@@ -1313,6 +1313,9 @@ environment that runs your tests with the document enabled. A key naming a route
 environments fails the boot wherever the document is built that lacks it, so assemble the map per
 feature the way you assemble the modules.
 
+The scheme check reads the `paths` of the served document and its document-level `security`. It does
+not scan a host fragment's `webhooks` or an operation's `callbacks`.
+
 **An operation that ends up requiring nothing** is a valid document, so nothing else catches it,
 and a client generated from it sends no credentials. When the document declares no top-level
 `security`, at least one other operation states a requirement, and the bare operation is not one
