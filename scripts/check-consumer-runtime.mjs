@@ -205,10 +205,11 @@ if (root === undefined) {
 }
 // Each subpath is its own bundle with shared modules inlined, so an import of ./admin from the root
 // would be inlined into the root file and resolve no module of its own. The file text is what shows it.
-const ADMIN_ONLY = ['BymaxCoreAdminModule', 'HealthAdminService', 'BYMAX_CORE_ADMIN_OPTIONS', 'BYMAX_ADMIN_AUDIT_SINK']
-const text = readFileSync(new URL(root), 'utf8')
-const inlined = ADMIN_ONLY.filter((name) => text.includes(name) || name in namespace)
 const reached = globalThis.resolved.filter((url) => url.includes('/dist/admin/'))
+// The names come from the built ./admin entry itself, so an export added there is covered without a list to update.
+const adminNames = Object.keys(await import(${JSON.stringify(packageName + '/admin')}))
+const text = readFileSync(new URL(root), 'utf8')
+const inlined = adminNames.filter((name) => text.includes(name) || name in namespace)
 if (inlined.length || reached.length) {
   console.error('  ✗ the package root carries ./admin: ' + [...inlined, ...reached].join(', '))
   process.exit(1)
