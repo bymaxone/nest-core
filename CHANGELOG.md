@@ -12,6 +12,8 @@ heading here.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-16
+
 ### Changed
 
 - The OpenAPI document build now refuses a security requirement that names a scheme the served
@@ -2303,7 +2305,8 @@ have regressed from. They are kept because the reasoning is worth having.
 [1.6.18]: https://github.com/bymaxone/nest-core/compare/v1.6.17...v1.6.18
 [1.6.17]: https://github.com/bymaxone/nest-core/compare/v1.6.16...v1.6.17
 [1.6.16]: https://github.com/bymaxone/nest-core/compare/v1.6.15...v1.6.16
-[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.8.7...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/bymaxone/nest-core/compare/v1.8.7...v1.9.0
 [1.8.7]: https://github.com/bymaxone/nest-core/compare/v1.8.6...v1.8.7
 [1.8.6]: https://github.com/bymaxone/nest-core/compare/v1.8.5...v1.8.6
 [1.8.5]: https://github.com/bymaxone/nest-core/compare/v1.8.4...v1.8.5
