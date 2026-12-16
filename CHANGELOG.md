@@ -20,7 +20,7 @@ heading here.
   decorator (for example `@ApiCookieAuth()` without a matching `securitySchemes` entry) or by a
   contributed fragment was served as a reference to nothing, which a generated client reads as
   unauthenticated. The check reads the finished document, so the requirement a client sees is the
-  one checked, and it fails once with `schemes`, `operations` (capped at ten, then a count) and
+  one checked, and it fails once with `schemes`, `operations` and
   `declaredSchemes`. It runs wherever the document is built, as the existing check does.
   **Apply to a derived backend:** an application that boots today with such a decorator or fragment
   now fails when it builds the document. Declare the scheme in `openapi.securitySchemes`, or remove
