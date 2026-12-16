@@ -459,6 +459,15 @@ describe('OpenAPI document, deployment fidelity', () => {
       DecoratedModule
     )
 
-    await expect(applyBymaxOpenApi(app)).resolves.toBeDefined()
+    await expect(applyBymaxOpenApi(app)).resolves.toMatchObject({ mounted: true })
+    await app.init()
+
+    const document = (await request(app.getHttpServer()).get('/docs-json')).body as {
+      components: { securitySchemes: Record<string, unknown> }
+      paths: Record<string, { get: { security: unknown } }>
+    }
+
+    expect(document.components.securitySchemes).toHaveProperty('sessionCookie')
+    expect(document.paths['/session']?.get.security).toStrictEqual([{ sessionCookie: [] }])
   })
 })
