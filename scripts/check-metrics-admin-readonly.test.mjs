@@ -548,6 +548,54 @@ describe('metrics-admin read-only gate: what fails', () => {
     assert.match(result.output, /references fetch other than/)
   })
 
+  // Scenario: the one allowed read of the fetch option is copied out through a generic function,
+  // so a call through the copy is never judged. Rule: an object literal holding the option is
+  // allowed only as the operand of `return Object.freeze(...)`; every other place it lands fails.
+  for (const [label, snippet] of [
+    [
+      'a copy through Object.values',
+      "const f = Object.values({ fetch: raw.fetch })[0] as typeof fetch\n  void f('x', { method: 'GET' })"
+    ],
+    [
+      'a copy through Object.values with a quoted key',
+      "const f = Object.values({ 'fetch': raw.fetch })[0] as typeof fetch\n  void f('x', { method: 'GET' })"
+    ],
+    [
+      'a destructured copy through Object.values',
+      "const [f] = Object.values({ fetch: raw.fetch }) as [typeof fetch]\n  void f('x', { method: 'GET' })"
+    ],
+    [
+      'a frozen literal that is kept, not returned',
+      'const kept = Object.freeze({ fetch: raw.fetch })\n  void Object.values(kept)\n  return kept'
+    ],
+    ['a returned call that is not Object.freeze', 'return Object.values({ fetch: raw.fetch })'],
+    ['a returned freeze of another object', 'return Other.freeze({ fetch: raw.fetch })'],
+    [
+      'a second key holding the option',
+      'return Object.freeze({ fetch: raw.fetch, leaked: raw.fetch })'
+    ],
+    ['a Reflect.get read', "const f = Reflect.get(raw, 'fetch')\n  void f('x', { method: 'GET' })"],
+    [
+      'a computed key read',
+      "const f = raw['fe' + 'tch'] as typeof fetch\n  void f('x', { method: 'GET' })"
+    ]
+  ]) {
+    it(`fails ${label} in the options function`, () => {
+      const result = run({
+        'metrics-admin.options.ts': [
+          'export function resolveMetricsAdminOptions(given: unknown) {',
+          '  const raw = given as { fetch?: unknown }',
+          `  ${snippet}`,
+          '  return Object.freeze({ fetch: raw.fetch })',
+          '}',
+          ''
+        ].join('\n')
+      })
+      assert.notEqual(result.status, 0, result.output)
+      assert.match(result.output, /options\.ts:\d+/)
+    })
+  }
+
   // Scenario: the gate is pointed at a nested directory.
   // Rule: nested sources are read.
   it('reads nested directories', () => {
