@@ -19,7 +19,7 @@ heading here.
   `Object.prototype` are accessors. The check accepts those keys by name on `Object.prototype` only,
   as a method or an accessor, and still refuses any other accessor or value found on a prototype,
   including a name planted on `Object.prototype`. It decides by name and shape and never runs a
-  getter. Without the flag, two inputs change: a non-enumerable accessor under one of the twelve builtin
+  getter. Without the flag, two inputs change: a non-enumerable accessor under one of the builtin
   names on `Object.prototype` is now accepted, and an own `__proto__` accessor or non-function value
   on a class prototype is now refused, where the earlier check skipped that key.
 
