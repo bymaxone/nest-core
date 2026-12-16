@@ -27,7 +27,7 @@ export type MetricsAdminCatalogueCode = ReturnType<typeof catalogueOf>
 export class MetricsAdminError extends HttpException {
   /** The stable machine-readable code. */
   readonly code: MetricsAdminErrorCode
-  /** The catalogue name of the same condition. The body carries it in `details.catalogue` below 500. */
+  /** The catalogue name of the condition: in `details.catalogue` below 500, or with `exposeInternals`. */
   readonly catalogue: MetricsAdminCatalogueCode
   /** The name of the parameter that failed, when one did. Never its value. */
   readonly parameter: string | undefined

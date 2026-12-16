@@ -23,6 +23,13 @@ heading here.
   values do not change. The names join the `BymaxErrorCode` enum of the OpenAPI schemas, so the
   served document lists them.
 
+### Changed
+
+- The body of a `MetricsAdminError` now always carries `details`. A `400` whose `details` was
+  exactly `{ parameter }` now holds `{ catalogue, parameter }`, and a `5xx` that had no `details`
+  holds `{ catalogue }` when `envelope.exposeInternals` is on (it is still withheld otherwise). A
+  caller that deep-compares `details` sees the added key.
+
 ### Fixed
 
 - `MetricsSeriesService.querySeries` in `./metrics-admin` no longer refuses every query with
