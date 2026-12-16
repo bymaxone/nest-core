@@ -68,6 +68,27 @@ describe('inheritsOnlyMethods', () => {
     expect([accessor, value]).toEqual([false, false])
   })
 
+  it('refuses a builtin name on Object.prototype that holds a non-function value', () => {
+    const verdict = withPrototypeMember(
+      'toString',
+      { value: 'x', enumerable: false, writable: true, configurable: true },
+      () => inheritsOnlyMethods({})
+    )
+    expect(verdict).toBe(false)
+  })
+
+  it('accepts a builtin name on Object.prototype held as a getter only or a setter only', () => {
+    const getterOnly = withPrototypeMember('valueOf', { get: () => 1, enumerable: false }, () =>
+      inheritsOnlyMethods({})
+    )
+    const setterOnly = withPrototypeMember(
+      'valueOf',
+      { set: () => undefined, enumerable: false },
+      () => inheritsOnlyMethods({})
+    )
+    expect([getterOnly, setterOnly]).toEqual([true, true])
+  })
+
   it('refuses a builtin name made enumerable', () => {
     const verdict = withPrototypeMember(
       'valueOf',

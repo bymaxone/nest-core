@@ -20,7 +20,7 @@ export const OBJECT_PROTOTYPE_KEYS: ReadonlySet<string> = new Set([
   'valueOf'
 ])
 
-/** Whether every string key on the prototypes of `value` is a non-enumerable method, or an `Object.prototype` key. */
+/** Whether every string key on the prototypes of `value` is a non-enumerable method, or an `Object.prototype` key held as an accessor. */
 export function inheritsOnlyMethods(value: object): boolean {
   const prototype = Object.getPrototypeOf(value) as object | null
   if (prototype === null) return true
@@ -28,10 +28,9 @@ export function inheritsOnlyMethods(value: object): boolean {
     const member = Object.getOwnPropertyDescriptor(prototype, key)
     if (typeof key === 'symbol') return true
     if (member?.enumerable !== false) return false
-    return (
-      typeof member.value === 'function' ||
-      (prototype === Object.prototype && OBJECT_PROTOTYPE_KEYS.has(key))
-    )
+    if (typeof member.value === 'function') return true
+    const isAccessor = member.get !== undefined || member.set !== undefined
+    return isAccessor && prototype === Object.prototype && OBJECT_PROTOTYPE_KEYS.has(key)
   })
   return methodsOnly && inheritsOnlyMethods(prototype)
 }
