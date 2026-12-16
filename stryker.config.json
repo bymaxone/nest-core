@@ -29,6 +29,8 @@
   "concurrency": 4,
   "maxTestRunnerReuse_comment": "Jest's ES module mode retains heap from one run to the next in a process, and a runner short of memory overruns its timeout, which reads as Timeout and detects nothing.",
   "maxTestRunnerReuse": 2,
+  "dryRunTimeoutMinutes_comment": "The initial run executes the whole suite once, and on a CI runner it takes about five minutes, which is Stryker's default ceiling for it; an overrun aborts the job before any mutant is tested.",
+  "dryRunTimeoutMinutes": 15,
   "timeoutMS": 30000,
   "incremental": true,
   "incrementalFile": "reports/stryker-incremental.json",
