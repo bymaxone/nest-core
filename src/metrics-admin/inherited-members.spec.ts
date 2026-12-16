@@ -81,6 +81,22 @@ describe('inheritsOnlyMethods', () => {
     ).toEqual([false, false, false])
   })
 
+  it('refuses an own __proto__ accessor or non-function value on a class prototype', () => {
+    class WithAccessor {}
+    Object.defineProperty(WithAccessor.prototype, '__proto__', {
+      get: () => 'x',
+      enumerable: false,
+      configurable: true
+    })
+    class WithValue {}
+    Object.defineProperty(WithValue.prototype, '__proto__', {
+      value: 'x',
+      enumerable: false,
+      configurable: true
+    })
+    expect([new WithAccessor(), new WithValue()].map(inheritsOnlyMethods)).toEqual([false, false])
+  })
+
   it('refuses a name planted on Object.prototype, as an accessor or as a value', () => {
     const accessor = withPrototypeMember('planted', { get: () => 'x', enumerable: false }, () =>
       inheritsOnlyMethods({})
@@ -152,9 +168,17 @@ describe('inheritsOnlyMethods', () => {
       timeout: 20_000,
       killSignal: 'SIGKILL'
     })
-    expect({ status: run.status, out: JSON.parse(run.stdout) as unknown }).toEqual({
+    const stderr = run.status === 0 && run.signal === null ? '' : run.stderr
+    expect({ status: run.status, signal: run.signal, stderr }).toEqual({
       status: 0,
-      out: { frozen: true, empty: true, filled: true, accessor: false }
+      signal: null,
+      stderr: ''
+    })
+    expect(JSON.parse(run.stdout) as unknown).toEqual({
+      frozen: true,
+      empty: true,
+      filled: true,
+      accessor: false
     })
   })
 })
