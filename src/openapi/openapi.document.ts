@@ -33,7 +33,11 @@ import type {
 import type { DiscardedComponent } from './openapi.components'
 import type { OpenApiFragmentObject } from './openapi.contract'
 import type { ResolvedContribution } from './openapi.contribution'
-import { assembleComponents, METRICS_SCHEME_NAME } from './openapi.document.components'
+import {
+  assembleComponents,
+  assertServedSchemesDeclared,
+  METRICS_SCHEME_NAME
+} from './openapi.document.components'
 import { indexOwnRoutes, isOwnRoute } from './openapi.routes'
 import type { OwnRouteIndex } from './openapi.routes'
 import type { OpenApiObjectMap } from './openapi.schemas'
@@ -686,8 +690,12 @@ export function augmentDocument<T extends OpenApiDocumentLike>(
       ? { security: openapi.security }
       : {}
 
-  return {
-    document: { ...document, components: Object.fromEntries(merged), ...paths, ...security },
-    discarded
-  }
+  const result = { ...document, components: Object.fromEntries(merged), ...paths, ...security }
+  assertServedSchemesDeclared(
+    asRecord(own(result, 'paths')),
+    own(result, 'security'),
+    asRecord(merged.get('securitySchemes'))
+  )
+
+  return { document: result, discarded }
 }

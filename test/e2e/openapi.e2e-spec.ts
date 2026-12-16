@@ -13,6 +13,7 @@
  */
 import { Controller, Get, Module, VersioningType } from '@nestjs/common'
 import type { INestApplication } from '@nestjs/common'
+import { ApiCookieAuth } from '@nestjs/swagger'
 import { Test } from '@nestjs/testing'
 import request from 'supertest'
 
@@ -30,6 +31,21 @@ class InvoicesController {
   }
 }
 
+/** A route whose decorator names a scheme, with no option declaring it. */
+@Controller()
+@ApiCookieAuth('sessionCookie')
+class SessionController {
+  /** Returns a trivial success body. */
+  @Get('session')
+  read(): { items: readonly string[] } {
+    return { items: [] }
+  }
+}
+
+/** The application whose only route is decorated with a scheme nothing declares. */
+@Module({ controllers: [SessionController] })
+class DecoratedModule {}
+
 /** The consuming application: exactly what a template would generate. */
 @Module({ controllers: [InvoicesController] })
 class AppModule {}
@@ -39,9 +55,12 @@ class AppModule {}
  * apply the document first and initialize afterwards, which is the order a real
  * bootstrap follows between `NestFactory.create` and `listen`.
  */
-async function bootApp(options: BymaxCoreModuleOptions): Promise<INestApplication> {
+async function bootApp(
+  options: BymaxCoreModuleOptions,
+  appModule: new () => unknown = AppModule
+): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({
-    imports: [BymaxCoreModule.forRoot(options), AppModule]
+    imports: [BymaxCoreModule.forRoot(options), appModule]
   }).compile()
   return moduleRef.createNestApplication()
 }
@@ -407,5 +426,39 @@ describe('OpenAPI document, deployment fidelity', () => {
       ) as string,
       operations: ['POST /nope']
     })
+  })
+
+  /**
+   * A scheme named only by a route decorator is refused at boot.
+   *
+   * The decorator writes its requirement into the generated operation and never touches the
+   * options, so without this the served document would reference a scheme it does not define and
+   * a client generated from it would send no credentials.
+   */
+  it('refuses a decorator naming a scheme the document does not define', async () => {
+    app = await bootApp({ openapi: { enabled: true } }, DecoratedModule)
+
+    await expect(applyBymaxOpenApi(app)).rejects.toMatchObject({
+      message: expect.stringContaining(
+        'references 1 security scheme(s) it does not define'
+      ) as string,
+      schemes: ['sessionCookie'],
+      operations: ['GET /session']
+    })
+  })
+
+  /** Declaring the scheme is the whole migration. */
+  it('serves the document once the decorator scheme is declared', async () => {
+    app = await bootApp(
+      {
+        openapi: {
+          enabled: true,
+          securitySchemes: { sessionCookie: { type: 'apiKey', in: 'cookie', name: 'sid' } }
+        }
+      },
+      DecoratedModule
+    )
+
+    await expect(applyBymaxOpenApi(app)).resolves.toBeDefined()
   })
 })

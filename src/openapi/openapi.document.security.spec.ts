@@ -44,7 +44,7 @@ describe('augmentDocument — security', () => {
    * Same non-destructive rule as the component merge.
    */
   it('keeps a document-level requirement the document already has', () => {
-    const mine = [{ mine: [] }]
+    const mine = [{ refreshCookie: [] }]
 
     const result = augmentDocument(
       { ...generated({}), security: mine },
@@ -115,7 +115,7 @@ describe('augmentDocument — security', () => {
    * this package's own knowledge.
    */
   it('keeps security an operation already declares', () => {
-    const mine = [{ mine: [] }]
+    const mine = [{ refreshCookie: [] }]
 
     const result = augmentDocument(
       generated({ '/auth/login': { post: { security: mine } } }),

@@ -397,7 +397,9 @@ describe('every interleaving of an unblock with record, evict, clear and `reques
   })
 
   it('evicted and recorded again while the store clear is pending: the new entry stays listed', async () => {
-    const rig = await boot({ limiter: CAPPED })
+    // The clear is held while HTTP requests run, so the store deadline must outlast that wait:
+    // the 40 ms one would turn the held clear into a 503 whenever the host is slow.
+    const rig = await boot({ limiter: { ...CAPPED, storeTimeoutMs: 10_000 } })
     const entryId = await refused(rig)
     const clearStore = rig.store.clear.bind(rig.store)
     let release: () => void = () => undefined

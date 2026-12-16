@@ -13,7 +13,7 @@ import type { DiscardedComponent } from './openapi.components'
 import type { ResolvedContribution } from './openapi.contribution'
 import { CORE_PARAMETERS, CORE_SCHEMAS } from './openapi.schemas'
 import type { OpenApiObjectMap } from './openapi.schemas'
-import { asRecord, own } from './openapi.shape'
+import { asRecord, operationKey, operationsOf, own } from './openapi.shape'
 
 /** The security scheme this package contributes for a protected scrape endpoint. */
 export const METRICS_SCHEME_NAME = 'BymaxMetricsAuth'
@@ -67,6 +67,65 @@ function assertSchemesDeclared(
       'not define. Declare them in openapi.securitySchemes, or drop the requirement; schemes ' +
       'lists the ones named and declaredSchemes the ones the document defines.',
     { schemes: missing, declaredSchemes: declared }
+  )
+}
+
+/** The scheme names in a `security` member, in order, empty when it is not a list of requirements. */
+function namesIn(security: unknown): readonly string[] {
+  return Array.isArray(security)
+    ? security.flatMap((requirement: unknown) => Object.keys(asRecord(requirement)))
+    : []
+}
+
+/**
+ * Reject a served document whose requirements name a scheme it does not define, wherever the
+ * requirement came from.
+ *
+ * {@link assertSchemesDeclared} reads the options, which is one of four sources of a requirement.
+ * A route decorator such as `@ApiCookieAuth()` writes one into the generated operation, and a
+ * contributed fragment writes one into the operation it describes. Neither passes through the
+ * options, so a decorator whose scheme was never declared served a reference to nothing — a client
+ * generator then emits an unauthenticated client. Reading the finished document covers every source
+ * at once, and checks the requirement a client reads: one an override replaced is not checked.
+ *
+ * @param paths - The paths the document will serve, after augmentation.
+ * @param security - The document-level `security` the document will serve.
+ * @param schemes - The security schemes the served document defines.
+ * @throws Error When a requirement names a scheme that is not defined.
+ */
+export function assertServedSchemesDeclared(
+  paths: Readonly<Record<string, unknown>>,
+  security: unknown,
+  schemes: Readonly<Record<string, unknown>>
+): void {
+  const declared = Object.keys(schemes)
+  const defined = new Set(declared)
+  const users = new Map<string, string[]>()
+  const note = (label: string, names: readonly string[]): void => {
+    for (const name of names.filter((each) => !defined.has(each))) {
+      users.set(name, [...(users.get(name) ?? []), label])
+    }
+  }
+  note('the document default', namesIn(security))
+  for (const [path, item] of Object.entries(paths)) {
+    for (const [method, operation] of operationsOf(item)) {
+      note(operationKey(method, path), namesIn(own(asRecord(operation), 'security')))
+    }
+  }
+  if (users.size === 0) {
+    return
+  }
+
+  throw bootError(
+    `[BymaxCoreModule] the served document references ${users.size} security scheme(s) it does ` +
+      'not define, named by a route decorator or a contributed fragment. Declare them in ' +
+      'openapi.securitySchemes, or remove the decorator; schemes lists the ones named, ' +
+      'operations the operations naming them and declaredSchemes the ones the document defines.',
+    {
+      schemes: [...users.keys()],
+      operations: [...new Set([...users.values()].flat())],
+      declaredSchemes: declared
+    }
   )
 }
 

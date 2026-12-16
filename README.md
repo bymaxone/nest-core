@@ -996,31 +996,31 @@ not on the text. `message` is this package's own text: what code of yours threw 
 
 A boot error about something you declared has a message that is this package's own text, with what you declared as properties of the error; some of the rate limiter's messages also carry names you declared, escaped. A string property, or each string of a list, is written out and cut, and a list keeps its first ten items and ends with `and <n> more`. Match on those, not on the message; what your contributor threw is its `cause`.
 
-| Property               | On the error about                                                                     | Holds                                         |
-| ---------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `contributor`          | an OpenAPI, metrics or capability contributor that failed or does not fit the contract | its class name                                |
-| `contributors`         | two capability contributors that claim one name or one first segment                   | both class names                              |
-| `claimed`              | the same error                                                                         | the name or the segment                       |
-| `capability`           | a refused capability entry                                                             | its name                                      |
-| `member`               | a capability contribution with a refused member                                        | the member                                    |
-| `provider`             | a marked provider that is not a singleton, or an indicator without the contract        | its class name or token                       |
-| `scope`                | a non-singleton marked provider, or a request-scoped filter or health binding          | the scope, such as `transient`                |
-| `providers`            | a request-scoped filter or health binding                                              | the tokens whose binding is request-scoped    |
-| `handlerKey`           | two route handlers that answer to one key, or an unknown `@RateLimit` bucket           | the key, `<ControllerClassName>.<methodName>` |
-| `handlerKeys`          | a fragment that addresses missing handlers, or a shared rate limit count               | the keys concerned                            |
-| `knownHandlers`        | a bad fragment                                                                         | the keys the application has                  |
-| `duplicates`           | OpenAPI contributors that share a class name                                           | the names                                     |
-| `schemes`              | a security requirement that names a scheme the document does not define                | the scheme names                              |
-| `declaredSchemes`      | the same error                                                                         | the schemes the document defines              |
-| `operations`           | an `openapi.operationSecurity` key that addresses no documented operation              | the keys                                      |
-| `documentedOperations` | the same error                                                                         | the operations the document contains          |
-| `option`               | an option block with a key it does not document                                        | the key, cut at 40 characters                 |
-| `label`                | a `metrics.defaultLabels` value that is not a string                                   | the label name                                |
-| `count`                | `Object.prototype` holding a name outside the standard ones, or a changed standard one | how many names or changes                     |
-| `bucket`               | route handlers that would share one count in a `client-route` bucket                   | the name of the bucket                        |
-| `configured`           | an `@RateLimit` that names a bucket that is not configured                             | the names of the buckets                      |
-| `modules`              | route handlers that would share one count                                              | the names of their modules                    |
-| `token`                | a rate limit port the boot refuses                                                     | the token                                     |
+| Property               | On the error about                                                                                                        | Holds                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `contributor`          | an OpenAPI, metrics or capability contributor that failed or does not fit the contract                                    | its class name                                |
+| `contributors`         | two capability contributors that claim one name or one first segment                                                      | both class names                              |
+| `claimed`              | the same error                                                                                                            | the name or the segment                       |
+| `capability`           | a refused capability entry                                                                                                | its name                                      |
+| `member`               | a capability contribution with a refused member                                                                           | the member                                    |
+| `provider`             | a marked provider that is not a singleton, or an indicator without the contract                                           | its class name or token                       |
+| `scope`                | a non-singleton marked provider, or a request-scoped filter or health binding                                             | the scope, such as `transient`                |
+| `providers`            | a request-scoped filter or health binding                                                                                 | the tokens whose binding is request-scoped    |
+| `handlerKey`           | two route handlers that answer to one key, or an unknown `@RateLimit` bucket                                              | the key, `<ControllerClassName>.<methodName>` |
+| `handlerKeys`          | a fragment that addresses missing handlers, or a shared rate limit count                                                  | the keys concerned                            |
+| `knownHandlers`        | a bad fragment                                                                                                            | the keys the application has                  |
+| `duplicates`           | OpenAPI contributors that share a class name                                                                              | the names                                     |
+| `schemes`              | a security requirement, from an option, a route decorator or a fragment, that names a scheme the document does not define | the scheme names                              |
+| `declaredSchemes`      | the same error                                                                                                            | the schemes the document defines              |
+| `operations`           | an `openapi.operationSecurity` key that addresses no documented operation, or the operations naming an undefined scheme   | the keys                                      |
+| `documentedOperations` | the same error                                                                                                            | the operations the document contains          |
+| `option`               | an option block with a key it does not document                                                                           | the key, cut at 40 characters                 |
+| `label`                | a `metrics.defaultLabels` value that is not a string                                                                      | the label name                                |
+| `count`                | `Object.prototype` holding a name outside the standard ones, or a changed standard one                                    | how many names or changes                     |
+| `bucket`               | route handlers that would share one count in a `client-route` bucket                                                      | the name of the bucket                        |
+| `configured`           | an `@RateLimit` that names a bucket that is not configured                                                                | the names of the buckets                      |
+| `modules`              | route handlers that would share one count                                                                                 | the names of their modules                    |
+| `token`                | a rate limit port the boot refuses                                                                                        | the token                                     |
 
 | `event`                            | Level | When                                                                                                                                                                                                                                        | Fields                               |
 | ---------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
@@ -1302,7 +1302,8 @@ BymaxCoreModule.forRoot({
 })
 ```
 
-**What fails the document build.** A requirement naming an undeclared scheme, and a key matching
+**What fails the document build.** A requirement naming an undeclared scheme, whether it came from
+an option, a route decorator such as `@ApiCookieAuth()` or a contributed fragment, and a key matching
 no operation, each fail the build and list what missed and what exists: a stale key would
 otherwise quietly document a route as authenticated, or the reverse. These checks run **only
 when the document is built**: at the mount, which production refuses, or when the
