@@ -208,6 +208,10 @@ if (root === undefined) {
 const reached = globalThis.resolved.filter((url) => url.includes('/dist/admin/'))
 // The names come from the built ./admin entry itself, so an export added there is covered without a list to update.
 const adminNames = Object.keys(await import(${JSON.stringify(packageName + '/admin')}))
+if (adminNames.length === 0) {
+  console.error('  ✗ ' + FORMAT + ': ./admin exported no names, so the probe proves nothing')
+  process.exit(1)
+}
 const text = readFileSync(new URL(root), 'utf8')
 const inlined = adminNames.filter((name) => text.includes(name) || name in namespace)
 if (inlined.length || reached.length) {
