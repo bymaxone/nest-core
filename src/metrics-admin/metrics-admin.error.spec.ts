@@ -23,7 +23,7 @@ describe('MetricsAdminError', () => {
     expect(error.getResponse()).toEqual({
       code: 'core.invalid_query',
       message: 'groupBy is wrong',
-      details: { parameter: 'groupBy' }
+      details: { catalogue: 'BYMAX_ADMIN_INVALID_QUERY', parameter: 'groupBy' }
     })
     expect(error.code).toBe('core.invalid_query')
     expect(error.parameter).toBe('groupBy')
@@ -40,7 +40,8 @@ describe('MetricsAdminError', () => {
     ])
     expect(notConfigured('x').getResponse()).toEqual({
       code: 'core.not_configured',
-      message: 'x is not configured'
+      message: 'x is not configured',
+      details: { catalogue: 'BYMAX_METRICS_ADMIN_NOT_CONFIGURED' }
     })
   })
 

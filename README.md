@@ -2045,19 +2045,27 @@ these services: it is no protection for the routes you mount over them. A step l
 the rate window never exceeds `maxWindowMs`. Without a `selector`, a Prometheus shared with other services mixes every
 service that publishes the same metric names into one result; set `selector` to pin your own.
 
-**Errors.** Every failure is a `MetricsAdminError` (an `HttpException`) whose body is `{ code, message }`, with the
-failure it wraps on `cause`. A message holds no URL, header or response body. For a transport or parser failure,
-`cause` keeps the name and code only.
+**Errors.** Every failure is a `MetricsAdminError` (an `HttpException`) whose body is `{ code, message, details }`,
+with the failure it wraps on `cause`. A message holds no URL, header or response body. For a transport or parser
+failure, `cause` keeps the name and code only.
 
-| Code                     | Status | When                                                                                                                                |
-| ------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `core.store_unavailable` | 503    | The store is unreachable, timed out, answered a failure status (a `400` or `422` included) or sent an unreadable or oversized body. |
-| `core.invalid_query`     | 400    | A parameter failed this library's own validation, before any request.                                                               |
-| `core.limit_exceeded`    | 400    | A request went past `maxWindowMs`, `maxPoints` or `maxTopN`, before any request.                                                    |
-| `core.not_configured`    | 503    | No `storeUrl`, or no metrics registry bound.                                                                                        |
+| Code                     | Catalogue name                          | Status | When                                                                                                                                |
+| ------------------------ | --------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `core.store_unavailable` | `BYMAX_METRICS_ADMIN_STORE_UNAVAILABLE` | 503    | The store is unreachable, timed out, answered a failure status (a `400` or `422` included) or sent an unreadable or oversized body. |
+| `core.invalid_query`     | `BYMAX_ADMIN_INVALID_QUERY`             | 400    | A parameter failed this library's own validation, before any request.                                                               |
+| `core.limit_exceeded`    | `BYMAX_METRICS_ADMIN_LIMIT_EXCEEDED`    | 400    | A request went past `maxWindowMs`, `maxPoints` or `maxTopN`, before any request.                                                    |
+| `core.not_configured`    | `BYMAX_METRICS_ADMIN_NOT_CONFIGURED`    | 503    | No `storeUrl`, or no metrics registry bound.                                                                                        |
 
-These are exported as the constants CORE_STORE_UNAVAILABLE, CORE_INVALID_QUERY, CORE_LIMIT_EXCEEDED and
-CORE_NOT_CONFIGURED; `MetricsAdminErrorCode` is their union.
+The `code` on the wire stays the dotted one. The catalogue name of the same condition is on `error.catalogue` for
+every error, and in the body as `details.catalogue` (next to `details.parameter` when a parameter failed) on the two
+`400`s. The envelope withholds `details` from a `5xx` unless `envelope.exposeInternals` is on, so a `503` body
+carries the dotted `code` only by default.
+
+The codes are exported as the constants CORE_STORE_UNAVAILABLE, CORE_INVALID_QUERY, CORE_LIMIT_EXCEEDED and
+CORE_NOT_CONFIGURED; `MetricsAdminErrorCode` is their union. The catalogue names are exported as
+BYMAX_METRICS_ADMIN_STORE_UNAVAILABLE, BYMAX_METRICS_ADMIN_LIMIT_EXCEEDED and
+BYMAX_METRICS_ADMIN_NOT_CONFIGURED (`BYMAX_ADMIN_INVALID_QUERY` is exported by `./admin`);
+`MetricsAdminCatalogueCode` is their union.
 
 **Limits.** The unit is read from the metric name, so a metric whose name carries no recognised suffix is listed
 as `count`. Redirects are refused, and only `GET` is ever sent.

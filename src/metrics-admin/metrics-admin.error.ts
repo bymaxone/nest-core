@@ -6,6 +6,7 @@
 import { HttpException } from '@nestjs/common'
 
 import {
+  catalogueOf,
   CORE_INVALID_QUERY,
   CORE_LIMIT_EXCEEDED,
   CORE_NOT_CONFIGURED,
@@ -19,10 +20,15 @@ export type MetricsAdminErrorCode =
   | typeof CORE_LIMIT_EXCEEDED
   | typeof CORE_NOT_CONFIGURED
 
+/** The `BYMAX_*` catalogue names {@link MetricsAdminError.catalogue} holds. */
+export type MetricsAdminCatalogueCode = ReturnType<typeof catalogueOf>
+
 /** An error of the metrics administration surface. */
 export class MetricsAdminError extends HttpException {
   /** The stable machine-readable code. */
   readonly code: MetricsAdminErrorCode
+  /** The catalogue name of the same condition. The body carries it in `details.catalogue` below 500. */
+  readonly catalogue: MetricsAdminCatalogueCode
   /** The name of the parameter that failed, when one did. Never its value. */
   readonly parameter: string | undefined
 
@@ -40,12 +46,18 @@ export class MetricsAdminError extends HttpException {
     parameter?: string,
     cause?: unknown
   ) {
+    const catalogue = catalogueOf(code)
     super(
-      { code, message, ...(parameter === undefined ? {} : { details: { parameter } }) },
+      {
+        code,
+        message,
+        details: { catalogue, ...(parameter === undefined ? {} : { parameter }) }
+      },
       status,
       { cause }
     )
     this.code = code
+    this.catalogue = catalogue
     this.parameter = parameter
   }
 }

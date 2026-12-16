@@ -4,8 +4,10 @@
  */
 import { HttpException } from '@nestjs/common'
 
+import { BYMAX_ADMIN_INVALID_QUERY } from '../envelope/error-codes'
+
 /** A query of an administration read is malformed. Status 400. */
-export const BYMAX_ADMIN_INVALID_QUERY = 'BYMAX_ADMIN_INVALID_QUERY'
+export { BYMAX_ADMIN_INVALID_QUERY }
 
 /**
  * The runtime-integrity guard refused the readiness run, or a refresh was asked while the process
