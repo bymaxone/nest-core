@@ -181,11 +181,17 @@ describe('an external limiter that cannot answer', () => {
     expect(await twice(app, '/shared/limited')).toStrictEqual([200, 429])
     expect(warn).toHaveBeenCalledTimes(1)
     expect(JSON.stringify(warn.mock.calls)).toContain('CORE_RATE_LIMIT_EXTERNAL_LIMITER_FAILED')
+    expect(JSON.stringify(warn.mock.calls)).toContain(
+      'The rate limit external limiter failed; the route is counted'
+    )
     expect(JSON.stringify(warn.mock.calls)).not.toContain('abc')
   })
 
   it('refuses at boot a binding that has no limitsElsewhere', async () => {
-    await expect(boot({})).rejects.toThrow('not an IRateLimitExternalLimiter')
+    await expect(boot({})).rejects.toMatchObject({
+      message: expect.stringContaining('not an IRateLimitExternalLimiter'),
+      token: 'Symbol(@bymax-one/nest-core:rate-limit-external-limiter)'
+    })
   })
 })
 
