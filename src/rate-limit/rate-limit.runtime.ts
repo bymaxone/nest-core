@@ -8,6 +8,7 @@ import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common'
 import { DiscoveryService, ModuleRef } from '@nestjs/core'
 
 import type { RateLimitState } from '../capabilities/rate-limit.state'
+import { containRejection } from '../contain-rejection'
 import type { ResolvedCoreOptions } from '../core.options'
 import { BYMAX_CORE_OPTIONS, BYMAX_METRICS_REGISTRY, BYMAX_RATE_LIMIT_STATE } from '../core.tokens'
 import { loadPromClient } from '../metrics/metrics.registry'
@@ -75,21 +76,26 @@ export class RateLimitRuntime implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Whether the external limiter bound in this application counts the route. A throw or any answer
-   * but `true` counts the route here; a throw is reported once per interval.
+   * Whether the external limiter bound in this application counts the route. A throw, a rejected
+   * promise or any answer but `true` counts the route here; a failure is reported once per interval.
    */
   readonly limitsElsewhere = (controller: Function, handler: Function): boolean => {
     if (this.external === undefined) return false
     try {
       const answer: unknown = this.external.limitsElsewhere(controller, handler)
+      containRejection(answer, this.externalLimiterFailed)
       return answer === true
     } catch {
-      this.warn({
-        event: 'CORE_RATE_LIMIT_EXTERNAL_LIMITER_FAILED',
-        message: 'The rate limit external limiter failed; the route is counted'
-      })
+      this.externalLimiterFailed()
       return false
     }
+  }
+
+  private readonly externalLimiterFailed = (): void => {
+    this.warn({
+      event: 'CORE_RATE_LIMIT_EXTERNAL_LIMITER_FAILED',
+      message: 'The rate limit external limiter failed; the route is counted'
+    })
   }
 
   /** Whether the refusal counter is registered. */

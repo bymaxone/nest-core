@@ -187,6 +187,17 @@ describe('an external limiter that cannot answer', () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain('abc')
   })
 
+  it('counts the route and warns once when the port answers with a rejected promise', async () => {
+    const port = { limitsElsewhere: () => Promise.reject(new Error('secret token abc')) }
+    const app = await boot(port)
+
+    expect(await twice(app, '/shared/limited')).toStrictEqual([200, 429])
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(warn.mock.calls)).toContain('CORE_RATE_LIMIT_EXTERNAL_LIMITER_FAILED')
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('abc')
+  })
+
   it('refuses at boot a binding that has no limitsElsewhere', async () => {
     await expect(boot({})).rejects.toMatchObject({
       message: expect.stringContaining('not an IRateLimitExternalLimiter'),
