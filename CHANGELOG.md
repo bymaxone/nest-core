@@ -12,14 +12,16 @@ heading here.
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-20
+
 ### Added
 
 - `./rate-limit` gains `BYMAX_RATE_LIMIT_EXTERNAL_LIMITER` and `IRateLimitExternalLimiter`: an
   application binds which routes another limiter counts, so two applications built from the same
   controller classes in one process no longer share that decision. The existing metadata
   `BYMAX_RATE_LIMIT_EXTERNAL_LIMITER_METADATA` is unchanged and stays process-wide; the port only
-  adds to it. A
-  throw or any answer but `true` counts the route, with the warning
+  adds to it. A throw, a
+  rejected promise or any answer but `true` counts the route, with the warning
   `CORE_RATE_LIMIT_EXTERNAL_LIMITER_FAILED` at most once each 30 seconds.
   **Apply to a derived backend:** a library that writes the metadata from an option of one
   application should bind the port instead. Nothing changes for an application that binds neither.
@@ -2317,7 +2319,8 @@ have regressed from. They are kept because the reasoning is worth having.
 [1.6.18]: https://github.com/bymaxone/nest-core/compare/v1.6.17...v1.6.18
 [1.6.17]: https://github.com/bymaxone/nest-core/compare/v1.6.16...v1.6.17
 [1.6.16]: https://github.com/bymaxone/nest-core/compare/v1.6.15...v1.6.16
-[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-core/compare/v1.9.1...HEAD
+[1.9.1]: https://github.com/bymaxone/nest-core/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/bymaxone/nest-core/compare/v1.8.7...v1.9.0
 [1.8.7]: https://github.com/bymaxone/nest-core/compare/v1.8.6...v1.8.7
 [1.8.6]: https://github.com/bymaxone/nest-core/compare/v1.8.5...v1.8.6

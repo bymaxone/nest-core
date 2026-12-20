@@ -5,4 +5,4 @@
  */
 
 /** The version of `@bymax-one/nest-core`. */
-export const CORE_VERSION = '1.9.0'
+export const CORE_VERSION = '1.9.1'
