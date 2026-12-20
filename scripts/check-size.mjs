@@ -465,6 +465,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // headroom each. No module enters either bundle that was not already in it: the growth is `assertServedSchemesDeclared`,
 // its one helper and its error text, which `./admin` inlines through the shared document module. The docblock is the
 // short one that must ship; the rationale lives in the CHANGELOG.
+// Per-application external limiter: `./rate-limit` 14976 B (measured 14946 B + 30 B headroom). It carries
+// `boundExternalLimiter`, the guarded answer and its warning, and the shared rejection-containment helper, so a port
+// answering with a rejected promise is contained.
 const BUDGETS = [
   { name: '. (root)', path: 'dist/index.mjs', brotli: 34495 },
   { name: './pagination', path: 'dist/pagination/index.mjs', brotli: 1.5 * 1024 },
@@ -475,7 +478,7 @@ const BUDGETS = [
   { name: './idempotency', path: 'dist/idempotency/index.mjs', brotli: 7377 },
   { name: './metrics-admin', path: 'dist/metrics-admin/index.mjs', brotli: 7302 },
   { name: './capabilities', path: 'dist/capabilities/index.mjs', brotli: 1518 },
-  { name: './rate-limit', path: 'dist/rate-limit/index.mjs', brotli: 14600 },
+  { name: './rate-limit', path: 'dist/rate-limit/index.mjs', brotli: 14976 },
   { name: './testing', path: 'dist/testing/index.mjs', brotli: 1061 },
   { name: './admin', path: 'dist/admin/index.mjs', brotli: 21498 }
 ]

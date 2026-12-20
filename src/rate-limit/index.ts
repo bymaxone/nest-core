@@ -6,6 +6,7 @@ export { BymaxRateLimitModule } from './rate-limit.module'
 export { BymaxRateLimitGuard } from './rate-limit.guard'
 export { RateLimit, SkipRateLimit } from './rate-limit.decorators'
 export {
+  BYMAX_RATE_LIMIT_EXTERNAL_LIMITER,
   BYMAX_RATE_LIMIT_EXTERNAL_LIMITER_METADATA,
   BYMAX_RATE_LIMIT_IDENTITY,
   BYMAX_RATE_LIMIT_OPTIONS,
@@ -17,6 +18,7 @@ export { BYMAX_RATE_LIMIT_STORE_UNAVAILABLE } from './rate-limit.codes'
 export type {
   BymaxRateLimitModuleAsyncOptions,
   BymaxRateLimitModuleOptions,
+  IRateLimitExternalLimiter,
   IRateLimitIdentity,
   IRateLimitStore,
   RateLimitBucketOptions,

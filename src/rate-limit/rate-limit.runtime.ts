@@ -8,12 +8,13 @@ import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common'
 import { DiscoveryService, ModuleRef } from '@nestjs/core'
 
 import type { RateLimitState } from '../capabilities/rate-limit.state'
+import { containRejection } from '../contain-rejection'
 import type { ResolvedCoreOptions } from '../core.options'
 import { BYMAX_CORE_OPTIONS, BYMAX_METRICS_REGISTRY, BYMAX_RATE_LIMIT_STATE } from '../core.tokens'
 import { loadPromClient } from '../metrics/metrics.registry'
 import type { MetricsRegistry } from '../metrics/metrics.registry'
 import { writeLog } from '../write-log'
-import { boundIdentity, boundStore } from './rate-limit.bindings'
+import { boundExternalLimiter, boundIdentity, boundStore } from './rate-limit.bindings'
 import { clientBucket, UNKNOWN_CLIENT } from './rate-limit.client'
 import { checkRoutes } from './rate-limit.discovery'
 import { addressTracker, readSubject, subjectTracker } from './rate-limit.key'
@@ -27,6 +28,7 @@ import { RefusalSketch } from './rate-limit.sketch'
 import { clearKey, countHit } from './rate-limit.store-call'
 import { BYMAX_RATE_LIMIT_OPTIONS } from './rate-limit.tokens'
 import type {
+  IRateLimitExternalLimiter,
   IRateLimitIdentity,
   IRateLimitStore,
   RateLimitHit,
@@ -53,6 +55,7 @@ export class RateLimitRuntime implements OnModuleInit, OnModuleDestroy {
   private readonly warnedAt = new Map<string, number>()
   private store: IRateLimitStore | undefined
   private identity: IRateLimitIdentity | undefined
+  private external: IRateLimitExternalLimiter | undefined
   private metrics: RateLimitMetrics | undefined
   private sketch: RefusalSketch | undefined
 
@@ -70,6 +73,29 @@ export class RateLimitRuntime implements OnModuleInit, OnModuleDestroy {
   /** Whether an identity port is in use. */
   get isIdentityBound(): boolean {
     return this.identity !== undefined
+  }
+
+  /**
+   * Whether the external limiter bound in this application counts the route. A throw, a rejected
+   * promise or any answer but `true` counts the route here; a failure is reported once per interval.
+   */
+  readonly limitsElsewhere = (controller: Function, handler: Function): boolean => {
+    if (this.external === undefined) return false
+    try {
+      const answer: unknown = this.external.limitsElsewhere(controller, handler)
+      containRejection(answer, this.externalLimiterFailed)
+      return answer === true
+    } catch {
+      this.externalLimiterFailed()
+      return false
+    }
+  }
+
+  private readonly externalLimiterFailed = (): void => {
+    this.warn({
+      event: 'CORE_RATE_LIMIT_EXTERNAL_LIMITER_FAILED',
+      message: 'The rate limit external limiter failed; the route is counted'
+    })
   }
 
   /** Whether the refusal counter is registered. */
@@ -92,7 +118,8 @@ export class RateLimitRuntime implements OnModuleInit, OnModuleDestroy {
     if (!this.options.enabled) return
     this.store = boundStore(this.moduleRef)
     this.identity = boundIdentity(this.moduleRef)
-    checkRoutes(this.discovery, this.options.buckets)
+    this.external = boundExternalLimiter(this.moduleRef)
+    checkRoutes(this.discovery, this.options.buckets, this.limitsElsewhere)
     const { capacity, windowSeconds } = this.options.topRefused
     this.sketch = new RefusalSketch(capacity, windowSeconds * 1000)
     this.fromCore<RateLimitState>(BYMAX_RATE_LIMIT_STATE)?.markEnabled()

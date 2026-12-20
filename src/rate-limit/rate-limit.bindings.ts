@@ -6,8 +6,16 @@
 import type { ModuleRef } from '@nestjs/core'
 
 import { bootError } from '../boot-error'
-import { BYMAX_RATE_LIMIT_IDENTITY, BYMAX_RATE_LIMIT_STORE } from './rate-limit.tokens'
-import type { IRateLimitIdentity, IRateLimitStore } from './rate-limit.types'
+import {
+  BYMAX_RATE_LIMIT_EXTERNAL_LIMITER,
+  BYMAX_RATE_LIMIT_IDENTITY,
+  BYMAX_RATE_LIMIT_STORE
+} from './rate-limit.tokens'
+import type {
+  IRateLimitExternalLimiter,
+  IRateLimitIdentity,
+  IRateLimitStore
+} from './rate-limit.types'
 
 /** The one instance bound to `token`, or `undefined` when nothing binds it. */
 function boundOnce(moduleRef: ModuleRef, token: symbol): unknown {
@@ -83,4 +91,20 @@ export function boundIdentity(moduleRef: ModuleRef): IRateLimitIdentity | undefi
     )
   }
   return identity as IRateLimitIdentity | undefined
+}
+
+/**
+ * @returns The bound external limiter, or `undefined`: only the metadata then marks a route.
+ * @throws Error When something is bound that cannot answer.
+ */
+export function boundExternalLimiter(moduleRef: ModuleRef): IRateLimitExternalLimiter | undefined {
+  const limiter = boundOnce(moduleRef, BYMAX_RATE_LIMIT_EXTERNAL_LIMITER)
+  if (limiter !== undefined && !hasMethods(limiter, ['limitsElsewhere'])) {
+    throw bootError(
+      '[BymaxRateLimitModule] what BYMAX_RATE_LIMIT_EXTERNAL_LIMITER binds is not an ' +
+        'IRateLimitExternalLimiter: it needs limitsElsewhere',
+      { token: String(BYMAX_RATE_LIMIT_EXTERNAL_LIMITER) }
+    )
+  }
+  return limiter as IRateLimitExternalLimiter | undefined
 }

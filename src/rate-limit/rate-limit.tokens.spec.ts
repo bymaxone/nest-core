@@ -8,6 +8,7 @@
 import { RATE_LIMIT_BUCKET_METADATA } from './rate-limit.decorators'
 import { RATE_LIMIT_SKIP_METADATA } from './rate-limit.skip'
 import {
+  BYMAX_RATE_LIMIT_EXTERNAL_LIMITER,
   BYMAX_RATE_LIMIT_EXTERNAL_LIMITER_METADATA,
   BYMAX_RATE_LIMIT_IDENTITY,
   BYMAX_RATE_LIMIT_OPTIONS,
@@ -19,6 +20,7 @@ describe('the rate limit tokens', () => {
   it.each([
     ['rate-limit-store', BYMAX_RATE_LIMIT_STORE],
     ['rate-limit-identity', BYMAX_RATE_LIMIT_IDENTITY],
+    ['rate-limit-external-limiter', BYMAX_RATE_LIMIT_EXTERNAL_LIMITER],
     ['rate-limit-options', BYMAX_RATE_LIMIT_OPTIONS],
     ['rate-limit-report', BYMAX_RATE_LIMIT_REPORT],
     ['rate-limit-skip', RATE_LIMIT_SKIP_METADATA],
