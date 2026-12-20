@@ -12,6 +12,18 @@ heading here.
 
 ## [Unreleased]
 
+### Added
+
+- `./rate-limit` gains `BYMAX_RATE_LIMIT_EXTERNAL_LIMITER` and `IRateLimitExternalLimiter`: an
+  application binds which routes another limiter counts, so two applications built from the same
+  controller classes in one process no longer share that decision. The existing metadata
+  `BYMAX_RATE_LIMIT_EXTERNAL_LIMITER_METADATA` is unchanged and stays process-wide; the port only
+  adds to it. The guard, the boot check of routes and the administrator's report read the port. A
+  throw or any answer but `true` counts the route, with the warning
+  `CORE_RATE_LIMIT_EXTERNAL_LIMITER_FAILED` at most once each 30 seconds.
+  **Apply to a derived backend:** a library that writes the metadata from an option of one
+  application should bind the port instead. Nothing changes for an application that binds neither.
+
 ## [1.9.0] - 2026-12-16
 
 ### Changed

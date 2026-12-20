@@ -11,6 +11,7 @@ import { escapeUnseen } from '../escape-unseen'
 import { RATE_LIMIT_BUCKET_METADATA } from './rate-limit.decorators'
 import { routeScope } from './rate-limit.key'
 import { isUncounted } from './rate-limit.marks'
+import type { LimitsElsewhere } from './rate-limit.marks'
 import type { ResolvedRateLimitBucket } from './rate-limit.types'
 
 /** The metadata key Nest's `@Get`, `@Post` and the other method decorators write. */
@@ -82,16 +83,23 @@ function named(controller: Function, handler: Function): string {
 /**
  * @param discovery - Nest's discovery service.
  * @param buckets - The configured buckets.
+ * @param limitsElsewhere - This application's answer for routes another limiter counts.
  * @throws Error On an unknown bucket, or two handlers of a `client-route` bucket with one scope.
  */
 export function checkRoutes(
   discovery: DiscoveryService,
-  buckets: readonly ResolvedRateLimitBucket[]
+  buckets: readonly ResolvedRateLimitBucket[],
+  limitsElsewhere?: LimitsElsewhere
 ): void {
   const scopes = new Map<string, Route>()
   for (const route of routesOf(discovery)) {
     const bucket = configuredBucket(buckets, route)
-    if (bucket.scope !== 'client-route' || isUncounted(route.controller, route.handler)) continue
+    if (
+      bucket.scope !== 'client-route' ||
+      isUncounted(route.controller, route.handler, limitsElsewhere)
+    ) {
+      continue
+    }
     const scope = `${bucket.name}\0${routeScope(route.controller, route.handler)}`
     const first = scopes.get(scope)
     scopes.set(scope, route)
@@ -106,15 +114,17 @@ export function checkRoutes(
  * The counted handlers that name each bucket with `@RateLimit`, on themselves or their class.
  *
  * @param discovery - Nest's discovery service.
+ * @param limitsElsewhere - This application's answer for routes another limiter counts.
  * @returns For each named bucket, `<ControllerClass>.<handler>` sorted, at most 500.
  */
 export function handlersByBucket(
-  discovery: DiscoveryService
+  discovery: DiscoveryService,
+  limitsElsewhere?: LimitsElsewhere
 ): ReadonlyMap<unknown, readonly string[]> {
   const named = new Map<unknown, Set<string>>()
   for (const { controller, handler } of routesOf(discovery)) {
     const bucket = namedBucket(controller, handler)
-    if (bucket === undefined || isUncounted(controller, handler)) continue
+    if (bucket === undefined || isUncounted(controller, handler, limitsElsewhere)) continue
     const handlers = named.get(bucket) ?? new Set<string>()
     named.set(bucket, handlers.add(routeScope(controller, handler)))
   }

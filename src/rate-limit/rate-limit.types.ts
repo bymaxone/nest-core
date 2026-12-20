@@ -151,6 +151,17 @@ export interface RateLimitSubject {
   readonly subjectId: string
 }
 
+/** Tells the guard which routes of one application another library limits. */
+export interface IRateLimitExternalLimiter {
+  /**
+   * @param controller - The controller class.
+   * @param handler - The route handler function.
+   * @returns `true` when another limiter counts this route in this application. Anything else, or
+   *   a throw, leaves the route counted here: counting twice is safe, counting nowhere is not.
+   */
+  limitsElsewhere(controller: Function, handler: Function): boolean
+}
+
 /** Names the subject of a request, so a signed-in client is counted by identity, not address. */
 export interface IRateLimitIdentity {
   /**

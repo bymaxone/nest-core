@@ -66,7 +66,10 @@ export class RateLimitReport implements IRateLimitReport {
 
   /** The buckets, each with the handlers that name it. Controllers do not change after boot. */
   private buckets(): readonly RateLimitBucketDescription[] {
-    const handlers = (this.handlers ??= handlersByBucket(this.discovery))
+    const handlers = (this.handlers ??= handlersByBucket(
+      this.discovery,
+      this.runtime.limitsElsewhere
+    ))
     const key = this.runtime.isIdentityBound ? 'subject-or-address' : 'address'
     const buckets = this.runtime.options.buckets.map((bucket) =>
       Object.freeze({

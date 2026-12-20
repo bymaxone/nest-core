@@ -39,7 +39,8 @@ export class BymaxRateLimitGuard implements CanActivate {
     if (!enabled || context.getType() !== 'http') return true
     const request = context.switchToHttp().getRequest<LimitedRequest>()
     if (isExcludedPath(request, excludePaths)) return true
-    if (isUncounted(context.getClass(), context.getHandler())) return true
+    if (isUncounted(context.getClass(), context.getHandler(), this.runtime.limitsElsewhere))
+      return true
     return this.count(context, request)
   }
 

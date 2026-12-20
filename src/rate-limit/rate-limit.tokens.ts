@@ -25,6 +25,11 @@ export const BYMAX_RATE_LIMIT_OPTIONS: unique symbol = Symbol.for(
  */
 export const BYMAX_RATE_LIMIT_EXTERNAL_LIMITER_METADATA = 'bymax-one:rate-limit:external'
 
+/** Binds the optional {@link IRateLimitExternalLimiter}, read per application. */
+export const BYMAX_RATE_LIMIT_EXTERNAL_LIMITER: unique symbol = Symbol.for(
+  '@bymax-one/nest-core:rate-limit-external-limiter'
+)
+
 /** The limiter's own reads, for the administration subpath. Not part of the public surface. */
 export const BYMAX_RATE_LIMIT_REPORT: unique symbol = Symbol.for(
   '@bymax-one/nest-core:rate-limit-report'
