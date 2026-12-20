@@ -1766,7 +1766,7 @@ the controller class and the handler function, which every application built fro
 process shares, so a library that decides per application writes it on all of them or none. A
 library that decides per application binds `BYMAX_RATE_LIMIT_EXTERNAL_LIMITER` instead, an
 `IRateLimitExternalLimiter` whose `limitsElsewhere(controller, handler)` answers for the application
-that binds it. The guard, the boot check and the administrator's report all use that answer. It only
+that binds it. It only
 adds to the metadata and never un-marks a route; a throw or any answer but `true` counts the route,
 because counting twice is safe and counting nowhere is not.
 
