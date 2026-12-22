@@ -50,5 +50,8 @@ test('the Stryker test runner is started with the flag', () => {
 test('the release resolves the tarball with the profile check:exports uses', () => {
   const profile = (text) => [...text.matchAll(/\battw\b.*--profile (\S+)/g)].map((m) => m[1])
   const release = readFileSync(new URL('../.github/workflows/release.yml', import.meta.url), 'utf8')
-  assert.deepEqual(profile(release), profile(readJson('package.json').scripts['check:exports']))
+  const { scripts } = readJson('package.json')
+  assert.match(release, /^\s*pnpm check:package$/m)
+  assert.deepEqual(profile(scripts['check:package']), profile(scripts['check:exports']))
+  assert.deepEqual(profile(scripts['check:exports']), ['esm-only'])
 })
