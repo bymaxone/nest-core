@@ -68,14 +68,14 @@ overrides:
   # choice, not a necessity: an override replaces a spec outright and would lift
   # the exact pin either way. Only this subtree is known to need it.
   '@nestjs/swagger>js-yaml': '^5.4.1'
-  # js-yaml carries GHSA-2883-xcg3-v3hh (high) and GHSA-2xrw-5p2q-h55j below 3.15.3 and 4.3.3, and
-  # GHSA-r3ph-w7gj-g6xm below 5.4.1; the 3.x and 4.x copies are reached through
+  # js-yaml carries GHSA-2883-xcg3-v3hh (high) below 3.15.2 and 4.3.2, GHSA-2xrw-5p2q-h55j below
+  # 3.15.3 and 4.3.3, and GHSA-r3ph-w7gj-g6xm below 5.4.1; the 3.x and 4.x copies are reached through
   # the jest and eslint toolchains.
   'js-yaml@3': '^3.15.3'
   'js-yaml@4': '^4.3.3'
-  # glob >=9 <15.0.5 carries GHSA-3g3m-2fjr-6pw4, GHSA-hp5p-9wvv-f553, GHSA-c2rc-mfgr-7g6v and
-  # GHSA-ph72-6qx5-m2gq (the last is fixed only in 15.0.5), and minimatch >=7 <11.0.1 carries
-  # GHSA-g3hv-75wg-m249. Both are reached only through test, mutation and lint tooling (jest for
+  # glob >=9 <14.0.2 carries GHSA-3g3m-2fjr-6pw4; GHSA-hp5p-9wvv-f553, GHSA-c2rc-mfgr-7g6v and
+  # GHSA-ph72-6qx5-m2gq are fixed in 15.0.5, the last only there, which sets the floor. minimatch
+  # >=7 <11.0.1 carries GHSA-g3hv-75wg-m249. Both are reached only through test, mutation and lint tooling (jest for
   # glob; Stryker, typescript-eslint and glob itself for minimatch); none is in the published
   # package. Drop these entries when the parents' own ranges are above the floors.
   'glob@10': '^15.0.5'
